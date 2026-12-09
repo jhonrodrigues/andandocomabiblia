@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { PageHead, Unavailable } from "@/components/ui/primitives";
+import { Unavailable } from "@/components/ui/primitives";
 import { VideoPlayer } from "@/components/ui/VideoPlayer";
 import { campaignToday } from "@/lib/campaign";
 import { longDateWithWeekday } from "@/lib/dates";
@@ -16,10 +16,6 @@ export default async function VideoPage() {
     return <Unavailable title="Vídeo do dia" detail={longDateWithWeekday(today)} what="O vídeo de hoje ainda não foi publicado" note="Assim que a equipe publicar, o vídeo aparece aqui com player incorporado." />;
   }
   return (
-    <>
-      <PageHead title="Vídeo do dia" detail={longDateWithWeekday(today)} back="/" />
-      <VideoPlayer id={v.videoId} title={v.title} />
-      <p className="heading space">{v.title}</p>
-    </>
+    <VideoPlayer id={v.videoId} title={v.title} date={longDateWithWeekday(today)} />
   );
 }

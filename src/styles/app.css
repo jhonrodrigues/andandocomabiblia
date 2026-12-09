@@ -98,6 +98,29 @@ dialog.note-dialog textarea{width:100%;min-height:110px;resize:vertical;font:inh
 @media(max-width:520px){.admin-list li .actions{width:100%;justify-content:flex-start}.admin-list li>span:first-child,.admin-list li>div:first-child{min-width:0;overflow-wrap:anywhere}}
 .admin-list li .btn{white-space:nowrap}
 
+/* Tela imersiva do vídeo: o iframe mantém seus próprios controles e marca do YouTube. */
+body:has(.video-immersive){background:#091923}
+.shell:has(.video-immersive){display:block;max-width:none;border:0;background:#091923}
+.shell:has(.video-immersive)>.rail,.shell:has(.video-immersive) .top,.shell:has(.video-immersive) .bottom{display:none}
+.shell:has(.video-immersive) main{padding:0;max-width:none}
+.video-immersive{min-height:100dvh;background:#091923;color:var(--cream);display:flex;justify-content:center}
+.video-viewer{width:min(100%,480px);min-height:100dvh;display:flex;flex-direction:column;background:#112532}
+.video-viewer-header{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:calc(16px + env(safe-area-inset-top)) 20px 14px}
+.video-brand{display:grid;gap:4px}.video-brand span{color:#ffc397;font-size:10px;letter-spacing:.11em;font-weight:750}.video-brand strong{font-size:16px;letter-spacing:-.02em}
+.video-close{display:grid;place-items:center;width:44px;height:44px;border:1px solid #fffdfb55;border-radius:50%;text-decoration:none;color:var(--cream);font:300 30px/1 Arial,sans-serif;flex:none}
+.video-close:focus-visible,.video-play:focus-visible,.video-fallback a:focus-visible{outline:3px solid #ffc397;outline-offset:4px}
+.video-stage{position:relative;flex:1;min-height:240px;background:#000;display:grid;place-items:center}
+.video-stage iframe{display:block;width:100%;height:100%;min-height:240px;border:0;position:absolute;inset:0}
+.video-poster{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:14px;background:linear-gradient(180deg,#11253277,#112532cc),var(--hero) center/cover no-repeat}
+.video-poster span{font-size:14px;font-weight:700;color:var(--cream)}
+.video-play{display:grid;place-items:center;width:74px;height:74px;border:0;border-radius:50%;background:var(--orange);color:var(--navy);box-shadow:0 8px 32px #0006}
+.video-play svg{width:28px;height:28px;margin-left:4px}
+.video-viewer-footer{padding:18px 20px calc(20px + env(safe-area-inset-bottom))}
+.video-date{font-size:12px;color:#e5c9b4;margin-bottom:6px}
+.video-viewer-footer h1{font-size:clamp(23px,5vw,32px);line-height:1.15;overflow-wrap:anywhere}
+.video-fallback{font-size:13px;color:#d5dfe3;margin-top:10px}.video-fallback a{color:var(--cream);text-underline-offset:3px}
+@media(min-width:641px){.video-immersive{padding:20px}.video-viewer{min-height:calc(100dvh - 40px);height:calc(100dvh - 40px);border-radius:22px;overflow:hidden;box-shadow:0 12px 50px #0005}}
+
 /* Portal administrativo: mesmo sistema visual, shell próprio para operação da equipe. */
 .portal-shell{min-height:100dvh;display:grid;grid-template-columns:248px minmax(0,1fr);background:var(--paper);color:var(--navy)}
 .portal-rail{height:100dvh;position:sticky;top:0;display:flex;flex-direction:column;background:var(--cream);border-right:1px solid var(--line);padding:27px 15px 18px}

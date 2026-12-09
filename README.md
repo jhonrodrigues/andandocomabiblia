@@ -103,6 +103,10 @@ a disponibilidade e o procedimento dependem do navegador e do sistema operaciona
 No leitor, arraste o texto para a esquerda ou direita para mudar de capítulo. Os botões **Anterior** e **Próximo** continuam disponíveis;
 o gesto não altera a marcação de leitura. A seleção de versículos fecha após copiar ou gravar uma ação com sucesso e é mantida em caso de erro.
 
+O vídeo do dia abre em uma tela vertical imersiva. Após o toque em reproduzir, o player oficial do YouTube aparece com seus próprios
+controles e marca; o link direto é a alternativa se a reprodução incorporada não estiver disponível. Vídeos horizontais podem ter
+faixas vazias no formato vertical. A hospedagem própria ainda não está implementada.
+
 O check-in da EBD abre a câmera dentro do app, usando a sessão atual. Se a câmera não estiver disponível ou for bloqueada,
 o membro pode informar o link ou código exibido no painel. O uso da câmera exige permissão do navegador e uma origem segura (HTTPS).
 

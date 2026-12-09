@@ -133,8 +133,20 @@ test("conteúdo diário: admin publica devocional, vídeo e versículo; membro v
   await expect(member.getByRole("heading", { name: "Caminhar com Deus" })).toBeVisible();
   await expect(member.getByText("Segundo parágrafo.")).toBeVisible();
   await member.goto("/video");
+  await expect(member.getByRole("heading", { name: "Vídeo de teste" })).toBeVisible();
+  await expect(member.getByRole("link", { name: "Fechar vídeo e voltar ao início" })).toBeVisible();
+  await expect(member.locator(".video-immersive")).toBeVisible();
+  await expect(member.locator("#bottom-nav")).toBeHidden();
+  if (process.env.VIDEO_SCREENSHOTS === "1") {
+    for (const [name, viewport] of [["mobile", { width: 390, height: 844 }], ["desktop", { width: 1440, height: 900 }]] as const) {
+      await member.setViewportSize(viewport);
+      await member.screenshot({ path: `/tmp/jb-browser-qa/video-${name}.png` });
+    }
+  }
   await member.getByRole("button", { name: /Reproduzir Vídeo de teste/ }).click();
   await expect(member.locator("iframe[src*='youtube-nocookie.com/embed/M7lc1UVf-VE']")).toBeVisible();
+  await expect(member.locator(".video-poster")).toHaveCount(0); // sem cobrir os controles do player
+  await expect(member.locator("iframe[title='Vídeo de teste']")).toHaveAttribute("src", /playsinline=1/);
   await expect(member.getByRole("link", { name: /Abrir direto no YouTube/ })).toHaveAttribute("href", /watch\?v=M7lc1UVf-VE/);
   await member.goto("/");
   await expect(member.locator(".verse-mini")).toContainText("Salmos 119:105 (ARA)");
