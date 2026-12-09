@@ -1,6 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
-import { creds, db, loginApi, loginUi, resetMember } from "./helpers";
+import { adminBaseURL, creds, db, loginAdminApi, loginAdminUi, loginApi, resetMember } from "./helpers";
 import { hashPassword } from "../../src/modules/accounts/password";
 
 const D = "2100-06-06";
@@ -17,19 +17,20 @@ test("EBD: admin gera QR, membro entra pelo link, confirma; repetir, renovar e e
   await resetMember();
   await db.ebdMeeting.deleteMany({ where: { date: new Date(`${D}T00:00:00Z`) } });
 
-  const adminCtx = await browser.newContext();
+  const adminCtx = await browser.newContext({ baseURL: adminBaseURL });
   const admin = await adminCtx.newPage();
-  await loginUi(admin, "admin");
+  await loginAdminUi(admin, "admin");
   await admin.goto("/admin/ebd");
   await admin.getByLabel("Data da aula").fill(D);
   await admin.getByLabel("Título da aula").fill("Estudo e2e");
   await admin.getByRole("button", { name: "Gerar QR Code" }).click();
-  await admin.waitForURL(/\/admin\/ebd\/[0-9a-f-]{36}$/);
+  await admin.waitForURL(/\/ebd\/[0-9a-f-]{36}$/);
   const qrPage = admin.url();
   await expect(admin.locator(".qr-art svg")).toBeVisible();
   await expect(admin.locator("#qr-time")).toContainText("Expira em");
   const link = (await admin.locator(".qr-card p", { hasText: "/ebd/presenca/" }).textContent())!.trim();
   expect(link).toMatch(/\/ebd\/presenca\/[A-Za-z0-9_-]{20,}$/);
+  expect(new URL(link).origin).toBe("http://localhost:3010"); // QR sempre abre o app, não o portal
   const path = new URL(link).pathname;
 
   // Membro anônimo abre o link: vai para a entrada e volta ao mesmo link depois do login.
@@ -66,7 +67,7 @@ test("EBD: admin gera QR, membro entra pelo link, confirma; repetir, renovar e e
   // Renovar revoga o QR antigo: um segundo membro não confirma com o link antigo.
   await admin.goto(qrPage);
   await admin.getByRole("button", { name: "Renovar QR" }).click();
-  await admin.waitForURL((u) => /\/admin\/ebd\/[0-9a-f-]{36}$/.test(u.pathname) && u.toString() !== qrPage);
+  await admin.waitForURL((u) => /\/ebd\/[0-9a-f-]{36}$/.test(u.pathname) && u.toString() !== qrPage);
   await expect(admin.locator("#qr-count")).toBeVisible();
   const m2Ctx = await browser.newContext();
   await loginApi(m2Ctx, "member2");
@@ -79,7 +80,7 @@ test("EBD: admin gera QR, membro entra pelo link, confirma; repetir, renovar e e
   await expect(admin.locator("#qr-closed")).toBeVisible();
 
   // Membro comum não opera o painel da EBD.
-  expect((await m2Ctx.request.post("/api/admin/ebd/sessions", { data: { date: D, title: "x", slot: "MORNING" }, headers: { origin: "http://localhost:3010" } })).status()).toBe(403);
+  expect((await m2Ctx.request.post("/api/admin/ebd/sessions", { data: { date: D, title: "x", slot: "MORNING" }, headers: { origin: "http://localhost:3010" } })).status()).toBe(404);
   await db.ebdAttendance.deleteMany({ where: { meeting: { date: new Date(`${D}T00:00:00Z`) } } });
   await adminCtx.close();
   await memberCtx.close();
@@ -88,9 +89,9 @@ test("EBD: admin gera QR, membro entra pelo link, confirma; repetir, renovar e e
 
 test("conteúdo diário: admin publica devocional, vídeo e versículo; membro vê e baixa a arte", async ({ browser }) => {
   await db.dailyContent.deleteMany({ where: { date: new Date("2027-01-03T00:00:00Z") } });
-  const adminCtx = await browser.newContext();
+  const adminCtx = await browser.newContext({ baseURL: adminBaseURL });
   const admin = await adminCtx.newPage();
-  await loginUi(admin, "admin");
+  await loginAdminUi(admin, "admin");
   await admin.goto("/admin/conteudo?data=2027-01-03");
 
   const dev = admin.locator("#daily-devotional");
@@ -98,6 +99,7 @@ test("conteúdo diário: admin publica devocional, vídeo e versículo; membro v
   await dev.getByLabel("Reflexão do dia").fill("Primeiro parágrafo.\n\nSegundo parágrafo.");
   await dev.getByRole("button", { name: "Salvar rascunho" }).click();
   await expect(admin.getByText("Rascunho salvo.")).toBeVisible();
+  await expect(admin.getByRole("region", { name: "Devocional", exact: true }).locator(".badge")).toHaveText("Rascunho");
   await dev.getByRole("button", { name: "Prévia" }).click();
   await expect(admin.getByRole("region", { name: /Prévia de Devocional/ })).toContainText("Caminhar com Deus");
 
@@ -160,9 +162,9 @@ test("conteúdo diário: admin publica devocional, vídeo e versículo; membro v
 test("acessos: admin redefine senha e gerencia perfis; conexão da Bíblia", async ({ browser }) => {
   const email = `e2e-acesso-${Date.now()}@test.local`;
   await db.user.create({ data: { email, name: "Pessoa Teste", passwordHash: await hashPassword("senha-original-1"), roles: ["MEMBER"] } });
-  const adminCtx = await browser.newContext();
+  const adminCtx = await browser.newContext({ baseURL: adminBaseURL });
   const admin = await adminCtx.newPage();
-  await loginUi(admin, "admin");
+  await loginAdminUi(admin, "admin");
 
   await admin.goto("/admin/acessos?q=" + encodeURIComponent(email));
   admin.once("dialog", (d) => d.accept());
@@ -192,10 +194,15 @@ test("acessos: admin redefine senha e gerencia perfis; conexão da Bíblia", asy
   await admin.getByLabel("Coordenação").check();
   await admin.getByRole("button", { name: "Salvar perfis" }).click();
   await expect(admin.getByText("Perfis atualizados.")).toBeVisible();
-  await page.goto("/admin/membros");
+  await page.goto(`${adminBaseURL}/entrar`);
+  await page.getByLabel("E-mail").fill(email);
+  await page.getByLabel("Senha").fill("senha-nova-12345");
+  await page.getByRole("button", { name: "Entrar no portal" }).click();
+  await page.waitForURL(`${adminBaseURL}/`);
+  await page.goto(`${adminBaseURL}/membros`);
   await expect(page.getByRole("heading", { name: "Progresso dos membros" })).toBeVisible();
-  await page.goto("/admin/planos");
-  await expect(page).toHaveURL(/\/perfil$/); // coordenação não gerencia planos
+  await page.goto(`${adminBaseURL}/planos`);
+  await expect(page).toHaveURL(`${adminBaseURL}/`); // coordenação não gerencia planos
 
   // Teste de conexão da fonte bíblica (servidor de teste local).
   await admin.goto("/admin");
@@ -227,11 +234,12 @@ test("lembretes: página mostra o estado real do navegador e salva a preferênci
 test("acessibilidade: sem violações sérias ou críticas nas telas principais @mobile", async ({ browser }) => {
   const ctx = await browser.newContext();
   await loginApi(ctx, "admin");
+  await loginAdminApi(ctx, "admin");
   const page = await ctx.newPage();
   const routes = ["/", "/biblia", "/plano", "/leitura/2027-01-03", "/biblia/ler/Gen/5?dia=2027-01-03", "/biblia/salvos", "/jornada", "/perfil", "/ebd", "/conquistas", "/admin", "/admin/planos", "/admin/membros", "/admin/acessos", "/admin/versoes", "/admin/ebd", "/admin/conteudo", "/perfil/lembretes"];
   const problems: string[] = [];
   for (const r of routes) {
-    await page.goto(r);
+    await page.goto(r.startsWith("/admin") ? `${adminBaseURL}${r}` : r);
     if (r.includes("/ler/")) await page.waitForSelector(".verse");
     await page.waitForTimeout(300);
     const res = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa"]).disableRules(["color-contrast"]).analyze();
@@ -247,9 +255,9 @@ test("EBD dentro do app: membro já logado escaneia o QR e confirma sem novo log
   await resetMember();
   await db.ebdMeeting.deleteMany({ where: { date: new Date(`${D2}T00:00:00Z`) } });
 
-  const adminCtx = await browser.newContext();
-  await loginApi(adminCtx, "admin");
-  const created = await (await adminCtx.request.post("/api/admin/ebd/sessions", { data: { date: D2, title: "Estudo no app", slot: "EVENING", ttlMinutes: 15 }, headers: { origin: "http://localhost:3010" } })).json();
+  const adminCtx = await browser.newContext({ baseURL: adminBaseURL });
+  await loginAdminApi(adminCtx, "admin");
+  const created = await (await adminCtx.request.post("/api/admin/ebd/sessions", { data: { date: D2, title: "Estudo no app", slot: "EVENING", ttlMinutes: 15 }, headers: { origin: adminBaseURL } })).json();
   const session = await db.ebdSession.findUniqueOrThrow({ where: { id: created.id } });
   const qr = await QRCode.toDataURL(`http://localhost:3010/ebd/presenca/${session.token}`, { margin: 4, width: 480 });
 

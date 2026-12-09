@@ -1,0 +1,46 @@
+# Portal administrativo separado
+
+## Intenção
+
+Separar a área de trabalho da equipe da experiência de leitura dos membros. Membro e equipe usam suas credenciais atuais e os mesmos dados; a administração passa a ter endereço, sessão, entrada, layout e navegação próprios.
+
+## Decisões
+
+- **Dois hosts, uma aplicação Next.js e um banco:** `APP_URL` serve o app do membro; `ADMIN_URL` serve o portal da equipe. EasyPanel continua com um serviço de aplicação e PostgreSQL.
+- **Domínios no mesmo site registrável** (por exemplo `app.exemplo.org` e `admin.exemplo.org`), com HTTPS nos dois. O encaminhamento do proxy deve preservar o cabeçalho `Host` original. Não confiar em `X-Forwarded-Host` vindo de cliente.
+- **Roteamento por host no `src/proxy.ts`:** as URLs limpas do portal são reescritas internamente às páginas administrativas existentes. As rotas e URLs do app continuam como estão. `APP_URL/admin/...` redireciona para a seção correspondente no host admin; `ADMIN_URL/entrar` é login do portal. O host admin não serve páginas de membro, e o host do app não serve APIs administrativas.
+- **Layouts separados:** o layout do membro continua com a navegação Início/Bíblia/Planos/EBD/Perfil. No host admin, usar shell próprio: logo, identificação do portal, dashboard como página inicial, navegação persistente à esquerda no desktop e recolhível no celular.
+- **Navegação real por seção:** Visão geral, Planos, Conteúdo diário, Comunidade, Versões, EBD, Membros e Acessos são destinos navegáveis com URL direta e estado ativo; itens aparecem conforme capacidades do perfil.
+- **Mesma identidade visual:** ativos, Funnel Display e paleta existentes. A arquitetura separa hierarquia e navegação, sem criar um tema de marca diferente.
+- **Mesmas credenciais, sessões independentes:** senha/hash e registro de usuário são compartilhados. O app usa cookie host-only `acb_session`; o portal usa cookie host-only `acb_admin_session`. Não definir `Domain=.exemplo.org`, não compartilhar cookie entre subdomínios. Login do portal verifica `admin:access`; logout invalida somente sessão do portal.
+- **Defesa por camadas:** Proxy resolve host e redireciona/reescreve; página/layout e APIs verificam sessão de admin e capacidade no servidor. A separação visual ou o host não substituem autorização.
+- **EBD:** QR continua apontando para o host do app (`APP_URL`), permitindo que o membro já autenticado confirme dentro do app. O host admin não recebe rota pública de check-in.
+- **Dados e domínio compartilhados:** plano publicado pelo portal fica visível imediatamente no app; não duplicar banco, API de domínio nem conteúdo.
+
+## URLs previstas
+
+| Host app | Host admin |
+|---|---|
+| `/` | `/` — dashboard |
+| `/biblia`, `/plano`, `/ebd`, `/perfil` | `/entrar` — login separado |
+| `/ebd/presenca/:token` — QR e confirmação | `/planos`, `/conteudo`, `/comunidade`, `/versoes` |
+| `/admin` legado → redireciona ao portal | `/ebd`, `/ebd/:id`, `/ebd/relatorio`, `/membros`, `/membros/:id`, `/acessos` |
+
+## Configuração
+
+Variáveis locais e produção: `APP_URL` e `ADMIN_URL`, incluindo esquema e domínio. Em desenvolvimento, usar hosts distintos que resolvam para localhost (por exemplo `localhost:3010` e `admin.localhost:3010`). No EasyPanel, apontar os dois domínios HTTPS para o mesmo serviço Next.js/porta 3010. PostgreSQL permanece um serviço separado. Não é necessário segundo deployment.
+
+## Fora de escopo desta separação
+
+Novo banco, novo serviço de aplicação, novas contas/credenciais, redefinição por e-mail, mudanças nos perfis ou nos fluxos editoriais existentes.
+
+## Critérios de aceitação
+
+1. `ADMIN_URL/` abre dashboard após login administrativo; membro sem capacidade não entra e usuário anônimo vê login do portal.
+2. `APP_URL/` e as telas de membro mantêm navegação atual e não mostram links de administração.
+3. `APP_URL/admin/...` redireciona para a seção correspondente em `ADMIN_URL`.
+4. O cookie de sessão do membro não autentica no portal. Portal cria/encerra sessão separada com a mesma conta e senha; logout do portal preserva login do app.
+5. Admin, conteúdo, coordenação e equipe EBD veem apenas seções autorizadas; APIs administrativas continuam autorizando cada ação no servidor.
+6. Links internos do portal, páginas diretas, navegação responsiva e estados ativos funcionam sem voltar ao shell do membro.
+7. QR administrativo gera link em `APP_URL`; membro já autenticado confirma no app sem novo login.
+8. App, migrações e Docker permanecem num serviço e banco existentes; configuração ausente/falha de host não abre painel administrativo no domínio público.

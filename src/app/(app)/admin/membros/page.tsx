@@ -24,7 +24,7 @@ export default async function AdminMembers({ searchParams }: { searchParams: Pro
         detail="Veja leituras concluídas, sequência e presenças na EBD."
       />
       <section className="panel">
-        <form action="/admin/membros" method="get" role="search">
+        <form action="/membros" method="get" role="search">
           <div className="actions">
             <label className="field" style={{ marginTop: 0 }}>
               Buscar pelo nome
@@ -79,7 +79,7 @@ export default async function AdminMembers({ searchParams }: { searchParams: Pro
                 {rows.map((p) => (
                   <tr key={p.id}>
                     <td>
-                      <Link className="chip" href={`/admin/membros/${p.id}`}>
+                      <Link className="chip" href={`/membros/${p.id}`}>
                         {p.name}
                       </Link>
                     </td>

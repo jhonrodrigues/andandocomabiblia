@@ -13,13 +13,16 @@ export function QrPanel({
 }) {
   const router = useRouter();
   const toast = useToast();
-  const [left, setLeft] = useState(() => Math.max(0, Math.floor((new Date(expiresAt).getTime() - Date.now()) / 1000)));
+  // Calcula no navegador depois da hidratação; Date.now() durante SSR pode mudar antes do primeiro render cliente.
+  const [left, setLeft] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
-  const active = state === "active" && left > 0;
+  const active = state === "active" && (left === null || left > 0);
 
   useEffect(() => {
-    const t = setInterval(() => setLeft(Math.max(0, Math.floor((new Date(expiresAt).getTime() - Date.now()) / 1000))), 1000);
-    return () => clearInterval(t);
+    const tick = () => setLeft(Math.max(0, Math.floor((new Date(expiresAt).getTime() - Date.now()) / 1000)));
+    const first = setTimeout(tick, 0);
+    const t = setInterval(tick, 1000);
+    return () => { clearTimeout(first); clearInterval(t); };
   }, [expiresAt]);
   // Atualiza a contagem de presenças enquanto o QR está no telão.
   useEffect(() => {
@@ -38,12 +41,12 @@ export function QrPanel({
       return;
     }
     toast(ok);
-    if (path === "renew") router.push(`/admin/ebd/${data.id}`);
+    if (path === "renew") router.push(`/ebd/${data.id}`);
     else router.refresh();
   }
 
-  const mm = String(Math.floor(left / 60)).padStart(2, "0");
-  const ss = String(left % 60).padStart(2, "0");
+  const mm = String(Math.floor((left ?? 0) / 60)).padStart(2, "0");
+  const ss = String((left ?? 0) % 60).padStart(2, "0");
 
   return (
     <section className="panel qr-card">
@@ -52,7 +55,7 @@ export function QrPanel({
         {dateLabel} · {slotLabel}
       </p>
       <p className="subtle" id="qr-time" role="timer" aria-live="off">
-        {active ? `Expira em ${mm}:${ss}` : state === "closed" ? "QR encerrado" : "QR expirado"}
+        {active ? (left === null ? "Calculando validade…" : `Expira em ${mm}:${ss}`) : state === "closed" ? "QR encerrado" : "QR expirado"}
       </p>
       {active ? (
         <div className="qr-art" style={{ background: "white", padding: 0 }} role="img" aria-label="QR Code para check-in da aula" dangerouslySetInnerHTML={{ __html: svg }} />
@@ -74,7 +77,7 @@ export function QrPanel({
         <button type="button" className={`btn ${active ? "secondary" : "primary"}`} disabled={busy} onClick={() => act("renew", "Novo QR gerado; o anterior foi revogado.")}>
           {active ? "Renovar QR" : "Gerar novo QR"}
         </button>
-        <Link href="/admin/ebd" className="btn secondary">
+        <Link href="/ebd" className="btn secondary">
           Voltar aos encontros
         </Link>
       </div>

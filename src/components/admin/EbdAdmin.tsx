@@ -39,7 +39,7 @@ export function EbdAdmin({ defaultDate, slots, rows, canOperate }: { defaultDate
       return;
     }
     toast("QR gerado.");
-    router.push(`/admin/ebd/${data.id}`);
+    router.push(`/ebd/${data.id}`);
   }
 
   return (
@@ -98,7 +98,7 @@ export function EbdAdmin({ defaultDate, slots, rows, canOperate }: { defaultDate
                   </small>
                 </div>
                 {canOperate ? (
-                  <Link className="btn secondary" href={`/admin/ebd/${s.id}`} aria-label={`Ver QR de ${s.title}, ${s.dateLabel}, ${s.slotLabel}`}>
+                  <Link className="btn secondary" href={`/ebd/${s.id}`} aria-label={`Ver QR de ${s.title}, ${s.dateLabel}, ${s.slotLabel}`}>
                     Ver QR
                   </Link>
                 ) : null}

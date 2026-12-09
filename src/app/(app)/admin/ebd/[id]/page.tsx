@@ -15,7 +15,7 @@ export default async function AdminQr({ params }: { params: Promise<{ id: string
   const user = await requirePageCapability("ebd:manage");
   const { id } = await params;
   const s = await getSessionForOperator(user, id).catch((e) => {
-    if (e instanceof HttpError && e.status === 403) redirect("/admin/ebd");
+    if (e instanceof HttpError && e.status === 403) redirect("/ebd");
     if (e instanceof HttpError && e.status === 404) return null;
     throw e;
   });

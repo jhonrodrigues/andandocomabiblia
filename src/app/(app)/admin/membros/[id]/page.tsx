@@ -61,7 +61,7 @@ export default async function AdminMemberDetail({ params }: { params: Promise<{ 
         <AttendanceHistory rows={member.attendances} />
       </section>
       <div className="actions">
-        <Link href="/admin/membros" className="btn secondary">
+        <Link href="/membros" className="btn secondary">
           <Icon name="back" />
           Voltar aos membros
         </Link>

@@ -1,13 +1,10 @@
 import "server-only";
-import { headers } from "next/headers";
 import { env } from "@/lib/env";
+import { resolveHosts } from "@/lib/hosts";
 
-/** URL pública do app: APP_URL quando configurada; senão deriva do cabeçalho da requisição. */
+/** URL pública canônica do app, usada em QR codes. Nunca deriva de cabeçalhos da requisição. */
 export async function appOrigin(): Promise<string> {
-  const configured = env().APP_URL?.replace(/\/+$/, "");
-  if (configured) return configured;
-  const h = await headers();
-  const host = h.get("x-forwarded-host") ?? h.get("host") ?? "localhost:3010";
-  const proto = h.get("x-forwarded-proto") ?? (host.startsWith("localhost") || host.startsWith("127.") ? "http" : "https");
-  return `${proto}://${host}`;
+  const { APP_URL } = env();
+  if (!resolveHosts(APP_URL, undefined).appHost || !APP_URL) throw new Error("APP_URL inválida ou ausente");
+  return new URL(APP_URL).origin;
 }

@@ -149,7 +149,7 @@ export function ContentAdmin({ date, entries, editions }: { date: string; entrie
       <div className="panel admin-form">
         <label className="field">
           Data do conteúdo
-          <input type="date" id="admin-content-date" value={date} required onChange={(e) => e.target.value && router.push(`/admin/conteudo?data=${e.target.value}`)} />
+          <input type="date" id="admin-content-date" value={date} required onChange={(e) => e.target.value && router.push(`/conteudo?data=${e.target.value}`)} />
         </label>
       </div>
       <div className="stack space">

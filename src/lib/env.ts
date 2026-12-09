@@ -9,6 +9,7 @@ const bool = z
 const schema = z.object({
   DATABASE_URL: z.string().min(1),
   APP_URL: z.string().url().optional(),
+  ADMIN_URL: z.string().optional(),
   SESSION_TTL_DAYS: z.coerce.number().int().min(1).max(365).default(30),
   CAMPAIGN_TODAY_OVERRIDE: z
     .string()

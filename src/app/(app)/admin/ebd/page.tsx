@@ -28,7 +28,7 @@ export default async function AdminEbd() {
         rows={rows.map((r) => ({ id: r.id, title: r.title, dateLabel: longDate(r.date), slotLabel: SLOT_LABEL[r.slot], state: r.state, attendances: r.attendances }))}
       />
       <div className="actions space">
-        <Link href="/admin/ebd/relatorio" className="btn secondary">
+        <Link href="/ebd/relatorio" className="btn secondary">
           Relatório de presenças
         </Link>
       </div>

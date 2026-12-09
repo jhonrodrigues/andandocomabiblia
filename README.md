@@ -34,7 +34,12 @@ Contas de desenvolvimento: e-mails e senhas vêm de `SEED_*` no `.env` (administ
 ## Produção (EasyPanel: 2 serviços)
 
 1. **Postgres** com volume persistente. 2. **App** buildado pelo `Dockerfile` (porta 3010). Ao subir, o container roda `prisma migrate deploy`.
-Variáveis do app: veja `.env.example` (`DATABASE_URL`, `APP_URL`, `BIBLE_API_*`, `VAPID_*`, `CRON_SECRET`). Domínio em HTTPS (cookie `Secure`).
+Variáveis do app: veja `.env.example` (`DATABASE_URL`, `APP_URL`, `ADMIN_URL`, `BIBLE_API_*`, `VAPID_*`, `CRON_SECRET`).
+Configure **dois domínios HTTPS** apontando para o mesmo serviço e porta 3010: `APP_URL` para membros e `ADMIN_URL` para a equipe, por exemplo `https://app.exemplo.org` e `https://admin.exemplo.org`. O proxy de entrada deve preservar o cabeçalho `Host` original. O portal fica indisponível se `ADMIN_URL` estiver ausente, inválida ou igual a `APP_URL`.
+
+O portal usa as mesmas contas, com sessão e login independentes; só perfis autorizados entram. Sessões antigas do app continuam válidas, mas não autenticam no portal. Links antigos `/admin/...` no host do app redirecionam ao portal. O QR da EBD sempre aponta para `APP_URL`. Verifique os dois domínios e o QR após configurar o ambiente; antes de migrar, retenha backup do banco e imagem anterior para reversão.
+
+Localmente use `APP_URL=http://localhost:3010` e `ADMIN_URL=http://admin.localhost:3010`. Em produção não use HTTP, caminhos ou credenciais embutidas nessas URLs.
 
 **Primeiro administrador** (banco vazio): no console do container do app,
 

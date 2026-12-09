@@ -15,12 +15,12 @@ export default async function AdminHome() {
   const [o, last] = await Promise.all([adminOverview(), lastConnectionCheck()]);
   const bible = getBibleProviderStatus();
   const tiles = [
-    { href: "/admin/planos", title: "Planos de leitura", detail: "Datas, capítulos e publicação", icon: "cal" as const, cap: "plan:manage" as const },
-    { href: "/admin/conteudo", title: "Conteúdo diário", detail: "Devocional, vídeo e versículo", icon: "leaf" as const, cap: "plan:manage" as const },
-    { href: "/admin/ebd", title: "Encontros da EBD", detail: "Gerar QR e acompanhar presenças", icon: "ebd" as const, cap: "ebd:read" as const },
-    { href: "/admin/membros", title: "Progresso dos membros", detail: "Leituras concluídas e check-ins", icon: "chart" as const, cap: "progress:read" as const },
-    { href: "/admin/versoes", title: "Versões da Bíblia", detail: "Catálogo, fonte e edição padrão", icon: "book" as const, cap: "versions:manage" as const },
-    { href: "/admin/comunidade", title: "Comunidade", detail: "Editar o convite do WhatsApp", icon: "people" as const, cap: "plan:manage" as const },
+    { href: "/planos", title: "Planos de leitura", detail: "Datas, capítulos e publicação", icon: "cal" as const, cap: "plan:manage" as const },
+    { href: "/conteudo", title: "Conteúdo diário", detail: "Devocional, vídeo e versículo", icon: "leaf" as const, cap: "plan:manage" as const },
+    { href: "/ebd", title: "Encontros da EBD", detail: "Gerar QR e acompanhar presenças", icon: "ebd" as const, cap: "ebd:read" as const },
+    { href: "/membros", title: "Progresso dos membros", detail: "Leituras concluídas e check-ins", icon: "chart" as const, cap: "progress:read" as const },
+    { href: "/versoes", title: "Versões da Bíblia", detail: "Catálogo, fonte e edição padrão", icon: "book" as const, cap: "versions:manage" as const },
+    { href: "/comunidade", title: "Comunidade", detail: "Editar o convite do WhatsApp", icon: "people" as const, cap: "plan:manage" as const },
   ].filter((t) => can(user.roles, t.cap));
 
   return (

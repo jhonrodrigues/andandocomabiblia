@@ -101,7 +101,7 @@ export function UsersAdmin({ users, registrationOpen, selfId }: { users: U[]; re
 
       <section className="panel space">
         <h2 className="heading">Usuários</h2>
-        <form action="/admin/acessos" method="get" role="search">
+        <form action="/acessos" method="get" role="search">
           <div className="actions">
             <label className="field" style={{ marginTop: 0 }}>
               Buscar por nome ou e-mail

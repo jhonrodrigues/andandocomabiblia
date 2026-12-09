@@ -37,6 +37,6 @@ RUN chmod +x docker-entrypoint.sh && chown node:node /app
 USER node
 EXPOSE 3010
 HEALTHCHECK --interval=30s --timeout=5s --start-period=40s --retries=3 \
-  CMD node -e "fetch('http://127.0.0.1:'+(process.env.PORT||3010)+'/boas-vindas').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
+  CMD node -e "const host=new URL(process.env.APP_URL).host;require('http').get({hostname:'127.0.0.1',port:process.env.PORT||3010,path:'/boas-vindas',headers:{Host:host}},r=>process.exit(r.statusCode===200?0:1)).on('error',()=>process.exit(1))"
 ENTRYPOINT ["./docker-entrypoint.sh"]
 CMD ["npm", "start"]

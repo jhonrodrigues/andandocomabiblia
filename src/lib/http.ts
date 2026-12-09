@@ -32,7 +32,9 @@ export function errorResponse(status: number, code: string, message: string, ext
 export function assertSameOrigin(req: NextRequest) {
   if (["GET", "HEAD", "OPTIONS"].includes(req.method)) return;
   const origin = req.headers.get("origin");
-  const host = req.headers.get("x-forwarded-host") ?? req.headers.get("host");
+  // Compare with original Host. X-Forwarded-Host is user-controlled unless the proxy
+  // strips and recreates it, so it must not select the security origin here.
+  const host = req.headers.get("host");
   if (origin) {
     let originHost = "";
     try {

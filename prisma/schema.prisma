@@ -21,6 +21,11 @@ enum Role {
   COORDINATOR
 }
 
+enum SessionSurface {
+  MEMBER
+  ADMIN
+}
+
 model User {
   id           String   @id @default(uuid())
   email        String   @unique // sempre minúsculo
@@ -52,13 +57,14 @@ model User {
 }
 
 model Session {
-  id         String   @id @default(uuid())
-  tokenHash  String   @unique // SHA-256 do token opaco; o token só existe no cookie
+  id         String         @id @default(uuid())
+  tokenHash  String         @unique // SHA-256 do token opaco; o token só existe no cookie
   userId     String
   expiresAt  DateTime
-  createdAt  DateTime @default(now())
-  lastUsedAt DateTime @default(now())
+  createdAt  DateTime       @default(now())
+  lastUsedAt DateTime       @default(now())
   userAgent  String?
+  surface    SessionSurface @default(MEMBER)
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 

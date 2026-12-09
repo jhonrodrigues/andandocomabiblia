@@ -18,6 +18,7 @@ import { markChapter, getMemberProgress } from "@/modules/reading/progress";
 import { sendDueReminders } from "@/modules/push/service";
 import { hit, reset } from "@/lib/rate-limit";
 import { listMemberProgress } from "@/modules/admin/members";
+import { findSessionUser, hashToken, sessionCookieName } from "@/modules/accounts/session";
 
 // Integração com o PostgreSQL local; nada aqui fala com serviços externos.
 const TAG = `itest2-${Date.now()}`;
@@ -152,6 +153,24 @@ describe("conteúdo diário", () => {
 });
 
 describe("contas", () => {
+  it("isola cookies e sessões do app e portal para mesma conta", async () => {
+    const memberToken = `${TAG}-member-token`;
+    const adminToken = `${TAG}-admin-token`;
+    await db.session.create({ data: { tokenHash: hashToken(memberToken), userId: u.admin.id, expiresAt: new Date(Date.now() + 60_000), surface: "MEMBER" } });
+    await db.session.create({ data: { tokenHash: hashToken(adminToken), userId: u.admin.id, expiresAt: new Date(Date.now() + 60_000), surface: "ADMIN" } });
+
+    expect(sessionCookieName("MEMBER")).toBe("acb_session");
+    expect(sessionCookieName("ADMIN")).toBe("acb_admin_session");
+    expect(await findSessionUser(memberToken, "MEMBER")).toMatchObject({ id: u.admin.id });
+    expect(await findSessionUser(adminToken, "ADMIN")).toMatchObject({ id: u.admin.id });
+    expect(await findSessionUser(memberToken, "ADMIN")).toBeNull();
+    expect(await findSessionUser(adminToken, "MEMBER")).toBeNull();
+
+    await db.session.deleteMany({ where: { tokenHash: hashToken(adminToken) } });
+    expect(await findSessionUser(memberToken, "MEMBER")).toMatchObject({ id: u.admin.id });
+    expect(await findSessionUser(adminToken, "ADMIN")).toBeNull();
+  });
+
   it("não remove nem desativa o último administrador; promove e rebaixa com auditoria", async () => {
     const onlyAdmins = await db.user.findMany({ where: { roles: { has: "ADMIN" }, isActive: true }, select: { id: true } });
     if (onlyAdmins.length === 1) {

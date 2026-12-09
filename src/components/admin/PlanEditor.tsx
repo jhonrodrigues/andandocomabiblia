@@ -119,7 +119,7 @@ export function PlanEditor({
               e.preventDefault();
               void run(async () => {
                 const r = await call("/api/admin/plans", "POST", { title: newTitle, startDate: plan.startDate });
-                router.push(`/admin/planos?plano=${r.plan.id}`);
+                router.push(`/planos?plano=${r.plan.id}`);
                 setCreating(false);
                 setNewTitle("");
                 return "Plano criado em rascunho.";
@@ -140,7 +140,7 @@ export function PlanEditor({
 
         <label className="field">
           Plano
-          <select id="admin-plan-select" value={plan.id} onChange={(e) => router.push(`/admin/planos?plano=${e.target.value}`)}>
+          <select id="admin-plan-select" value={plan.id} onChange={(e) => router.push(`/planos?plano=${e.target.value}`)}>
             {plans.map((p) => (
               <option key={p.id} value={p.id}>
                 {p.title} · {p.status}

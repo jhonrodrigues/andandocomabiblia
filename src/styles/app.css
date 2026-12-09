@@ -82,6 +82,57 @@ dialog.note-dialog textarea{width:100%;min-height:110px;resize:vertical;font:inh
 .admin-list li .actions{justify-content:flex-end}
 @media(max-width:520px){.admin-list li .actions{width:100%;justify-content:flex-start}.admin-list li>span:first-child,.admin-list li>div:first-child{min-width:0;overflow-wrap:anywhere}}
 .admin-list li .btn{white-space:nowrap}
+
+/* Portal administrativo: mesmo sistema visual, shell próprio para operação da equipe. */
+.portal-shell{min-height:100dvh;display:grid;grid-template-columns:248px minmax(0,1fr);background:var(--paper);color:var(--navy)}
+.portal-rail{height:100dvh;position:sticky;top:0;display:flex;flex-direction:column;background:var(--cream);border-right:1px solid var(--line);padding:27px 15px 18px}
+.portal-brand{display:block;margin:3px 10px 12px;line-height:0}
+.portal-brand img{width:166px;height:auto}
+.portal-brand-label{margin:0 11px 27px;color:var(--slate);font-size:11px;letter-spacing:.12em;font-weight:800}
+.portal-nav{display:grid;gap:5px;align-content:start}
+.portal-nav-heading{margin:0 12px 7px;color:var(--slate);font-size:11px;letter-spacing:.1em;font-weight:800}
+.portal-nav a{min-height:46px;display:flex;gap:12px;align-items:center;padding:10px 12px;border-radius:12px;text-decoration:none;color:var(--navy);font-weight:650}
+.portal-nav a[aria-current=page]{background:var(--peach)}
+.portal-nav a:hover{background:#f6dbc488}
+.portal-nav a svg{width:20px;height:20px}
+.portal-rail-footer{margin:auto 10px 0;padding-top:15px;border-top:1px solid var(--line);font-size:12px;color:var(--slate)}
+.portal-rail-footer b{display:block;color:var(--navy);margin-bottom:3px}
+.portal-work{min-width:0;min-height:100dvh;display:flex;flex-direction:column}
+.portal-topbar{height:72px;flex:none;padding:0 32px;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:16px;background:var(--paper)}
+.portal-topbar-title{display:grid;gap:3px}
+.portal-topbar-title strong{font-size:15px;letter-spacing:0}
+.portal-topbar-title span{font-size:12px;color:var(--slate)}
+.portal-account{display:flex;align-items:center;gap:10px;margin-left:auto}
+.portal-account-name{font-size:13px;font-weight:650}
+.portal-logout{min-height:38px;padding:7px 12px;border:1px solid var(--line);border-radius:999px;background:var(--cream);font:inherit;font-size:13px;font-weight:700;cursor:pointer}
+.portal-logout:hover{background:var(--peach)}
+.portal-main{width:100%;max-width:none;margin:0;padding:29px 32px 38px;flex:1;outline:none!important}
+.portal-main>.admin-head,.portal-main>.admin-nav{max-width:1480px}
+.portal-footer{border-top:1px solid var(--line);padding:13px 32px;display:flex;justify-content:space-between;gap:14px;color:var(--slate);font-size:12px}
+.portal-footer a{color:var(--navy);font-weight:700}
+.portal-mobile-menu{display:none;position:relative}
+.admin-login-page{min-height:100dvh;display:grid;place-content:center;justify-items:center;gap:16px;padding:24px;background:var(--paper)}
+.admin-login-brand{display:grid;justify-items:center;gap:6px;text-align:center;color:var(--slate);font-size:12px}
+.admin-login-brand img{width:176px;height:auto}
+.admin-login-form{width:min(440px,calc(100vw - 30px));padding:24px}
+.admin-login-form h1{font-size:36px;margin:5px 0}
+.admin-login-form .btn{margin-top:8px}
+@media(max-width:800px){
+ .portal-shell{display:block}
+ .portal-rail{display:none}
+ .portal-topbar{height:64px;padding:0 15px;gap:11px;position:sticky;top:0;z-index:5;background:var(--cream)}
+ .portal-topbar-title{margin-right:auto}
+ .portal-mobile-menu{display:block;order:-1}
+ .portal-mobile-menu summary{list-style:none;cursor:pointer;min-height:40px;display:flex;align-items:center;padding:7px 12px;border:1px solid var(--line);border-radius:999px;background:var(--cream);font-weight:700;font-size:13px}
+ .portal-mobile-menu summary::-webkit-details-marker{display:none}
+ .portal-mobile-drawer{position:fixed;z-index:8;top:64px;left:0;right:0;max-height:calc(100dvh - 64px);overflow:auto;background:var(--cream);border-bottom:1px solid var(--line);box-shadow:0 14px 24px #11253218;padding:15px}
+ .portal-mobile-drawer .portal-nav{max-width:600px;margin:auto}
+ .portal-account{gap:7px}
+ .portal-account-name{display:none}
+ .portal-logout{font-size:12px;padding-inline:10px}
+ .portal-main{padding:20px 15px 28px}
+ .portal-footer{padding:12px 15px;flex-wrap:wrap}
+}
 .scanner{position:relative;margin:14px 0;border-radius:17px;overflow:hidden;background:#000;aspect-ratio:1;max-width:420px}
 .scanner video{width:100%;height:100%;object-fit:cover;display:block}
 .scanner-frame{position:absolute;inset:18%;border:3px solid var(--orange);border-radius:18px;box-shadow:0 0 0 999px #11253266;pointer-events:none}

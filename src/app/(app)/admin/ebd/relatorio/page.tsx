@@ -17,7 +17,7 @@ export default async function EbdReport({ searchParams }: { searchParams: Promis
     <>
       <AdminHead user={user} section="ebd" title="Relatório de presenças" detail="Filtre por período e horário. Acesso restrito ao seu escopo." />
       <section className="panel">
-        <form method="get" action="/admin/ebd/relatorio" role="search">
+        <form method="get" action="/ebd/relatorio" role="search">
           <div className="actions">
             <label className="field" style={{ marginTop: 0 }}>
               De

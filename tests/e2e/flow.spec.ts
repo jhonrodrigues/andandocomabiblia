@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { db, loginApi, loginUi, resetMember } from "./helpers";
+import { adminBaseURL, db, loginAdminApi, loginAdminUi, loginApi, loginUi, resetMember } from "./helpers";
 
 const ORIGIN = { origin: "http://localhost:3010" };
 
@@ -19,7 +19,7 @@ test("fluxo completo: admin publica, membro lê, destaca, salva, conclui e recar
   // 1. Administrador gera a primeira semana e publica.
   const adminCtx = await browser.newContext(info.project.use);
   const admin = await adminCtx.newPage();
-  await loginUi(admin, "admin");
+  await loginAdminUi(admin, "admin");
   await admin.goto("/admin/planos");
   await admin.getByRole("button", { name: "Gerar primeira semana" }).click();
   await expect(admin.getByText(/Primeira semana gerada no rascunho/)).toBeVisible();
@@ -126,13 +126,16 @@ test("outro membro e anônimo não acessam os dados do primeiro membro", async (
 
   // Anônimo: 401 nas APIs e redirecionamento nas páginas.
   const anon = await playwright.request.newContext({ baseURL });
-  for (const url of ["/api/progress", "/api/reader/saved", "/api/reader/highlights?bookId=1&chapter=5", "/api/reader/position", "/api/bible/chapter?edition=ARA&book=1&chapter=5", "/api/admin/members", `/api/admin/members/${user.id}`, "/api/admin/plans"]) {
+  for (const url of ["/api/progress", "/api/reader/saved", "/api/reader/highlights?bookId=1&chapter=5", "/api/reader/position", "/api/bible/chapter?edition=ARA&book=1&chapter=5"]) {
     expect((await anon.get(url)).status(), url).toBe(401);
+  }
+  for (const url of ["/api/admin/members", `/api/admin/members/${user.id}`, "/api/admin/plans"]) {
+    expect((await anon.get(url)).status(), url).toBe(404); // admin API não é montada no host do app
   }
   expect((await anon.put("/api/progress", { data: { date: "2027-01-03", bookId: 1, chapter: 5 }, headers: ORIGIN })).status()).toBe(401);
   const page = await (await browser.newContext()).newPage();
   await page.goto("/admin/membros");
-  await expect(page).toHaveURL(/\/entrar\?next=/);
+  await expect(page).toHaveURL(new RegExp(`${adminBaseURL.replaceAll(".", "\\.")}\/entrar\\?next=`));
   await page.goto("/biblia/salvos");
   await expect(page).toHaveURL(/\/entrar/);
   // Origem estranha é recusada mesmo com sessão.
@@ -152,25 +155,27 @@ test("outro membro e anônimo não acessam os dados do primeiro membro", async (
   expect((await m2.request.patch(`/api/reader/saved/${saved.id}`, { data: { note: "invasão" }, headers: ORIGIN })).status()).toBe(404);
   expect((await m2.request.delete(`/api/reader/saved/${saved.id}`, { headers: ORIGIN })).status()).toBe(404);
   for (const url of ["/api/admin/members", `/api/admin/members/${user.id}`, "/api/admin/plans", "/api/admin/status"]) {
-    expect((await m2.request.get(url)).status(), url).toBe(403);
+    expect((await m2.request.get(url)).status(), url).toBe(404);
   }
-  expect((await m2.request.post(`/api/admin/plans/${plan.id}/publish`, { headers: ORIGIN })).status()).toBe(403);
-  expect((await m2.request.put(`/api/admin/plans/${plan.id}/days`, { data: { date: "2027-01-09", lines: ["Gênesis 1"] }, headers: ORIGIN })).status()).toBe(403);
+  expect((await m2.request.post(`/api/admin/plans/${plan.id}/publish`, { headers: ORIGIN })).status()).toBe(404);
+  expect((await m2.request.put(`/api/admin/plans/${plan.id}/days`, { data: { date: "2027-01-09", lines: ["Gênesis 1"] }, headers: ORIGIN })).status()).toBe(404);
+  const memberAdminLogin = await m2.request.post(`${adminBaseURL}/api/admin/auth/login`, { data: { email: "membro2@acb.local", password: process.env.SEED_MEMBER2_PASSWORD }, headers: { origin: adminBaseURL } });
+  expect(memberAdminLogin.status()).toBe(403);
   const p2 = await m2.newPage();
   await p2.goto("/admin/membros");
-  await expect(p2).toHaveURL(/\/perfil$/);
+  await expect(p2).toHaveURL(new RegExp(`${adminBaseURL.replaceAll(".", "\\.")}\/entrar\\?next=`));
   // O registro do membro 1 continua intacto.
   expect(await db.savedVerse.findUnique({ where: { id: saved.id } })).toMatchObject({ note: "segredo" });
 
   // Coordenação consulta progresso, mas não publica plano.
-  const co = await browser.newContext();
-  await loginApi(co, "coordinator");
+  const co = await browser.newContext({ baseURL: adminBaseURL });
+  await loginAdminApi(co, "coordinator");
   expect((await co.request.get("/api/admin/members")).status()).toBe(200);
-  expect((await co.request.post(`/api/admin/plans/${plan.id}/publish`, { headers: ORIGIN })).status()).toBe(403);
+  expect((await co.request.post(`/api/admin/plans/${plan.id}/publish`, { headers: { origin: adminBaseURL } })).status()).toBe(403);
 
   // Administrador consulta.
-  const ad = await browser.newContext();
-  await loginApi(ad, "admin");
+  const ad = await browser.newContext({ baseURL: adminBaseURL });
+  await loginAdminApi(ad, "admin");
   const list = await (await ad.request.get("/api/admin/members?q=Alex")).json();
   expect(list.members[0].chapters).toBe(1);
   expect((await ad.request.get("/api/admin/status")).status()).toBe(200);
@@ -180,6 +185,7 @@ test("outro membro e anônimo não acessam os dados do primeiro membro", async (
 
 test("cadastro de membro, perfil e saída da conta", async ({ page }) => {
   const email = `e2e-${Date.now()}@test.local`;
+  await page.setExtraHTTPHeaders({ "x-forwarded-for": `e2e-register-${Date.now()}` });
   await page.goto("/cadastro");
   await page.getByLabel("Nome").fill("Teste E2E");
   await page.getByLabel("E-mail").fill(email);
@@ -188,7 +194,8 @@ test("cadastro de membro, perfil e saída da conta", async ({ page }) => {
   await page.waitForURL("http://localhost:3010/");
   await expect(page.getByRole("heading", { level: 1 })).toContainText("Teste E2E");
   await page.goto("/admin");
-  await expect(page).toHaveURL(/\/perfil$/); // auto-cadastro nunca vira administrador
+  await expect(page).toHaveURL(new RegExp(`${adminBaseURL.replaceAll(".", "\\.")}\/entrar\\?next=`)); // auto-cadastro não cria sessão admin
+  await page.goto("/perfil");
   await page.getByRole("button", { name: "Sair da conta" }).click();
   await page.waitForURL(/boas-vindas/);
   await page.goto("/entrar");
