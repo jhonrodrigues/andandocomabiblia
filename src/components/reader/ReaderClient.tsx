@@ -8,6 +8,7 @@ import { useToast } from "@/components/shell/Toast";
 import type { ChapterDTO } from "@/modules/bible/service";
 import { readerHref } from "@/modules/reading/links";
 import { formatVerseRanges, HIGHLIGHT_LABELS } from "./format";
+import { chapterSwipe } from "./swipe";
 
 interface Book {
   id: number;
@@ -67,6 +68,7 @@ export function ReaderClient(props: {
   const [noteText, setNoteText] = useState("");
   const dialogRef = useRef<HTMLDialogElement>(null);
   const fontTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const touchStart = useRef<{ x: number; y: number } | null>(null);
   const book = books.find((b) => b.id === bookId)!;
 
   // Carrega o capítulo na API do servidor (que consulta o provedor bíblico).
@@ -171,6 +173,7 @@ export function ReaderClient(props: {
         bookId, chapter, verses: pickedNumbers, color,
       });
       setHighlights(new Map(r.highlights.map((h) => [h.verse, h.color])));
+      setSelected(new Set());
       toast(`Destaque ${HIGHLIGHT_LABELS[color].toLowerCase()} aplicado.`);
     });
 
@@ -180,6 +183,7 @@ export function ReaderClient(props: {
         bookId, chapter, verses: pickedNumbers,
       });
       setHighlights(new Map(r.highlights.map((h) => [h.verse, h.color])));
+      setSelected(new Set());
       toast("Destaque removido.");
     });
 
@@ -205,6 +209,7 @@ export function ReaderClient(props: {
         return next;
       });
       dialogRef.current?.close();
+      setSelected(new Set());
       toast(picked.length > 1 ? "Versículos salvos." : "Versículo salvo.");
     });
 
@@ -216,6 +221,7 @@ export function ReaderClient(props: {
         for (const v of picked) next.delete(v.number);
         return next;
       });
+      setSelected(new Set());
       toast("Removido dos salvos.");
     });
 
@@ -223,6 +229,7 @@ export function ReaderClient(props: {
     const text = `“${picked.map((v) => v.text).join(" ")}” — ${reference}`;
     try {
       await navigator.clipboard.writeText(text);
+      setSelected(new Set());
       toast("Versículo copiado com a referência.");
     } catch {
       const area = document.createElement("textarea");
@@ -231,6 +238,7 @@ export function ReaderClient(props: {
       area.select();
       const ok = document.execCommand("copy");
       area.remove();
+      if (ok) setSelected(new Set());
       toast(ok ? "Versículo copiado com a referência." : "Não foi possível copiar. Selecione o texto manualmente.");
     }
   };
@@ -336,7 +344,25 @@ export function ReaderClient(props: {
 
         {load.status === "ready" ? (
           <>
-            <ol className="verses" style={{ fontSize }} aria-label={`${book.name} ${chapter}, versículos`}>
+            <ol
+              className="verses"
+              style={{ fontSize }}
+              aria-label={`${book.name} ${chapter}, versículos`}
+              onTouchStart={(event) => {
+                const touch = event.touches.length === 1 ? event.touches[0] : null;
+                touchStart.current = touch && picked.length === 0 ? { x: touch.clientX, y: touch.clientY } : null;
+              }}
+              onTouchCancel={() => { touchStart.current = null; }}
+              onTouchEnd={(event) => {
+                const start = touchStart.current;
+                touchStart.current = null;
+                if (!start || event.touches.length || event.changedTouches.length !== 1 || navigating) return;
+                const touch = event.changedTouches[0];
+                const direction = chapterSwipe(start, { x: touch.clientX, y: touch.clientY });
+                const href = direction === "next" ? props.nextHref : direction === "previous" ? props.prevHref : null;
+                if (href) startNav(() => router.push(href));
+              }}
+            >
               {verses.map((v) => {
                 const s = saved.get(v.number);
                 return (

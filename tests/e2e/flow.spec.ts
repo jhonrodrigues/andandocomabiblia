@@ -48,7 +48,7 @@ test("fluxo completo: admin publica, membro lê, destaca, salva, conclui e recar
   await member.locator(".verse").nth(0).click();
   await member.getByRole("button", { name: "Destacar em Rosa" }).click();
   await expect(member.locator(".verse").nth(0)).toHaveAttribute("data-color", "rose");
-  await member.locator(".verse").nth(0).click(); // desseleciona
+  await expect(member.getByRole("region", { name: "Ações para os versículos selecionados" })).toHaveCount(0);
   await member.locator(".verse").nth(1).click();
   await member.getByRole("button", { name: "Salvar com nota" }).click();
   await member.getByLabel("Nota (opcional)").fill("Nota do teste e2e");
