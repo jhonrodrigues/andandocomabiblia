@@ -70,3 +70,16 @@ describe("sequências e sessões", () => {
     expect(sessionState({ revokedAt: now, expiresAt: new Date("2027-01-03T12:10:00Z") }, now)).toBe("closed");
   });
 });
+
+import { extractCheckinToken } from "@/modules/ebd/token";
+describe("token do check-in", () => {
+  it("lê link completo, caminho ou código; recusa o resto", () => {
+    const t = "K_hlGTE_sLN2fEEVNaS05iy7ruZBj-_U";
+    expect(extractCheckinToken(`https://app.exemplo.com/ebd/presenca/${t}`)).toBe(t);
+    expect(extractCheckinToken(` /ebd/presenca/${t}?x=1 `)).toBe(t);
+    expect(extractCheckinToken(t)).toBe(t);
+    expect(extractCheckinToken("https://evil.example/qualquer")).toBeNull();
+    expect(extractCheckinToken("curto")).toBeNull();
+    expect(extractCheckinToken("")).toBeNull();
+  });
+});

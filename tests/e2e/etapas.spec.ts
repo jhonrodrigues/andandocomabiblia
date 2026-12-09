@@ -240,3 +240,57 @@ test("acessibilidade: sem violações sérias ou críticas nas telas principais 
   expect(problems).toEqual([]);
   await ctx.close();
 });
+
+test("EBD dentro do app: membro já logado escaneia o QR e confirma sem novo login", async ({ browser }) => {
+  const QRCode = (await import("qrcode")).default;
+  const D2 = "2100-06-13";
+  await resetMember();
+  await db.ebdMeeting.deleteMany({ where: { date: new Date(`${D2}T00:00:00Z`) } });
+
+  const adminCtx = await browser.newContext();
+  await loginApi(adminCtx, "admin");
+  const created = await (await adminCtx.request.post("/api/admin/ebd/sessions", { data: { date: D2, title: "Estudo no app", slot: "EVENING", ttlMinutes: 15 }, headers: { origin: "http://localhost:3010" } })).json();
+  const session = await db.ebdSession.findUniqueOrThrow({ where: { id: created.id } });
+  const qr = await QRCode.toDataURL(`http://localhost:3010/ebd/presenca/${session.token}`, { margin: 4, width: 480 });
+
+  const ctx = await browser.newContext();
+  // Câmera simulada: um canvas com o QR vira o fluxo de vídeo; o leitor real decodifica os quadros.
+  await ctx.addInitScript((src) => {
+    navigator.mediaDevices.getUserMedia = async () => {
+      const canvas = document.createElement("canvas");
+      canvas.width = 480;
+      canvas.height = 480;
+      const img = new Image();
+      img.src = src;
+      await img.decode();
+      const c = canvas.getContext("2d")!;
+      const draw = () => { c.drawImage(img, 0, 0); requestAnimationFrame(draw); };
+      draw();
+      return canvas.captureStream(15);
+    };
+  }, qr);
+  await loginApi(ctx, "member");
+  const page = await ctx.newPage();
+  const response = await page.goto("/ebd");
+  expect(response?.headers()["permissions-policy"]).toContain("camera=(self)");
+  await page.getByRole("link", { name: "Fazer check-in" }).click();
+  await expect(page).toHaveURL(/\/ebd\/checkin$/);
+  await page.getByRole("button", { name: "Abrir câmera" }).click();
+  await expect(page).toHaveURL(/\/ebd\/confirmado$/, { timeout: 20000 });
+  await expect(page.getByRole("heading", { name: "Estudo no app" })).toBeVisible();
+  expect(await db.ebdAttendance.count({ where: { meeting: { date: new Date(`${D2}T00:00:00Z`) } } })).toBe(1);
+
+  // Código manual (sem câmera) e QR inválido.
+  await page.goto("/ebd/checkin");
+  await page.getByLabel("Link ou código do QR").fill("https://evil.example/x");
+  await page.getByRole("button", { name: "Confirmar presença" }).click();
+  await expect(page.getByRole("alert").filter({ hasText: "Não reconheci" })).toBeVisible();
+  await page.getByLabel("Link ou código do QR").fill(session.token);
+  await page.getByRole("button", { name: "Confirmar presença" }).click();
+  await expect(page).toHaveURL(/\/ebd\/confirmado$/); // repetida: devolve a mesma presença
+  expect(await db.ebdAttendance.count({ where: { meeting: { date: new Date(`${D2}T00:00:00Z`) } } })).toBe(1);
+
+  await db.ebdMeeting.deleteMany({ where: { date: new Date(`${D2}T00:00:00Z`) } });
+  await adminCtx.close();
+  await ctx.close();
+});

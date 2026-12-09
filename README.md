@@ -90,6 +90,9 @@ Membro: cadastro/entrada/saída, perfil (nome e senha), plano anual, capítulos 
 capítulo, fonte, seleção, cópia, destaques, salvos com nota, retomada), vídeo, devocional, versículo com arte (feed 1080×1350 e Stories
 1080×1920, PNG), comunidade, EBD (check-in por QR, confirmação, histórico), jornada, conquistas, lembretes push.
 
+O check-in da EBD abre a câmera dentro do app, usando a sessão atual. Se a câmera não estiver disponível ou for bloqueada,
+o membro pode informar o link ou código exibido no painel. O uso da câmera exige permissão do navegador e uma origem segura (HTTPS).
+
 Painel: visão geral com teste da API bíblica, planos (rascunho, geração da 1ª semana, publicação, importação em lote com prévia),
 conteúdo diário (rascunho, prévia, agendamento, publicação), comunidade, versões da Bíblia, EBD (QR, encerrar/renovar, relatório por
 data/horário/turma), membros (filtros de período, plano e turma), acessos (perfis, horários da equipe EBD, senha temporária, cadastro aberto/fechado).
