@@ -1,0 +1,271 @@
+// Andando com a Bíblia 2027 — banco PostgreSQL próprio (independente do Church).
+// Área por domínio: contas · leitura · plano editorial · progresso · auditoria.
+// Reservado para etapas futuras (não modelado ainda): EBD/QR, conteúdo diário, comunidade, push.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ───────────────────────── Contas e permissões ─────────────────────────
+
+enum Role {
+  MEMBER
+  ADMIN
+  CONTENT
+  EBD_TEAM
+  COORDINATOR
+}
+
+model User {
+  id           String   @id @default(uuid())
+  email        String   @unique // sempre minúsculo
+  name         String
+  passwordHash String
+  roles        Role[]   @default([MEMBER])
+  isActive     Boolean  @default(true)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  sessions           Session[]
+  preference         ReaderPreference?
+  position           ReadingPosition?
+  highlights         VerseHighlight[]
+  savedVerses        SavedVerse[]
+  progress           ReadingProgress[]
+  auditLogs          AuditLog[]        @relation("AuditActor")
+  createdRevisions   PlanRevision[]    @relation("RevisionCreator")
+  publishedRevisions PlanRevision[]    @relation("RevisionPublisher")
+
+  @@map("users")
+}
+
+model Session {
+  id         String   @id @default(uuid())
+  tokenHash  String   @unique // SHA-256 do token opaco; o token só existe no cookie
+  userId     String
+  expiresAt  DateTime
+  createdAt  DateTime @default(now())
+  lastUsedAt DateTime @default(now())
+  userAgent  String?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
+  @@map("sessions")
+}
+
+// ───────────────────────── Bíblia (catálogo e cache) ─────────────────────────
+
+model BibleEdition {
+  id           String   @id @default(uuid())
+  code         String   @unique // sigla exibida: ARA, NVI…
+  name         String
+  sourceId     String // identificador da edição no provedor
+  language     String   @default("pt-BR")
+  isActive     Boolean  @default(false)
+  isDefault    Boolean  @default(false)
+  rightsStatus String   @default("PENDING") // PENDING | CONFIRMED (autorização de uso)
+  cacheAllowed Boolean  @default(false) // cache de texto só quando a licença permite
+  sourceNote   String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@map("bible_editions")
+}
+
+// Cache de texto bíblico, separado de dados pessoais. Chave: provedor + edição + livro + capítulo.
+model BibleChapterCache {
+  id        String   @id @default(uuid())
+  provider  String
+  sourceId  String
+  bookId    Int
+  chapter   Int
+  content   Json
+  fetchedAt DateTime @default(now())
+
+  @@unique([provider, sourceId, bookId, chapter])
+  @@map("bible_chapter_cache")
+}
+
+// ───────────────────────── Leitor ─────────────────────────
+
+model ReaderPreference {
+  userId      String   @id
+  editionCode String?
+  fontSize    Int      @default(18)
+  updatedAt   DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("reader_preferences")
+}
+
+model ReadingPosition {
+  userId      String    @id
+  bookId      Int // 1-66, ordem canônica
+  chapter     Int
+  editionCode String?
+  planDate    DateTime? @db.Date // contexto do plano quando a leitura veio de um dia
+  updatedAt   DateTime  @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("reading_positions")
+}
+
+enum HighlightColor {
+  amber
+  moss
+  sky
+  rose
+  violet
+}
+
+// Destaque independe da edição: livro/capítulo/versículo são os mesmos em qualquer tradução.
+model VerseHighlight {
+  id        String         @id @default(uuid())
+  userId    String
+  bookId    Int
+  chapter   Int
+  verse     Int
+  color     HighlightColor @default(amber)
+  createdAt DateTime       @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, bookId, chapter, verse])
+  @@index([userId, bookId, chapter])
+  @@map("verse_highlights")
+}
+
+// Versículo salvo preserva edição, referência e texto do momento do salvamento.
+model SavedVerse {
+  id          String   @id @default(uuid())
+  userId      String
+  bookId      Int
+  chapter     Int
+  verse       Int
+  editionCode String
+  reference   String // ex.: "João 3:16 (ARA)"
+  verseText   String
+  note        String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, bookId, chapter, verse])
+  @@index([userId, bookId, chapter])
+  @@map("saved_verses")
+}
+
+// ───────────────────────── Plano editorial ─────────────────────────
+
+enum RevisionStatus {
+  DRAFT
+  PUBLISHED
+  SUPERSEDED
+}
+
+model ReadingPlan {
+  id                  String   @id @default(uuid())
+  slug                String   @unique
+  title               String
+  timezone            String   @default("America/Sao_Paulo")
+  startDate           DateTime @db.Date
+  durationDays        Int      @default(365)
+  isCurrent           Boolean  @default(false) // plano exibido aos membros
+  publishedRevisionId String?  @unique
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
+
+  revisions         PlanRevision[]
+  publishedRevision PlanRevision?     @relation("PublishedRevision", fields: [publishedRevisionId], references: [id])
+  progress          ReadingProgress[]
+
+  @@map("reading_plans")
+}
+
+model PlanRevision {
+  id            String         @id @default(uuid())
+  planId        String
+  number        Int
+  status        RevisionStatus @default(DRAFT)
+  createdById   String?
+  publishedById String?
+  createdAt     DateTime       @default(now())
+  publishedAt   DateTime?
+
+  plan        ReadingPlan           @relation(fields: [planId], references: [id], onDelete: Cascade)
+  publishedOf ReadingPlan?          @relation("PublishedRevision")
+  createdBy   User?                 @relation("RevisionCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  publishedBy User?                 @relation("RevisionPublisher", fields: [publishedById], references: [id], onDelete: SetNull)
+  chapters    PlanRevisionChapter[]
+
+  @@unique([planId, number])
+  @@index([planId, status])
+  @@map("plan_revisions")
+}
+
+model PlanRevisionChapter {
+  id         String   @id @default(uuid())
+  revisionId String
+  date       DateTime @db.Date
+  position   Int
+  bookId     Int
+  chapter    Int
+
+  revision PlanRevision @relation(fields: [revisionId], references: [id], onDelete: Cascade)
+
+  @@unique([revisionId, date, position])
+  @@unique([revisionId, date, bookId, chapter])
+  @@index([revisionId, date])
+  @@map("plan_revision_chapters")
+}
+
+// ───────────────────────── Progresso ─────────────────────────
+
+// Marcação individual por capítulo. A chave é natural (membro + plano + data + livro + capítulo):
+// uma nova revisão do plano não apaga leituras anteriores, e marcar duas vezes não duplica.
+// A conclusão do dia é derivada, nunca gravada.
+model ReadingProgress {
+  id      String   @id @default(uuid())
+  userId  String
+  planId  String
+  date    DateTime @db.Date
+  bookId  Int
+  chapter Int
+  readAt  DateTime @default(now())
+
+  user User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  plan ReadingPlan @relation(fields: [planId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, planId, date, bookId, chapter])
+  @@index([planId, userId])
+  @@index([userId, date])
+  @@map("reading_progress")
+}
+
+// ───────────────────────── Auditoria ─────────────────────────
+
+model AuditLog {
+  id        String   @id @default(uuid())
+  actorId   String?
+  action    String
+  entity    String
+  entityId  String?
+  meta      Json?
+  createdAt DateTime @default(now())
+
+  actor User? @relation("AuditActor", fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([entity, entityId])
+  @@index([actorId, createdAt])
+  @@map("audit_logs")
+}

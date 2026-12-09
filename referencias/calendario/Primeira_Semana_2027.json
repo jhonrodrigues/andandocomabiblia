@@ -1,0 +1,147 @@
+{
+  "planTitle": "Andando com a Bíblia 2027",
+  "timezone": "America/Sao_Paulo",
+  "description": "Recorte do plano oficial usado no protótipo para desenvolvimento.",
+  "days": [
+    {
+      "date": "2027-01-01",
+      "chapters": [
+        {
+          "book": "Gen",
+          "chapter": 1,
+          "reference": "Gênesis 1"
+        },
+        {
+          "book": "Gen",
+          "chapter": 2,
+          "reference": "Gênesis 2"
+        },
+        {
+          "book": "Matt",
+          "chapter": 1,
+          "reference": "Mateus 1"
+        }
+      ]
+    },
+    {
+      "date": "2027-01-02",
+      "chapters": [
+        {
+          "book": "Gen",
+          "chapter": 3,
+          "reference": "Gênesis 3"
+        },
+        {
+          "book": "Gen",
+          "chapter": 4,
+          "reference": "Gênesis 4"
+        },
+        {
+          "book": "Ps",
+          "chapter": 1,
+          "reference": "Salmos 1"
+        }
+      ]
+    },
+    {
+      "date": "2027-01-03",
+      "chapters": [
+        {
+          "book": "Gen",
+          "chapter": 5,
+          "reference": "Gênesis 5"
+        },
+        {
+          "book": "Gen",
+          "chapter": 6,
+          "reference": "Gênesis 6"
+        },
+        {
+          "book": "Matt",
+          "chapter": 2,
+          "reference": "Mateus 2"
+        }
+      ]
+    },
+    {
+      "date": "2027-01-04",
+      "chapters": [
+        {
+          "book": "Gen",
+          "chapter": 7,
+          "reference": "Gênesis 7"
+        },
+        {
+          "book": "Gen",
+          "chapter": 8,
+          "reference": "Gênesis 8"
+        },
+        {
+          "book": "Matt",
+          "chapter": 3,
+          "reference": "Mateus 3"
+        }
+      ]
+    },
+    {
+      "date": "2027-01-05",
+      "chapters": [
+        {
+          "book": "Gen",
+          "chapter": 9,
+          "reference": "Gênesis 9"
+        },
+        {
+          "book": "Gen",
+          "chapter": 10,
+          "reference": "Gênesis 10"
+        },
+        {
+          "book": "Ps",
+          "chapter": 2,
+          "reference": "Salmos 2"
+        }
+      ]
+    },
+    {
+      "date": "2027-01-06",
+      "chapters": [
+        {
+          "book": "Gen",
+          "chapter": 11,
+          "reference": "Gênesis 11"
+        },
+        {
+          "book": "Gen",
+          "chapter": 12,
+          "reference": "Gênesis 12"
+        },
+        {
+          "book": "Matt",
+          "chapter": 4,
+          "reference": "Mateus 4"
+        }
+      ]
+    },
+    {
+      "date": "2027-01-07",
+      "chapters": [
+        {
+          "book": "Gen",
+          "chapter": 13,
+          "reference": "Gênesis 13"
+        },
+        {
+          "book": "Gen",
+          "chapter": 14,
+          "reference": "Gênesis 14"
+        },
+        {
+          "book": "Matt",
+          "chapter": 5,
+          "reference": "Mateus 5"
+        }
+      ]
+    }
+  ]
+}

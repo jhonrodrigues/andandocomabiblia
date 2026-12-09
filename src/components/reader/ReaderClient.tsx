@@ -1,0 +1,494 @@
+"use client";
+
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useEffect, useMemo, useRef, useState, useTransition } from "react";
+import { Icon } from "@/components/ui/Icon";
+import { useToast } from "@/components/shell/Toast";
+import type { ChapterDTO } from "@/modules/bible/service";
+import { readerHref } from "@/modules/reading/links";
+import { formatVerseRanges, HIGHLIGHT_LABELS } from "./format";
+
+interface Book {
+  id: number;
+  name: string;
+  chapters: number;
+}
+interface Edition {
+  code: string;
+  name: string;
+}
+interface SavedItem {
+  id: string;
+  verse: number;
+  note: string | null;
+}
+interface PlanContext {
+  date: string;
+  read: boolean;
+  dayDone: number;
+  dayTotal: number;
+}
+
+type Load = { status: "loading" } | { status: "error"; message: string } | { status: "ready"; data: ChapterDTO };
+
+const COLORS = ["amber", "moss", "sky", "rose", "violet"] as const;
+
+export function ReaderClient(props: {
+  editions: Edition[];
+  editionCode: string;
+  books: Book[];
+  bookId: number;
+  chapter: number;
+  fontSize: number;
+  highlights: { verse: number; color: string }[];
+  saved: SavedItem[];
+  plan: PlanContext | null;
+  prevHref: string | null;
+  nextHref: string | null;
+}) {
+  const { editions, editionCode, books, bookId, chapter, plan: planInit } = props;
+  const router = useRouter();
+  const toast = useToast();
+  const [navigating, startNav] = useTransition();
+  const [load, setLoad] = useState<Load>({ status: "loading" });
+  const [attempt, setAttempt] = useState(0);
+  const [fontSize, setFontSize] = useState(props.fontSize);
+  const [selected, setSelected] = useState<Set<number>>(new Set());
+  const [highlights, setHighlights] = useState<Map<number, string>>(new Map(props.highlights.map((h) => [h.verse, h.color])));
+  const [saved, setSaved] = useState<Map<number, SavedItem>>(new Map(props.saved.map((s) => [s.verse, s])));
+  const [plan, setPlan] = useState(planInit);
+  const [actionError, setActionError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [noteText, setNoteText] = useState("");
+  const dialogRef = useRef<HTMLDialogElement>(null);
+  const fontTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const book = books.find((b) => b.id === bookId)!;
+
+  // Carrega o capítulo na API do servidor (que consulta o provedor bíblico).
+  useEffect(() => {
+    const ctrl = new AbortController();
+    fetch(`/api/bible/chapter?edition=${encodeURIComponent(editionCode)}&book=${bookId}&chapter=${chapter}`, { signal: ctrl.signal })
+      .then(async (res) => {
+        const body = await res.json().catch(() => null);
+        if (!res.ok) throw new Error(body?.error?.message ?? "Não foi possível carregar o capítulo.");
+        setLoad({ status: "ready", data: body as ChapterDTO });
+        // Retomada: a posição só é gravada depois que o capítulo realmente abriu.
+        void fetch("/api/reader/position", {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ bookId, chapter, editionCode, planDate: plan?.date ?? null }),
+        }).catch(() => undefined);
+      })
+      .catch((err: Error) => {
+        if (err.name === "AbortError") return;
+        setLoad({ status: "error", message: err.message || "Não foi possível carregar o capítulo." });
+      });
+    return () => ctrl.abort();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [editionCode, bookId, chapter, attempt]);
+
+  useEffect(() => () => clearTimeout(fontTimer.current), []);
+
+  const go = (next: { ed?: string; bookId?: number; chapter?: number }) => {
+    const target = readerHref({
+      bookId: next.bookId ?? bookId,
+      chapter: next.chapter ?? chapter,
+      edition: next.ed ?? editionCode,
+      date: next.bookId || next.chapter ? null : plan?.date,
+    });
+    startNav(() => router.push(target));
+  };
+
+  const changeEdition = (code: string) => {
+    void fetch("/api/reader/preferences", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ editionCode: code }),
+    }).catch(() => undefined);
+    go({ ed: code });
+  };
+
+  const changeFont = (delta: number) => {
+    const next = Math.min(30, Math.max(16, fontSize + delta));
+    setFontSize(next);
+    clearTimeout(fontTimer.current);
+    fontTimer.current = setTimeout(() => {
+      void fetch("/api/reader/preferences", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ fontSize: next }),
+      }).catch(() => undefined);
+    }, 400);
+  };
+
+  const verses = useMemo(() => (load.status === "ready" ? load.data.verses : []), [load]);
+  const picked = useMemo(() => verses.filter((v) => selected.has(v.number)), [verses, selected]);
+  const pickedNumbers = picked.map((v) => v.number);
+  const allSaved = picked.length > 0 && picked.every((v) => saved.has(v.number));
+  const anyHighlighted = picked.some((v) => highlights.has(v.number));
+  const activeColor = picked.length > 0 && picked.every((v) => highlights.get(v.number) === highlights.get(picked[0].number)) ? highlights.get(picked[0].number) : undefined;
+  const reference = `${book.name} ${chapter}:${formatVerseRanges(pickedNumbers)} (${editionCode})`;
+
+  const toggle = (n: number) =>
+    setSelected((prev) => {
+      const next = new Set(prev);
+      if (next.has(n)) next.delete(n);
+      else next.add(n);
+      return next;
+    });
+
+  async function api<T>(url: string, method: string, body?: unknown): Promise<T> {
+    const res = await fetch(url, {
+      method,
+      headers: { "Content-Type": "application/json" },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+    const data = await res.json().catch(() => null);
+    if (!res.ok) throw new Error(data?.error?.message ?? "Não foi possível salvar. Tente novamente.");
+    return data as T;
+  }
+
+  async function run(action: () => Promise<void>) {
+    setBusy(true);
+    setActionError("");
+    try {
+      await action();
+    } catch (e) {
+      setActionError((e as Error).message || "Não foi possível salvar. Tente novamente.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const applyColor = (color: (typeof COLORS)[number]) =>
+    run(async () => {
+      const r = await api<{ highlights: { verse: number; color: string }[] }>("/api/reader/highlights", "PUT", {
+        bookId, chapter, verses: pickedNumbers, color,
+      });
+      setHighlights(new Map(r.highlights.map((h) => [h.verse, h.color])));
+      toast(`Destaque ${HIGHLIGHT_LABELS[color].toLowerCase()} aplicado.`);
+    });
+
+  const clearColor = () =>
+    run(async () => {
+      const r = await api<{ highlights: { verse: number; color: string }[] }>("/api/reader/highlights", "DELETE", {
+        bookId, chapter, verses: pickedNumbers,
+      });
+      setHighlights(new Map(r.highlights.map((h) => [h.verse, h.color])));
+      toast("Destaque removido.");
+    });
+
+  const openNote = () => {
+    const first = saved.get(pickedNumbers[0]);
+    setNoteText(picked.length === 1 ? (first?.note ?? "") : "");
+    setActionError("");
+    dialogRef.current?.showModal();
+  };
+
+  const saveWithNote = () =>
+    run(async () => {
+      const results = await Promise.all(
+        picked.map((v) =>
+          api<{ saved: SavedItem }>("/api/reader/saved", "POST", {
+            bookId, chapter, verse: v.number, editionCode, verseText: v.text, note: noteText.trim() || null,
+          }),
+        ),
+      );
+      setSaved((prev) => {
+        const next = new Map(prev);
+        for (const r of results) next.set(r.saved.verse, r.saved);
+        return next;
+      });
+      dialogRef.current?.close();
+      toast(picked.length > 1 ? "Versículos salvos." : "Versículo salvo.");
+    });
+
+  const removeSaved = () =>
+    run(async () => {
+      await Promise.all(picked.map((v) => api(`/api/reader/saved/${saved.get(v.number)!.id}`, "DELETE")));
+      setSaved((prev) => {
+        const next = new Map(prev);
+        for (const v of picked) next.delete(v.number);
+        return next;
+      });
+      toast("Removido dos salvos.");
+    });
+
+  const copy = async () => {
+    const text = `“${picked.map((v) => v.text).join(" ")}” — ${reference}`;
+    try {
+      await navigator.clipboard.writeText(text);
+      toast("Versículo copiado com a referência.");
+    } catch {
+      const area = document.createElement("textarea");
+      area.value = text;
+      document.body.appendChild(area);
+      area.select();
+      const ok = document.execCommand("copy");
+      area.remove();
+      toast(ok ? "Versículo copiado com a referência." : "Não foi possível copiar. Selecione o texto manualmente.");
+    }
+  };
+
+  const togglePlanRead = () =>
+    run(async () => {
+      if (!plan) return;
+      const r = await api<{ day: { done: number; total: number; chapters: { bookId: number; chapter: number; read: boolean }[] } }>(
+        "/api/progress", plan.read ? "DELETE" : "PUT", { date: plan.date, bookId, chapter },
+      );
+      const read = r.day.chapters.find((c) => c.bookId === bookId && c.chapter === chapter)?.read ?? false;
+      setPlan({ ...plan, read, dayDone: r.day.done, dayTotal: r.day.total });
+      toast(read ? "Capítulo marcado como lido." : "Marcação removida.");
+    });
+
+  return (
+    <>
+      <div className="reader-controls">
+        <label className="field ed">
+          Edição
+          <select value={editionCode} disabled={navigating} onChange={(e) => changeEdition(e.target.value)}>
+            {editions.map((e) => (
+              <option key={e.code} value={e.code}>
+                {e.code} · {e.name}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="field">
+          Livro
+          <select value={bookId} disabled={navigating} onChange={(e) => go({ bookId: Number(e.target.value), chapter: 1 })}>
+            {books.map((b) => (
+              <option key={b.id} value={b.id}>
+                {b.name}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="field">
+          Capítulo
+          <select value={chapter} disabled={navigating} onChange={(e) => go({ chapter: Number(e.target.value) })}>
+            {Array.from({ length: book.chapters }, (_, i) => i + 1).map((n) => (
+              <option key={n} value={n}>
+                {n}
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
+
+      <article className="panel article" aria-busy={load.status === "loading"}>
+        <div className="reader-bar">
+          <div className="actions">
+            <button type="button" className="btn secondary" aria-label="Diminuir fonte" onClick={() => changeFont(-2)} disabled={fontSize <= 16}>
+              A−
+            </button>
+            <button type="button" className="btn secondary" aria-label="Aumentar fonte" onClick={() => changeFont(2)} disabled={fontSize >= 30}>
+              A+
+            </button>
+          </div>
+          <div className="actions">
+            {props.prevHref ? (
+              <Link href={props.prevHref} className="btn secondary">
+                <Icon name="back" />
+                Anterior
+              </Link>
+            ) : null}
+            {props.nextHref ? (
+              <Link href={props.nextHref} className="btn secondary">
+                Próximo
+                <Icon name="arrow" />
+              </Link>
+            ) : null}
+          </div>
+        </div>
+
+        <div className="reader-title">
+          <h2>
+            {book.name} {chapter}
+          </h2>
+          <small>
+            {editionCode} · {editions.find((e) => e.code === editionCode)?.name}
+          </small>
+        </div>
+
+        {load.status === "ready" && load.data.source.simulated ? (
+          <p className="status" role="note">
+            Texto de teste local: este capítulo NÃO vem da API bíblica real.
+          </p>
+        ) : null}
+
+        {load.status === "loading" ? (
+          <div role="status" aria-label="Carregando capítulo">
+            {[92, 100, 84, 96, 70].map((w, i) => (
+              <div key={i} className="skeleton" style={{ width: `${w}%` }} />
+            ))}
+          </div>
+        ) : null}
+
+        {load.status === "error" ? (
+          <div className="reader-state" role="alert">
+            <p className="empty" style={{ width: "100%" }}>
+              {load.message}
+            </p>
+            <button type="button" className="btn primary" onClick={() => {
+                setLoad({ status: "loading" });
+                setAttempt((n) => n + 1);
+              }}>
+              Tentar novamente
+            </button>
+          </div>
+        ) : null}
+
+        {load.status === "ready" ? (
+          <>
+            <ol className="verses" style={{ fontSize }} aria-label={`${book.name} ${chapter}, versículos`}>
+              {verses.map((v) => {
+                const s = saved.get(v.number);
+                return (
+                  <li key={v.number}>
+                    <button
+                      type="button"
+                      className="verse"
+                      data-color={highlights.get(v.number)}
+                      aria-pressed={selected.has(v.number)}
+                      onClick={() => toggle(v.number)}
+                    >
+                      <span className="vnum">{v.number}</span>
+                      {v.text}
+                      {s ? (
+                        <span className="saved-mark" title="Salvo">
+                          <Icon name="save" />
+                          <span className="sr-only"> (salvo)</span>
+                        </span>
+                      ) : null}
+                      {highlights.get(v.number) ? <span className="sr-only"> (destaque {HIGHLIGHT_LABELS[highlights.get(v.number)!]})</span> : null}
+                    </button>
+                    {s?.note ? <p className="verse-note">{s.note}</p> : null}
+                  </li>
+                );
+              })}
+            </ol>
+
+            {picked.length > 0 ? (
+              <div className="sel-bar" role="region" aria-label="Ações para os versículos selecionados">
+                <div className="sel-row">
+                  <span className="sel-count" aria-live="polite">
+                    {picked.length} {picked.length === 1 ? "versículo selecionado" : "versículos selecionados"}
+                  </span>
+                  <button type="button" className="btn secondary" onClick={() => setSelected(new Set())}>
+                    Limpar
+                  </button>
+                </div>
+                <div className="sel-row">
+                  <button type="button" className="btn secondary" onClick={copy}>
+                    <Icon name="copy" />
+                    Copiar
+                  </button>
+                  <button type="button" className="btn primary" onClick={openNote} disabled={busy}>
+                    <Icon name="save" />
+                    {allSaved ? "Editar nota" : "Salvar com nota"}
+                  </button>
+                  {allSaved ? (
+                    <button type="button" className="btn secondary" onClick={removeSaved} disabled={busy}>
+                      Remover dos salvos
+                    </button>
+                  ) : null}
+                </div>
+                <div className="sel-row">
+                  <span className="sel-count">Destacar</span>
+                  <div className="swatches" role="group" aria-label="Cor do destaque">
+                    {COLORS.map((c) => (
+                      <button
+                        key={c}
+                        type="button"
+                        className="swatch-btn"
+                        data-c={c}
+                        aria-label={`Destacar em ${HIGHLIGHT_LABELS[c]}`}
+                        aria-pressed={activeColor === c}
+                        onClick={() => applyColor(c)}
+                        disabled={busy}
+                      />
+                    ))}
+                  </div>
+                  {anyHighlighted ? (
+                    <button type="button" className="btn secondary" onClick={clearColor} disabled={busy}>
+                      Remover destaque
+                    </button>
+                  ) : null}
+                </div>
+                {actionError ? (
+                  <p role="alert" className="sel-count" style={{ color: "#ffc397" }}>
+                    {actionError}
+                  </p>
+                ) : null}
+              </div>
+            ) : null}
+          </>
+        ) : null}
+      </article>
+
+      {plan ? (
+        <section className="space" aria-label="Plano de leitura">
+          <div className="actions" style={{ marginTop: 0 }}>
+            <button type="button" className="btn primary" onClick={togglePlanRead} disabled={busy || load.status !== "ready"}>
+              <Icon name="check" />
+              {plan.read ? "Desmarcar capítulo" : "Marcar como lido"}
+            </button>
+            <Link href={`/leitura/${plan.date}`} className="btn secondary">
+              Voltar à lista do dia
+            </Link>
+          </div>
+          <p className="status" role="status">
+            {plan.read ? "Capítulo lido." : "Capítulo ainda não marcado."} {plan.dayDone} de {plan.dayTotal} capítulos do dia
+            {plan.dayDone === plan.dayTotal ? " · dia concluído." : "."}
+          </p>
+          {actionError && picked.length === 0 ? (
+            <p className="status error" role="alert">
+              {actionError}
+            </p>
+          ) : null}
+        </section>
+      ) : null}
+
+      <dialog
+        ref={dialogRef}
+        className="note-dialog"
+        aria-labelledby="note-title"
+        onClose={() => setActionError("")}
+      >
+        <form
+          method="dialog"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void saveWithNote();
+          }}
+        >
+          <h2 id="note-title" className="heading">
+            Salvar versículo
+          </h2>
+          <p className="quote">
+            <strong>{reference}</strong>
+          </p>
+          <label className="field">
+            Nota (opcional)
+            <textarea value={noteText} onChange={(e) => setNoteText(e.target.value)} maxLength={1000} />
+          </label>
+          {actionError ? (
+            <p className="form-error" role="alert">
+              {actionError}
+            </p>
+          ) : null}
+          <div className="actions">
+            <button type="submit" className="btn primary" disabled={busy}>
+              Salvar
+            </button>
+            <button type="button" className="btn secondary" onClick={() => dialogRef.current?.close()}>
+              Cancelar
+            </button>
+          </div>
+        </form>
+      </dialog>
+    </>
+  );
+}

@@ -1,0 +1,84 @@
+import Link from "next/link";
+import { LinkButton, ProgressCard, RoundLink, Tile } from "@/components/ui/primitives";
+import { Icon } from "@/components/ui/Icon";
+import { campaignToday } from "@/lib/campaign";
+import { greeting } from "@/lib/greeting";
+import { requirePageUser } from "@/modules/accounts/guards";
+import { formatDayTitle } from "@/modules/plans/format";
+import { resolveReadingDay } from "@/modules/plans/service";
+import { getMemberProgress } from "@/modules/reading/progress";
+
+export default async function HomePage() {
+  const user = await requirePageUser();
+  const today = campaignToday();
+  const progress = await getMemberProgress(user.id, today);
+  const resolved = progress ? resolveReadingDay(progress.plan.days, today) : null;
+  const day = resolved ? progress!.days.find((d) => d.date === resolved.day.date)! : null;
+  const total = progress?.plan.durationDays ?? 365;
+
+  return (
+    <>
+      <section className="welcome">
+        <h1>
+          {greeting()}, {user.name}!
+        </h1>
+        <p>Que a Palavra de Deus guie os seus passos hoje.</p>
+      </section>
+      <section className="hero">
+        <span className="label">{resolved && !resolved.isToday ? "Próxima leitura" : "Leitura de hoje"}</span>
+        <h2>{resolved ? formatDayTitle(resolved.day.chapters) : "Leitura ainda indisponível"}</h2>
+        <p>
+          {day
+            ? `${day.done} de ${day.total} capítulos marcados como lidos`
+            : "A equipe ainda não publicou as leituras. Volte em breve."}
+        </p>
+        {resolved ? (
+          <LinkButton href={`/leitura/${resolved.day.date}`} icon="book">
+            {day?.complete ? "Rever leitura" : "Ler agora"}
+          </LinkButton>
+        ) : (
+          <LinkButton href="/biblia" icon="book">
+            Abrir a Bíblia
+          </LinkButton>
+        )}
+      </section>
+      <div className="home-grid">
+        <div className="stack">
+          <ProgressCard days={progress?.stats.daysComplete ?? 0} total={total} />
+          <div className="grid">
+            <Tile href="/video" title="Vídeo do dia" detail="Uma mensagem para hoje" icon="play" soon />
+            <Tile href="/devocional" title="Devocional" detail="Reflexão diária" icon="leaf" soon />
+            <Tile href="/biblia" title="Continuar leitura" detail="Retome de onde parou" icon="book" />
+            <Tile href="/comunidade" title="Comunidade" detail="Caminhe com a igreja" icon="people" soon />
+          </div>
+          <Tile
+            href="/jornada"
+            title="Sequência de leitura"
+            detail={`${progress?.stats.streak ?? 0} dias seguidos`}
+            icon="flame"
+            variant="row"
+          />
+        </div>
+        <aside>
+          <section className="panel dark presence">
+            <div>
+              <span className="label">Escola Bíblica Dominical</span>
+              <h2>EBD neste domingo</h2>
+              <p className="subtle">9h–9h50 ou 17h–17h50</p>
+            </div>
+            <RoundLink href="/ebd" label="Abrir EBD" icon="arrow" />
+          </section>
+          <section className="panel verse-mini space">
+            <span className="label">Versículo do dia</span>
+            <h2>Em breve</h2>
+            <p>A equipe vai publicar aqui o versículo de cada dia.</p>
+            <Link href="/versiculo" className="btn secondary">
+              <Icon name="share" />
+              Criar imagem
+            </Link>
+          </section>
+        </aside>
+      </div>
+    </>
+  );
+}
