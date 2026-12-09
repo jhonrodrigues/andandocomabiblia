@@ -10,6 +10,7 @@ import { listActiveEditions, resolveEdition } from "@/modules/bible/service";
 import { bookIdFromSlug, readerHref } from "@/modules/reading/links";
 import { getPreference, listHighlights, listSavedForChapter } from "@/modules/reading/personal";
 import { getMemberProgress } from "@/modules/reading/progress";
+import { getFreeRead } from "@/modules/reading/free-reading";
 
 export const metadata: Metadata = { title: "Leitor" };
 
@@ -36,12 +37,13 @@ export default async function ReaderPage({
   if (!bookId || !isValidChapter(bookId, chapter)) notFound();
 
   const user = await requirePageUser();
-  const [pref, editions, highlights, saved, progress] = await Promise.all([
+  const [pref, editions, highlights, saved, progress, freeRead] = await Promise.all([
     getPreference(user.id),
     listActiveEditions(),
     listHighlights(user.id, bookId, chapter),
     listSavedForChapter(user.id, bookId, chapter),
-    sp.dia && isDateOnly(sp.dia) ? getMemberProgress(user.id, campaignToday()) : Promise.resolve(null),
+    getMemberProgress(user.id, campaignToday()),
+    getFreeRead(user.id, bookId, chapter),
   ]);
   const edition = await resolveEdition(sp.ed, pref?.editionCode);
   const book = getBookById(bookId)!;
@@ -58,7 +60,9 @@ export default async function ReaderPage({
   }
 
   // Contexto do plano: só vale se o dia estiver publicado e contiver este capítulo.
-  const day = progress?.days.find((d) => d.date === sp.dia);
+  const matches = progress?.days.filter((d) => d.chapters.some((c) => c.bookId === bookId && c.chapter === chapter)) ?? [];
+  // Sem contexto explícito, associa ao plano apenas quando a referência aparece em um único dia publicado.
+  const day = sp.dia && isDateOnly(sp.dia) ? matches.find((d) => d.date === sp.dia) : !sp.dia && matches.length === 1 ? matches[0] : undefined;
   const inDay = day?.chapters.find((c) => c.bookId === bookId && c.chapter === chapter);
   const plan = day && inDay ? { date: day.date, read: inDay.read, dayDone: day.done, dayTotal: day.total } : null;
 
@@ -72,12 +76,7 @@ export default async function ReaderPage({
       : null;
 
   return (
-    <>
-      <PageHead
-        title={`${book.name} ${chapter}`}
-        detail={plan ? `Leitura de ${longDate(plan.date)}` : "Leitor da Bíblia"}
-        back={plan ? `/leitura/${plan.date}` : "/biblia"}
-      />
+    <div className="reader-page">
       <ReaderClient
         key={`${edition.code}:${bookId}:${chapter}`}
         editions={editions.map((e) => ({ code: e.code, name: e.name }))}
@@ -89,9 +88,12 @@ export default async function ReaderPage({
         highlights={highlights}
         saved={saved.map((s) => ({ id: s.id, verse: s.verse, note: s.note }))}
         plan={plan}
+        freeRead={freeRead}
+        backHref={plan ? `/leitura/${plan.date}` : "/biblia"}
+        planDateLabel={plan ? longDate(plan.date) : null}
         prevHref={link(neighbor(bookId, chapter, -1))}
         nextHref={link(neighbor(bookId, chapter, 1))}
       />
-    </>
+    </div>
   );
 }

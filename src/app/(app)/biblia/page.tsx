@@ -84,6 +84,9 @@ export default async function BiblePage() {
           </p>
         ) : null}
         <div className="actions">
+          <LinkButton href={readerHref({ bookId: 1, chapter: 1 })} icon="book">
+            Abrir Bíblia
+          </LinkButton>
           <LinkButton href={resume} icon="book">
             Continuar leitura
           </LinkButton>

@@ -95,6 +95,11 @@ Membro: cadastro/entrada/saída, perfil (nome e senha), plano anual, capítulos 
 capítulo, fonte, seleção, cópia, destaques, salvos com nota, retomada), vídeo, devocional, versículo com arte (feed 1080×1350 e Stories
 1080×1920, PNG), comunidade, EBD (check-in por QR, confirmação, histórico), jornada, conquistas, lembretes push.
 
+O leitor permite confirmar e desfazer a leitura de qualquer capítulo. Quando o capítulo pertence a um único dia publicado do plano,
+a confirmação atualiza esse dia; com contexto explícito, usa a data escolhida. Nas demais leituras, a confirmação é pessoal e
+separada do plano, sem concluir dias ou alterar suas estatísticas. O manifesto web e o ícone permitem adicionar o app à tela inicial;
+a disponibilidade e o procedimento dependem do navegador e do sistema operacional.
+
 O check-in da EBD abre a câmera dentro do app, usando a sessão atual. Se a câmera não estiver disponível ou for bloqueada,
 o membro pode informar o link ou código exibido no painel. O uso da câmera exige permissão do navegador e uma origem segura (HTTPS).
 

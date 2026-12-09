@@ -44,6 +44,9 @@ export function ReaderClient(props: {
   highlights: { verse: number; color: string }[];
   saved: SavedItem[];
   plan: PlanContext | null;
+  freeRead: boolean;
+  backHref: string;
+  planDateLabel: string | null;
   prevHref: string | null;
   nextHref: string | null;
 }) {
@@ -58,6 +61,7 @@ export function ReaderClient(props: {
   const [highlights, setHighlights] = useState<Map<number, string>>(new Map(props.highlights.map((h) => [h.verse, h.color])));
   const [saved, setSaved] = useState<Map<number, SavedItem>>(new Map(props.saved.map((s) => [s.verse, s])));
   const [plan, setPlan] = useState(planInit);
+  const [freeRead, setFreeRead] = useState(props.freeRead);
   const [actionError, setActionError] = useState("");
   const [busy, setBusy] = useState(false);
   const [noteText, setNoteText] = useState("");
@@ -233,7 +237,12 @@ export function ReaderClient(props: {
 
   const togglePlanRead = () =>
     run(async () => {
-      if (!plan) return;
+      if (!plan) {
+        const result = await api<{ read: boolean }>("/api/reader/read", freeRead ? "DELETE" : "PUT", { bookId, chapter });
+        setFreeRead(result.read);
+        toast(result.read ? "Capítulo marcado como lido." : "Marcação removida.");
+        return;
+      }
       const r = await api<{ day: { done: number; total: number; chapters: { bookId: number; chapter: number; read: boolean }[] } }>(
         "/api/progress", plan.read ? "DELETE" : "PUT", { date: plan.date, bookId, chapter },
       );
@@ -244,13 +253,23 @@ export function ReaderClient(props: {
 
   return (
     <>
+      <header className="reader-topline">
+        <Link href={props.backHref} className="round reader-back" aria-label="Voltar">
+          <Icon name="back" />
+        </Link>
+        <div><h1>{book.name} {chapter}</h1><p>{props.planDateLabel ? `Plano · ${props.planDateLabel}` : "Leitura da Bíblia"}</p></div>
+        <div className="reader-font" aria-label="Tamanho da fonte">
+          <button type="button" aria-label="Diminuir fonte" onClick={() => changeFont(-2)} disabled={fontSize <= 16}>A−</button>
+          <button type="button" aria-label="Aumentar fonte" onClick={() => changeFont(2)} disabled={fontSize >= 30}>A+</button>
+        </div>
+      </header>
       <div className="reader-controls">
         <label className="field ed">
           Edição
           <select value={editionCode} disabled={navigating} onChange={(e) => changeEdition(e.target.value)}>
             {editions.map((e) => (
               <option key={e.code} value={e.code}>
-                {e.code} · {e.name}
+                {e.code}
               </option>
             ))}
           </select>
@@ -267,7 +286,7 @@ export function ReaderClient(props: {
         </label>
         <label className="field">
           Capítulo
-          <select value={chapter} disabled={navigating} onChange={(e) => go({ chapter: Number(e.target.value) })}>
+          <select aria-label="Capítulo" value={chapter} disabled={navigating} onChange={(e) => go({ chapter: Number(e.target.value) })}>
             {Array.from({ length: book.chapters }, (_, i) => i + 1).map((n) => (
               <option key={n} value={n}>
                 {n}
@@ -278,31 +297,6 @@ export function ReaderClient(props: {
       </div>
 
       <article className="panel article" aria-busy={load.status === "loading"}>
-        <div className="reader-bar">
-          <div className="actions">
-            <button type="button" className="btn secondary" aria-label="Diminuir fonte" onClick={() => changeFont(-2)} disabled={fontSize <= 16}>
-              A−
-            </button>
-            <button type="button" className="btn secondary" aria-label="Aumentar fonte" onClick={() => changeFont(2)} disabled={fontSize >= 30}>
-              A+
-            </button>
-          </div>
-          <div className="actions">
-            {props.prevHref ? (
-              <Link href={props.prevHref} className="btn secondary">
-                <Icon name="back" />
-                Anterior
-              </Link>
-            ) : null}
-            {props.nextHref ? (
-              <Link href={props.nextHref} className="btn secondary">
-                Próximo
-                <Icon name="arrow" />
-              </Link>
-            ) : null}
-          </div>
-        </div>
-
         <div className="reader-title">
           <h2>
             {book.name} {chapter}
@@ -428,20 +422,18 @@ export function ReaderClient(props: {
         ) : null}
       </article>
 
-      {plan ? (
-        <section className="space" aria-label="Plano de leitura">
+        <section className="reader-completion space" aria-label={plan ? "Plano de leitura" : "Leitura pessoal"}>
           <div className="actions" style={{ marginTop: 0 }}>
             <button type="button" className="btn primary" onClick={togglePlanRead} disabled={busy || load.status !== "ready"}>
               <Icon name="check" />
-              {plan.read ? "Desmarcar capítulo" : "Marcar como lido"}
+              {(plan ? plan.read : freeRead) ? "Desmarcar capítulo" : "Marcar como lido"}
             </button>
-            <Link href={`/leitura/${plan.date}`} className="btn secondary">
+            {plan ? <Link href={`/leitura/${plan.date}`} className="btn secondary">
               Voltar à lista do dia
-            </Link>
+            </Link> : null}
           </div>
           <p className="status" role="status">
-            {plan.read ? "Capítulo lido." : "Capítulo ainda não marcado."} {plan.dayDone} de {plan.dayTotal} capítulos do dia
-            {plan.dayDone === plan.dayTotal ? " · dia concluído." : "."}
+            {plan ? <>{plan.read ? "Capítulo lido." : "Capítulo ainda não marcado."} {plan.dayDone} de {plan.dayTotal} capítulos do dia{plan.dayDone === plan.dayTotal ? " · dia concluído." : "."}</> : <>{freeRead ? "Capítulo lido." : "Capítulo ainda não marcado."} Leitura pessoal, independente do plano.</>}
           </p>
           {actionError && picked.length === 0 ? (
             <p className="status error" role="alert">
@@ -449,7 +441,10 @@ export function ReaderClient(props: {
             </p>
           ) : null}
         </section>
-      ) : null}
+      <nav className="reader-pagination" aria-label="Navegação entre capítulos">
+        {props.prevHref ? <Link href={props.prevHref} className="btn secondary"><Icon name="back" /> Anterior</Link> : <span />}
+        {props.nextHref ? <Link href={props.nextHref} className="btn secondary">Próximo <Icon name="arrow" /></Link> : null}
+      </nav>
 
       <dialog
         ref={dialogRef}

@@ -25,7 +25,7 @@ export function proxy(req: NextRequest) {
   const surface = resolveRequestSurface(req.headers.get("host"), HOSTS);
 
   // Static assets contain no account data and are shared by both surfaces.
-  if (pathname.startsWith("/_next/") || pathname.startsWith("/assets/") || pathname.startsWith("/fonts/") || pathname === "/sw.js" || pathname === "/favicon.ico") {
+  if (pathname.startsWith("/_next/") || pathname.startsWith("/assets/") || pathname.startsWith("/fonts/") || pathname === "/sw.js" || pathname === "/favicon.ico" || pathname === "/manifest.webmanifest") {
     return NextResponse.next();
   }
 

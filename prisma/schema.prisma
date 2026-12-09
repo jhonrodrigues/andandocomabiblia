@@ -42,6 +42,7 @@ model User {
   highlights         VerseHighlight[]
   savedVerses        SavedVerse[]
   progress           ReadingProgress[]
+  freeChapterReads   FreeChapterRead[]
   auditLogs          AuditLog[]        @relation("AuditActor")
   createdRevisions   PlanRevision[]    @relation("RevisionCreator")
   publishedRevisions PlanRevision[]    @relation("RevisionPublisher")
@@ -263,6 +264,20 @@ model ReadingProgress {
   @@index([planId, userId])
   @@index([userId, date])
   @@map("reading_progress")
+}
+
+// Leituras livres são independentes das marcações do plano e não concluem dias automaticamente.
+model FreeChapterRead {
+  id      String   @id @default(uuid())
+  userId  String
+  bookId  Int
+  chapter Int
+  readAt  DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, bookId, chapter])
+  @@map("free_chapter_reads")
 }
 
 // ───────────────────────── Auditoria ─────────────────────────
