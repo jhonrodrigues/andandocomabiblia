@@ -1,4 +1,4 @@
-# Andando com a Bíblia 2027 — app web (Etapa 1)
+# Andando com a Bíblia 2027 — app web
 
 Next.js 16 (App Router) · TypeScript · PostgreSQL próprio · Prisma 6 · Docker Compose (banco local).
 Kit de referência em `LEIA_PRIMEIRO.md`, `docs/` e `referencias/` (não editar). O visual vem de
@@ -12,15 +12,13 @@ cp .env.example .env          # preencha POSTGRES_PASSWORD, DATABASE_URL e as se
 npm install                   # também roda prisma generate
 npm run db:up                 # PostgreSQL em 127.0.0.1:${POSTGRES_PORT:-5433}
 npm run db:migrate            # aplica as migrações (prisma migrate deploy)
-npm run db:seed               # contas de desenvolvimento, edições ARA/NVI e plano (veja SEED_* no .env.example)
+npm run db:seed               # contas de desenvolvimento, edições ARA/NAA e plano (veja SEED_* no .env.example)
 npm run bible:fixture         # servidor de TEXTO SIMULADO em :4010 (só se BIBLE_API_SIMULATED=true)
 npm run dev                   # http://localhost:3010
 ```
 
-Contas de desenvolvimento: e-mails e senhas vêm de `SEED_*` no `.env`. Perfis: administrador (`ADMIN`),
-dois membros e coordenação (`COORDINATOR`). Rodar o seed de novo realinha senha e perfis. O seed recusa `NODE_ENV=production`.
-Com `SEED_PUBLISH_FIRST_WEEK=true` o seed já publica a semana de `referencias/calendario/Primeira_Semana_2027.json`;
-caso contrário, publique em **Perfil → Painel administrativo → Planos → Gerar primeira semana → Publicar plano**.
+Contas de desenvolvimento: e-mails e senhas vêm de `SEED_*` no `.env` (administrador, dois membros, coordenação). O seed recusa
+`NODE_ENV=production`. Com `SEED_PUBLISH_FIRST_WEEK=true` ele publica a semana de `referencias/calendario/Primeira_Semana_2027.json`.
 `CAMPAIGN_TODAY_OVERRIDE=2027-01-03` simula "hoje" fora de produção.
 
 ## Verificações
@@ -28,46 +26,79 @@ caso contrário, publique em **Perfil → Painel administrativo → Planos → G
 | Comando | O que faz |
 | --- | --- |
 | `npm run lint` / `npm run typecheck` | ESLint e TypeScript |
-| `npm test` | Vitest: unidade + integração no PostgreSQL local (provedor bíblico sempre simulado) |
-| `npm run test:e2e` | Playwright (Chromium, desktop 1440×900 e celular 390×844): publicação, leitura, destaque, salvo, progresso, recarga, permissões, anônimo. Sobe o fixture e o app se não estiverem rodando |
+| `npm test` | Vitest: unidade + integração no PostgreSQL local (provedor bíblico e push sempre simulados) |
+| `npm run test:e2e` | Playwright (Chromium, desktop e celular): publicação, leitura, EBD por QR, conteúdo diário, contas, push, permissões, acessibilidade (axe) |
 | `npm run build` | Build de produção |
-| `npm run bible:smoke [EDIÇÃO]` | Lista livros e abre Gênesis 1 **no provedor configurado**. Sai com 2 se não configurado e 3 se estiver apontando para o fixture simulado |
+| `npm run bible:smoke [EDIÇÃO]` | Lista livros e abre Gênesis 1 no provedor configurado (sai com 2 se não configurado e 3 se for o fixture simulado). O painel tem o mesmo teste em **Versões → Testar conexão** |
+
+## Produção (EasyPanel: 2 serviços)
+
+1. **Postgres** com volume persistente. 2. **App** buildado pelo `Dockerfile` (porta 3010). Ao subir, o container roda `prisma migrate deploy`.
+Variáveis do app: veja `.env.example` (`DATABASE_URL`, `APP_URL`, `BIBLE_API_*`, `VAPID_*`, `CRON_SECRET`). Domínio em HTTPS (cookie `Secure`).
+
+**Primeiro administrador** (banco vazio): no console do container do app,
+
+```sh
+ADMIN_EMAIL='voce@exemplo.com' ADMIN_PASSWORD='senha-provisoria' ADMIN_NAME='Seu Nome' node scripts/provision.cjs
+```
+
+Cria/atualiza o administrador, a edição ARA e o plano em rascunho; é idempotente (rodar de novo com outra senha troca a senha).
+Depois, em **Planos → Gerar primeira semana → Publicar plano**. Não cria contas de desenvolvimento.
+
+**Backup e restauração** (testados em round-trip local): `sh scripts/backup.sh arquivo.dump` e `sh scripts/restore.sh arquivo.dump`
+(veja os cabeçalhos dos scripts; a restauração usa `--clean`, então aponte para um banco vazio ou de teste). Programe o backup
+automático do Postgres pelo EasyPanel e guarde as cópias fora do servidor.
+
+**Lembretes por push:** gere as chaves com `npm run push:keys`, configure `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` e
+`CRON_SECRET`, e agende `POST /api/cron/push` a cada minuto com `Authorization: Bearer <CRON_SECRET>`. Alternativa com **uma** réplica:
+`PUSH_SCHEDULER=true`. A entrega usa uma reserva por pessoa e dia, então não repete. Só funciona em HTTPS.
+
+**Uma ou mais réplicas:** o limitador de tentativas fica no PostgreSQL (compartilhado). Use o agendador externo do push se escalar.
 
 ## API da Bíblia
 
-Camada dedicada em `src/integrations/bible/`; regras de domínio em `src/modules/bible/`. O token só existe em variáveis de
-ambiente do servidor (`BIBLE_API_*`, sem `NEXT_PUBLIC_`) e nunca é enviado ao navegador, aos logs ou ao painel.
-O adaptador atual (`bolls-compatible`) segue o contrato observado no Church (`/get-books/{ed}/`, `/get-chapter/{ed}/{livro}/{cap}/`);
-cabeçalho e esquema do token são configuráveis (`BIBLE_API_AUTH_HEADER`, `BIBLE_API_AUTH_SCHEME`).
+Camada dedicada em `src/integrations/bible/`; regras em `src/modules/bible/`. O token só existe em variáveis do servidor
+(`BIBLE_API_*`, sem `NEXT_PUBLIC_`) e nunca vai ao navegador, aos logs ou ao painel. O adaptador `bolls-compatible` segue
+`/get-books/{ed}/` e `/get-chapter/{ed}/{livro}/{cap}/` e foi exercitado contra o Bolls (`https://bolls.life`, sem token) a partir do
+ambiente de desenvolvimento. O Bolls não usa token: deixe `BIBLE_API_TOKEN` vazio nesse caso, ou o token é enviado a ele. O Bolls bloqueia o texto da NVI.
 
-**Pendente:** o provedor, a URL, a forma de autenticação, os identificadores de edição e os formatos reais **ainda não foram
-confirmados nesta máquina** (não há token real). Nenhum teste contra a API real foi executado. Com `BIBLE_API_SIMULATED=true`
-o leitor exibe o aviso "Texto de teste local" e o texto simulado nunca entra no cache. Para validar: configurar os valores reais,
-`BIBLE_API_SIMULATED=false`, rodar `npm run bible:smoke` e abrir um capítulo no leitor. Cache de texto só é gravado quando a
-edição tem `cacheAllowed=true` (padrão `false`, até a licença ser confirmada).
+**Ainda por conta do responsável:** confirmar o provedor/contrato definitivo, os termos de uso e quais edições entram (o painel exige
+"autorização de uso confirmada" para ativar uma edição nova ou liberar cache; a ARA do provisionamento nasce ativa com autorização pendente).
+Com `BIBLE_API_SIMULATED=true` o leitor avisa que o texto é de teste e ele nunca entra no cache.
 
 ## Estrutura
 
 ```
 prisma/                 schema, migrações, seed local
-src/app/                rotas (App Router): (public) entrada, (app) membro e /admin, api/*
-src/modules/            domínio: accounts (sessão, permissões), bible (cânone, edições, capítulo), plans, reading, admin
-src/integrations/bible/ provedor da API bíblica (adaptador + tipos)
+src/app/                rotas: (public) entrada, (app) membro e /admin, api/*
+src/modules/            accounts, bible, plans, reading, ebd, content, push, admin, settings
+src/integrations/bible/ provedor da API bíblica
 src/components/         ui, shell, reader, plan, admin, auth
 src/styles/             prototype.css (portado do protótipo) e app.css
+scripts/                provision.cjs, backup/restore, fixture e smoke da Bíblia
 tests/                  unit, integration, e2e
 ```
 
 Segurança: sessão por cookie httpOnly com token opaco (hash SHA-256 no banco), `scrypt` para senhas, verificação de origem em
-mutações, limitação de tentativas de login, permissões por capacidade em `src/modules/accounts/permissions.ts` aplicadas no servidor
-(rotas e páginas). `proxy.ts` é só uma barreira de redirecionamento; a autorização real não depende dele.
+mutações, limitação de tentativas (login, cadastro, check-in), permissões por capacidade em `src/modules/accounts/permissions.ts`
+aplicadas no servidor (rotas e páginas); `proxy.ts` é só uma barreira de redirecionamento. QR da EBD: token opaco aleatório, curto,
+revogável (renovar/encerrar) e com expiração validados no servidor; presença única por membro e encontro garantida por índice único.
 
-## Disponível na Etapa 1 × ainda indisponível
+## O que existe
 
-Disponível: cadastro/entrada/saída, perfil, plano anual (semana publicada), lista de capítulos do dia com marcação/desmarcação,
-leitor (edição, livro, capítulo, fonte, anterior/próximo, seleção, cópia com referência, destaques em 5 cores, salvos com nota,
-retomada), versículos salvos agrupados por livro, jornada, painel (visão geral, planos, membros, acessos).
+Membro: cadastro/entrada/saída, perfil (nome e senha), plano anual, capítulos do dia com marcar/desmarcar, leitor (edição, livro,
+capítulo, fonte, seleção, cópia, destaques, salvos com nota, retomada), vídeo, devocional, versículo com arte (feed 1080×1350 e Stories
+1080×1920, PNG), comunidade, EBD (check-in por QR, confirmação, histórico), jornada, conquistas, lembretes push.
 
-Em breve (telas já existem com aviso): vídeo, devocional, versículo/arte compartilhável, comunidade, conquistas, lembretes/push,
-EBD e QR, conteúdo diário, catálogo editorial de versões, atribuição de perfis pela interface, importação do calendário de 365 dias.
-Hoje o único plano importável é a primeira semana; edição manual por data funciona.
+Painel: visão geral com teste da API bíblica, planos (rascunho, geração da 1ª semana, publicação, importação em lote com prévia),
+conteúdo diário (rascunho, prévia, agendamento, publicação), comunidade, versões da Bíblia, EBD (QR, encerrar/renovar, relatório por
+data/horário/turma), membros (filtros de período, plano e turma), acessos (perfis, horários da equipe EBD, senha temporária, cadastro aberto/fechado).
+
+## Limites conhecidos
+
+- Não há confirmação de e-mail nem "esqueci minha senha" por e-mail (não há provedor de e-mail configurado). A recuperação é feita pelo
+  administrador: **Acessos → Redefinir senha** gera uma senha temporária; a pessoa troca em **Perfil → Trocar senha**.
+- Push só foi exercitado com remetente simulado nos testes; a entrega real exige HTTPS, as chaves VAPID e um aparelho. Não validado.
+- A importação do calendário valida e aplica no rascunho, mas o calendário oficial de 365 dias depende da arte final (revisar os meses de cada bloco).
+- `npm audit` aponta severidade alta em `deepmerge-ts` (dependência da CLI do Prisma 6, só no boot/migração); a correção exige Prisma 7.
+- A validação do QR com a câmera nativa e com dois celulares em rede real não foi feita (só fluxo web em navegador).

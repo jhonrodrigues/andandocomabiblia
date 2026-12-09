@@ -1,0 +1,111 @@
+import "server-only";
+import { z } from "zod";
+import type { ContentKind } from "@prisma/client";
+import { db } from "@/lib/db";
+import { badRequest } from "@/lib/http";
+import { fromDateOnly, isDateOnly, toDateOnly } from "@/lib/dates";
+import { whatsappInvite, youtubeId } from "./youtube";
+import { DEFAULT_COMMUNITY, getSetting, setSetting, type CommunitySetting } from "@/modules/settings";
+
+export const saveContentSchema = z.object({
+  date: z.string().refine(isDateOnly, "Data inválida"),
+  kind: z.enum(["DEVOTIONAL", "VIDEO", "VERSE"]),
+  title: z.string().trim().min(1).max(90),
+  body: z.string().trim().min(1).max(5000),
+  edition: z.string().trim().max(20).optional().nullable(),
+  intent: z.enum(["draft", "publish", "schedule"]),
+  scheduledAt: z.string().datetime().optional(), // ISO com fuso
+});
+
+export interface PublishedContent {
+  title: string;
+  body: string;
+  edition: string | null;
+  videoId?: string;
+}
+
+const LIMITS: Record<ContentKind, number> = { DEVOTIONAL: 5000, VIDEO: 400, VERSE: 220 };
+
+function validate(input: z.infer<typeof saveContentSchema>) {
+  if (input.body.length > LIMITS[input.kind]) throw badRequest(`Texto longo demais (máximo ${LIMITS[input.kind]} caracteres).`, "too_long");
+  if (input.kind === "VIDEO" && !youtubeId(input.body)) throw badRequest("Insira um link válido do YouTube (https).", "invalid_video");
+}
+
+export async function saveContent(actorId: string, input: z.infer<typeof saveContentSchema>) {
+  validate(input);
+  const date = fromDateOnly(input.date);
+  const key = { date_kind: { date, kind: input.kind } };
+  const now = new Date();
+  if (input.intent === "schedule") {
+    if (!input.scheduledAt) throw badRequest("Informe a data e a hora do agendamento.", "missing_schedule");
+    if (new Date(input.scheduledAt) <= now) throw badRequest("O agendamento precisa estar no futuro.", "schedule_past");
+  }
+  const draft = { draftTitle: input.title, draftBody: input.body, draftEdition: input.edition || null, updatedById: actorId };
+  if (input.intent === "publish") {
+    await db.dailyContent.upsert({
+      where: key,
+      create: { date, kind: input.kind, publishedTitle: input.title, publishedBody: input.body, publishedEdition: input.edition || null, publishedAt: now, updatedById: actorId },
+      update: { publishedTitle: input.title, publishedBody: input.body, publishedEdition: input.edition || null, publishedAt: now, draftTitle: null, draftBody: null, draftEdition: null, scheduledAt: null, updatedById: actorId },
+    });
+  } else {
+    const scheduledAt = input.intent === "schedule" ? new Date(input.scheduledAt!) : null;
+    await db.dailyContent.upsert({ where: key, create: { date, kind: input.kind, ...draft, scheduledAt }, update: { ...draft, scheduledAt } });
+  }
+  await db.auditLog.create({ data: { actorId, action: `content.${input.intent}`, entity: "DailyContent", entityId: `${input.date}:${input.kind}` } });
+}
+
+/** Publica rascunhos agendados cujo horário já passou. Idempotente. */
+export async function promoteDue(now = new Date()) {
+  const due = await db.dailyContent.findMany({ where: { scheduledAt: { lte: now }, draftTitle: { not: null } } });
+  for (const c of due) {
+    await db.dailyContent.updateMany({
+      where: { id: c.id, scheduledAt: { lte: now } },
+      data: { publishedTitle: c.draftTitle, publishedBody: c.draftBody, publishedEdition: c.draftEdition, publishedAt: now, draftTitle: null, draftBody: null, draftEdition: null, scheduledAt: null },
+    });
+  }
+}
+
+export async function getPublished(date: string, kind: ContentKind): Promise<PublishedContent | null> {
+  await promoteDue();
+  const c = await db.dailyContent.findUnique({ where: { date_kind: { date: fromDateOnly(date), kind } } });
+  if (!c?.publishedTitle || !c.publishedBody || !c.publishedAt) return null;
+  return { title: c.publishedTitle, body: c.publishedBody, edition: c.publishedEdition, ...(kind === "VIDEO" ? { videoId: youtubeId(c.publishedBody) } : {}) };
+}
+
+export async function getAdminEntries(date: string) {
+  await promoteDue();
+  const rows = await db.dailyContent.findMany({ where: { date: fromDateOnly(date) } });
+  const out: Record<string, { status: "Rascunho" | "Agendado" | "Publicado" | "Sem conteúdo"; title: string; body: string; edition: string; scheduledAt: string | null; hasPublished: boolean }> = {};
+  for (const kind of ["DEVOTIONAL", "VIDEO", "VERSE"] as const) {
+    const c = rows.find((r) => r.kind === kind);
+    const hasDraft = !!c?.draftTitle;
+    out[kind] = {
+      status: !c ? "Sem conteúdo" : c.scheduledAt && hasDraft ? "Agendado" : hasDraft ? "Rascunho" : c.publishedAt ? "Publicado" : "Sem conteúdo",
+      title: (hasDraft ? c?.draftTitle : c?.publishedTitle) ?? "",
+      body: (hasDraft ? c?.draftBody : c?.publishedBody) ?? "",
+      edition: (hasDraft ? c?.draftEdition : c?.publishedEdition) ?? "",
+      scheduledAt: c?.scheduledAt?.toISOString() ?? null,
+      hasPublished: !!c?.publishedAt,
+    };
+  }
+  return out;
+}
+
+// ───────── Comunidade ─────────
+
+export const communitySchema = z.object({
+  title: z.string().trim().min(1).max(90),
+  url: z.string().trim().max(400).optional().default(""),
+  description: z.string().trim().min(1).max(350),
+});
+
+export const getCommunity = () => getSetting<CommunitySetting>("community", DEFAULT_COMMUNITY);
+
+export async function saveCommunity(actorId: string, input: z.infer<typeof communitySchema>) {
+  const url = input.url ? whatsappInvite(input.url) : "";
+  if (input.url && !url) throw badRequest("Cole o link de convite do WhatsApp iniciado por https://chat.whatsapp.com/.", "invalid_invite");
+  await setSetting("community", { title: input.title, url, description: input.description });
+  await db.auditLog.create({ data: { actorId, action: "community.update", entity: "Setting", entityId: "community" } });
+}
+
+export { toDateOnly };

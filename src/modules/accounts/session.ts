@@ -16,7 +16,7 @@ export interface SessionUser {
   roles: Role[];
 }
 
-const hashToken = (token: string) => createHash("sha256").update(token).digest("hex");
+export const hashToken = (token: string) => createHash("sha256").update(token).digest("hex");
 
 /** Cria a sessão no banco e grava o cookie httpOnly. Só em Route Handlers / Server Actions. */
 export async function startSession(userId: string, userAgent?: string | null): Promise<void> {
@@ -60,4 +60,9 @@ export const getSessionUser = cache(async (): Promise<SessionUser | null> => {
 
 export async function revokeAllSessions(userId: string) {
   await db.session.deleteMany({ where: { userId } });
+}
+
+export async function currentTokenHash(): Promise<string | undefined> {
+  const token = (await cookies()).get(SESSION_COOKIE)?.value;
+  return token ? hashToken(token) : undefined;
 }

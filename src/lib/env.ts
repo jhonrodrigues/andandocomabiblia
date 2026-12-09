@@ -22,6 +22,11 @@ const schema = z.object({
   BIBLE_API_AUTH_SCHEME: z.string().default("Bearer"),
   BIBLE_API_TIMEOUT_MS: z.coerce.number().int().min(500).max(60000).default(8000),
   BIBLE_API_SIMULATED: bool,
+  VAPID_PUBLIC_KEY: z.string().optional(),
+  VAPID_PRIVATE_KEY: z.string().optional(),
+  VAPID_SUBJECT: z.string().optional(),
+  CRON_SECRET: z.string().optional(),
+  PUSH_SCHEDULER: bool,
   NODE_ENV: z.string().default("development"),
 });
 

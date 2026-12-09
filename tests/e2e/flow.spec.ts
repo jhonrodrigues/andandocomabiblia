@@ -65,10 +65,10 @@ test("fluxo completo: admin publica, membro lê, destaca, salva, conclui e recar
   await expect(member.getByRole("button", { name: "Desmarcar capítulo" })).toBeVisible();
 
   // 6. Troca de edição, de fonte e retomada.
-  await member.getByLabel("Edição").selectOption("NVI");
-  await expect(member).toHaveURL(/ed=NVI/);
+  await member.getByLabel("Edição").selectOption("NAA");
+  await expect(member).toHaveURL(/ed=NAA/);
   await member.waitForSelector(".verse");
-  await expect(member.locator(".reader-title small")).toContainText("NVI");
+  await expect(member.locator(".reader-title small")).toContainText("NAA");
   await member.getByRole("button", { name: "Aumentar fonte" }).click();
   const saved = member.waitForResponse((r) => r.url().includes("/api/reader/position") && r.request().method() === "PUT" && r.url().length > 0, { timeout: 15000 });
   await member.getByLabel("Livro").selectOption({ label: "João" });

@@ -1,23 +1,21 @@
 import type { Metadata } from "next";
 import { AdminHead } from "@/components/admin/AdminHead";
+import { UsersAdmin } from "@/components/admin/UsersAdmin";
 import { requirePageCapability } from "@/modules/accounts/guards";
-import { ROLE_LABELS } from "@/modules/accounts/permissions";
+import { listUsers } from "@/modules/accounts/admin";
+import { ASSIGNABLE_ROLES, ROLE_DESCRIPTIONS, ROLE_LABELS } from "@/modules/accounts/permissions";
+import { registrationOpen } from "@/modules/settings";
 
 export const metadata: Metadata = { title: "Perfis de acesso" };
 
-const ROWS = [
-  ["Administrador", "Gerenciar a operação, usuários, perfis e versões da Bíblia"],
-  ["Conteúdo", "Gerenciar planos, devocionais, vídeos, versículos e comunidade"],
-  ["Equipe EBD", "Gerenciar encontros, QRs e presenças das aulas atribuídas"],
-  ["Coordenação", "Consultar o progresso de leitura e a participação na EBD"],
-];
-
-export default async function AdminAccess() {
+export default async function AdminAccess({ searchParams }: { searchParams: Promise<{ q?: string }> }) {
   const user = await requirePageCapability("users:manage");
+  const { q = "" } = await searchParams;
+  const [users, open] = await Promise.all([listUsers(q), registrationOpen()]);
   return (
     <>
-      <AdminHead user={user} section="acessos" title="Perfis de acesso" detail="Permissões aplicadas no servidor." />
-      <section className="panel admin-table-wrap">
+      <AdminHead user={user} section="acessos" title="Perfis de acesso" detail="Contas, perfis e senhas. Permissões aplicadas no servidor." />
+      <section className="panel admin-table-wrap" tabIndex={0} role="region" aria-label="Tabela rolável">
         <table className="admin-table">
           <thead>
             <tr>
@@ -26,21 +24,20 @@ export default async function AdminAccess() {
             </tr>
           </thead>
           <tbody>
-            {ROWS.map(([a, b]) => (
-              <tr key={a}>
+            {ASSIGNABLE_ROLES.map((r) => (
+              <tr key={r}>
                 <td>
-                  <b>{a}</b>
+                  <b>{ROLE_LABELS[r]}</b>
                 </td>
-                <td>{b}</td>
+                <td>{ROLE_DESCRIPTIONS[r]}</td>
               </tr>
             ))}
           </tbody>
         </table>
-        <p className="subtle space">
-          Seus perfis nesta conta: {user.roles.map((r) => ROLE_LABELS[r]).join(", ")}. A atribuição de perfis pela
-          interface entra em uma próxima etapa; hoje os perfis são definidos no provisionamento.
-        </p>
       </section>
+      <div className="space">
+        <UsersAdmin users={users} registrationOpen={open} selfId={user.id} />
+      </div>
     </>
   );
 }

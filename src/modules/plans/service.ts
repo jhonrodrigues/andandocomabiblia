@@ -6,6 +6,7 @@ import { HttpError, badRequest, notFound } from "@/lib/http";
 import { addDays, diffDays, fromDateOnly, isDateOnly, toDateOnly } from "@/lib/dates";
 import { formatChapterRef, getBookByOsis, isValidChapter, parseChapterLine, type ChapterRef } from "@/modules/bible/canon";
 import firstWeek from "./data/primeira-semana-2027.json";
+import { parseCalendar, type ImportReport } from "./import";
 
 export interface PlanDayView {
   date: string;
@@ -298,4 +299,30 @@ export async function getAdminPlanDetail(planId: string): Promise<{ plan: AdminP
     days: groupDays(rows).map((d) => ({ ...d, state })),
     revisionStatus: rev?.status ?? null,
   };
+}
+
+export const importSchema = z.object({ text: z.string().min(2).max(500_000), mode: z.enum(["preview", "apply"]) });
+
+/**
+ * Prévia ou aplicação de um calendário em lote no RASCUNHO do plano. A aplicação só acontece sem linhas
+ * inválidas, datas repetidas ou datas fora do período. As leituras já registradas pelos membros não são
+ * tocadas (a chave do progresso é data + livro + capítulo); publicar apenas troca o que cada dia exibe.
+ */
+export async function importCalendar(planId: string, input: z.infer<typeof importSchema>, actorId: string): Promise<{ report: ImportReport; applied: boolean }> {
+  const plan = await db.readingPlan.findUnique({ where: { id: planId } });
+  if (!plan) throw notFound("Plano");
+  const report = parseCalendar(input.text, { startDate: toDateOnly(plan.startDate), durationDays: plan.durationDays });
+  if (input.mode === "preview") return { report, applied: false };
+  if (report.issues.length || report.outOfRange.length || report.days.length === 0) {
+    throw badRequest("Corrija as linhas inválidas antes de aplicar. Veja o relatório da prévia.", "import_has_errors");
+  }
+  await db.$transaction(async (tx) => {
+    const { draft } = await ensureDraft(tx, planId, actorId);
+    await tx.planRevisionChapter.deleteMany({ where: { revisionId: draft.id } });
+    await tx.planRevisionChapter.createMany({
+      data: report.days.flatMap((d) => d.refs.map((r, i) => ({ revisionId: draft.id, date: fromDateOnly(d.date), position: i + 1, bookId: r.bookId, chapter: r.chapter }))),
+    });
+    await tx.auditLog.create({ data: { actorId, action: "plan.draft.import", entity: "ReadingPlan", entityId: planId, meta: { days: report.days.length, missing: report.missingDates.length } } });
+  });
+  return { report, applied: true };
 }

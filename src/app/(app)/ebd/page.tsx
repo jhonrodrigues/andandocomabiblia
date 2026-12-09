@@ -1,16 +1,24 @@
 import type { Metadata } from "next";
+import { AttendanceHistory } from "@/components/ui/AttendanceHistory";
 import { Icon } from "@/components/ui/Icon";
-import { PageHead } from "@/components/ui/primitives";
+import { LinkButton, PageHead } from "@/components/ui/primitives";
+import { campaignToday } from "@/lib/campaign";
+import { longDate } from "@/lib/dates";
+import { requirePageUser } from "@/modules/accounts/guards";
+import { listMyAttendances, nextMeeting } from "@/modules/ebd/service";
 
 export const metadata: Metadata = { title: "Escola Bíblica Dominical" };
 
-export default function EbdPage() {
+export default async function EbdPage() {
+  const user = await requirePageUser();
+  const [mine, meeting] = await Promise.all([listMyAttendances(user.id), nextMeeting(campaignToday())]);
+  const done = meeting ? mine.some((a) => a.date === meeting.date) : false;
   return (
     <>
       <PageHead title="Escola Bíblica Dominical" detail="Estude com a igreja as leituras da semana." back={null} />
       <section className="panel dark">
-        <span className="label">Aos domingos</span>
-        <h2 className="space">Estudo da semana</h2>
+        <span className="label">{meeting ? `Domingo · ${longDate(meeting.date)}` : "Aos domingos"}</span>
+        <h2 className="space">{meeting?.title ?? "Estudo da semana"}</h2>
         <p className="space">
           <Icon name="pin" /> Lagoinha Alphaville
         </p>
@@ -18,15 +26,19 @@ export default function EbdPage() {
           <Icon name="clock" /> 9h–9h50 · 17h–17h50
         </p>
         <div className="actions">
-          <span className="btn primary" aria-disabled="true">
-            <Icon name="check" />
-            Check-in em breve
-          </span>
+          <LinkButton href={done ? "/ebd/confirmado" : "/ebd/checkin"} icon="check">
+            {done ? "Ver confirmação" : "Fazer check-in"}
+          </LinkButton>
         </div>
       </section>
-      <section className="panel space" role="status">
+      <section className="panel space">
         <h2 className="heading">Minhas presenças</h2>
-        <p className="empty">O check-in por QR ainda não está disponível. Quando for liberado, suas presenças aparecem aqui.</p>
+        <AttendanceHistory rows={mine.slice(0, 3)} />
+        <div className="actions">
+          <LinkButton href="/ebd/historico" kind="secondary" icon="cal">
+            Ver histórico
+          </LinkButton>
+        </div>
       </section>
     </>
   );

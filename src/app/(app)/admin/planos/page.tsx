@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { AdminHead } from "@/components/admin/AdminHead";
+import { CalendarImport } from "@/components/admin/CalendarImport";
 import { PlanEditor } from "@/components/admin/PlanEditor";
 import { campaignToday } from "@/lib/campaign";
 import { longDate } from "@/lib/dates";
@@ -25,6 +26,7 @@ export default async function AdminPlans({ searchParams }: { searchParams: Promi
         detail="Edite os capítulos por data e publique o plano para os membros."
       />
       {chosen && detail ? (
+        <>
         <PlanEditor
           key={`${chosen.id}:${detail.days.map((d) => d.date + d.chapters.length).join(",")}`}
           plans={plans.map((p) => ({ id: p.id, title: p.title, status: p.status, startDate: p.startDate, durationDays: p.durationDays, hasDraft: p.hasDraft }))}
@@ -36,8 +38,10 @@ export default async function AdminPlans({ searchParams }: { searchParams: Promi
           }))}
           initialDate={detail.days.find((d) => d.date === campaignToday())?.date ?? detail.days[0]?.date ?? chosen.startDate}
         />
+        <CalendarImport planId={chosen.id} />
+        </>
       ) : (
-        <p className="empty">Nenhum plano cadastrado. Rode o seed local para criar o plano da campanha.</p>
+        <p className="empty">Nenhum plano cadastrado. Rode `npm run provision` (ou o seed local) para criar o plano da campanha.</p>
       )}
     </>
   );

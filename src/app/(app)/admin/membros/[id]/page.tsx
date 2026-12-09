@@ -7,6 +7,7 @@ import { campaignToday } from "@/lib/campaign";
 import { longDate } from "@/lib/dates";
 import { HttpError } from "@/lib/http";
 import { requirePageCapability } from "@/modules/accounts/guards";
+import { AttendanceHistory } from "@/components/ui/AttendanceHistory";
 import { getMemberDetail } from "@/modules/admin/members";
 
 export const metadata: Metadata = { title: "Membro" };
@@ -26,7 +27,7 @@ export default async function AdminMemberDetail({ params }: { params: Promise<{ 
         {[
           ["Capítulos lidos", member.stats.chapters],
           ["Dias concluídos", member.stats.days],
-          ["Presenças", "—"],
+          ["Presenças", member.stats.presences],
         ].map(([label, value]) => (
           <div className="stat" key={label}>
             <strong>{value}</strong>
@@ -57,7 +58,7 @@ export default async function AdminMemberDetail({ params }: { params: Promise<{ 
       </section>
       <section className="panel space">
         <h2 className="heading">Presenças na EBD</h2>
-        <p className="empty">As presenças aparecerão aqui quando o check-in da EBD estiver disponível.</p>
+        <AttendanceHistory rows={member.attendances} />
       </section>
       <div className="actions">
         <Link href="/admin/membros" className="btn secondary">

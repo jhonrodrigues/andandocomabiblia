@@ -1,22 +1,26 @@
-// Limitador em memória (janela deslizante). Suficiente para uma instância; trocar por
-// armazenamento compartilhado antes de escalar horizontalmente.
-const buckets = new Map<string, number[]>();
+import "server-only";
+import { db } from "@/lib/db";
 
-export function hit(key: string, max: number, windowMs: number): { allowed: boolean; retryAfterSec: number } {
-  const now = Date.now();
-  const recent = (buckets.get(key) ?? []).filter((t) => now - t < windowMs);
+// Limitador compartilhado (PostgreSQL): vale para várias réplicas e sobrevive a reinícios.
+export async function hit(key: string, max: number, windowMs: number): Promise<{ allowed: boolean; retryAfterSec: number }> {
+  const since = new Date(Date.now() - windowMs);
+  const recent = await db.rateLimitHit.findMany({
+    where: { key, createdAt: { gte: since } },
+    orderBy: { createdAt: "asc" },
+    select: { createdAt: true },
+    take: max,
+  });
   if (recent.length >= max) {
-    buckets.set(key, recent);
-    return { allowed: false, retryAfterSec: Math.ceil((windowMs - (now - recent[0])) / 1000) };
+    const wait = windowMs - (Date.now() - recent[0].createdAt.getTime());
+    return { allowed: false, retryAfterSec: Math.max(1, Math.ceil(wait / 1000)) };
   }
-  recent.push(now);
-  buckets.set(key, recent);
-  if (buckets.size > 5000) {
-    for (const [k, v] of buckets) if (v.every((t) => now - t >= windowMs)) buckets.delete(k);
+  await db.rateLimitHit.create({ data: { key } });
+  if (Math.random() < 0.02) {
+    void db.rateLimitHit.deleteMany({ where: { createdAt: { lt: new Date(Date.now() - 24 * 3600_000) } } }).catch(() => undefined);
   }
   return { allowed: true, retryAfterSec: 0 };
 }
 
-export function reset(key: string) {
-  buckets.delete(key);
+export async function reset(key: string) {
+  await db.rateLimitHit.deleteMany({ where: { key } });
 }

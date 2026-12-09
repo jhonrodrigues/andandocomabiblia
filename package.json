@@ -23,25 +23,34 @@
     "db:studio": "prisma studio",
     "bible:fixture": "tsx --env-file=.env scripts/bible-fixture-server.ts",
     "bible:smoke": "tsx --conditions=react-server --env-file=.env scripts/bible-smoke.ts",
-    "postinstall": "prisma generate"
+    "postinstall": "prisma generate",
+    "provision": "node scripts/provision.cjs",
+    "push:keys": "web-push generate-vapid-keys",
+    "backup": "sh scripts/backup.sh",
+    "restore": "sh scripts/restore.sh"
   },
   "dependencies": {
     "@prisma/client": "^6.19.3",
+    "dotenv": "^18.0.10",
     "next": "^16.5.1",
+    "prisma": "^6.19.3",
+    "qrcode": "^1.5.4",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "server-only": "^0.0.1",
+    "web-push": "^4.0.0",
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.13.0",
     "@playwright/test": "^1.65.2",
     "@types/node": "^20.19.43",
+    "@types/qrcode": "^1.5.6",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
-    "dotenv": "^18.0.10",
+    "@types/web-push": "^3.6.4",
     "eslint": "^9.39.5",
     "eslint-config-next": "^16.5.1",
-    "prisma": "^6.19.3",
     "tsx": "^4.23.15",
     "typescript": "5.9",
     "vitest": "^4.1.12"

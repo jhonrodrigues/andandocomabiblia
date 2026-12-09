@@ -33,3 +33,19 @@ export function computeStreak(completeDates: ReadonlySet<string>, today: string)
   }
   return n;
 }
+
+/** Maior sequência de datas consecutivas concluídas (histórico, não só a atual). */
+export function computeBestStreak(completeDates: ReadonlySet<string>): number {
+  let best = 0;
+  for (const d of completeDates) {
+    if (completeDates.has(addDays(d, -1))) continue; // só começa no início de uma sequência
+    let n = 0;
+    let cursor = d;
+    while (completeDates.has(cursor)) {
+      n++;
+      cursor = addDays(cursor, 1);
+    }
+    best = Math.max(best, n);
+  }
+  return best;
+}

@@ -3,14 +3,16 @@ import { Icon } from "@/components/ui/Icon";
 import { PageHead, ProgressCard, Tile } from "@/components/ui/primitives";
 import { campaignToday } from "@/lib/campaign";
 import { requirePageUser } from "@/modules/accounts/guards";
+import { AttendanceHistory } from "@/components/ui/AttendanceHistory";
+import { listMyAttendances } from "@/modules/ebd/service";
 import { getMemberProgress } from "@/modules/reading/progress";
 
 export const metadata: Metadata = { title: "Minha jornada" };
 
 export default async function JourneyPage() {
   const user = await requirePageUser();
-  const progress = await getMemberProgress(user.id, campaignToday());
-  const stats = progress?.stats ?? { chaptersRead: 0, streak: 0, daysComplete: 0 };
+  const [progress, attendances] = await Promise.all([getMemberProgress(user.id, campaignToday()), listMyAttendances(user.id)]);
+  const stats = progress?.stats ?? { chaptersRead: 0, streak: 0, daysComplete: 0, bestStreak: 0 };
   return (
     <>
       <PageHead title="Minha jornada" detail="Acompanhe sua leitura e sua participação na EBD." back={null} />
@@ -18,7 +20,7 @@ export default async function JourneyPage() {
         {[
           { icon: "book" as const, value: String(stats.chaptersRead), label: "Capítulos lidos" },
           { icon: "flame" as const, value: String(stats.streak), label: "Dias seguidos" },
-          { icon: "check" as const, value: "—", label: "Check-ins da EBD" },
+          { icon: "check" as const, value: String(attendances.length), label: "Check-ins da EBD" },
         ].map((s) => (
           <div className="stat" key={s.label}>
             <span className="box-icon">
@@ -34,10 +36,10 @@ export default async function JourneyPage() {
       </div>
       <section className="panel space">
         <h2 className="heading">Check-ins feitos</h2>
-        <p className="empty">O check-in da EBD por QR ainda não está disponível. Seus check-ins aparecerão aqui.</p>
+        <AttendanceHistory rows={attendances} />
       </section>
       <div className="space">
-        <Tile href="/conquistas" title="Conquistas" detail="Marcos da sua caminhada" icon="award" variant="row" soon />
+        <Tile href="/conquistas" title="Conquistas" detail="Marcos da sua caminhada" icon="award" variant="row" />
       </div>
     </>
   );

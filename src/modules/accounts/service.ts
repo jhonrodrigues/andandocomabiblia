@@ -3,6 +3,7 @@ import { z } from "zod";
 import { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
 import { HttpError } from "@/lib/http";
+import { registrationOpen } from "@/modules/settings";
 import { dummyHash, hashPassword, verifyPassword } from "./password";
 
 export const emailSchema = z.string().trim().toLowerCase().email().max(160);
@@ -24,6 +25,9 @@ export async function authenticate(email: string, password: string) {
 }
 
 export async function registerMember(input: z.infer<typeof registerSchema>) {
+  if (!(await registrationOpen())) {
+    throw new HttpError(403, "registration_closed", "Os cadastros estão fechados no momento. Fale com a equipe da igreja.");
+  }
   try {
     return await db.user.create({
       data: {

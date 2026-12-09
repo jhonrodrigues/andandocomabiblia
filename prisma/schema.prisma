@@ -1,6 +1,6 @@
 // Andando com a Bíblia 2027 — banco PostgreSQL próprio (independente do Church).
 // Área por domínio: contas · leitura · plano editorial · progresso · auditoria.
-// Reservado para etapas futuras (não modelado ainda): EBD/QR, conteúdo diário, comunidade, push.
+// Etapa 2: EBD por QR. Etapa 3: conteúdo diário e configurações. Etapa 4: push.
 
 generator client {
   provider = "prisma-client-js"
@@ -40,6 +40,13 @@ model User {
   auditLogs          AuditLog[]        @relation("AuditActor")
   createdRevisions   PlanRevision[]    @relation("RevisionCreator")
   publishedRevisions PlanRevision[]    @relation("RevisionPublisher")
+
+  ebdAttendances    EbdAttendance[]
+  ebdAssignments    EbdAssignment[]
+  ebdSessionsOpened EbdSession[]       @relation("SessionOpener")
+  pushPreference    PushPreference?
+  pushSubscriptions PushSubscription[]
+  pushDeliveries    PushDelivery[]
 
   @@map("users")
 }
@@ -268,4 +275,166 @@ model AuditLog {
   @@index([entity, entityId])
   @@index([actorId, createdAt])
   @@map("audit_logs")
+}
+
+// ───────────────────────── Operação ─────────────────────────
+
+// Limitador de tentativas compartilhado entre réplicas (login, cadastro).
+model RateLimitHit {
+  id        String   @id @default(uuid())
+  key       String
+  createdAt DateTime @default(now())
+
+  @@index([key, createdAt])
+  @@map("rate_limit_hits")
+}
+
+// Configurações editáveis pelo admin (ex.: convite da comunidade).
+model Setting {
+  key       String   @id
+  value     Json
+  updatedAt DateTime @updatedAt
+
+  @@map("settings")
+}
+
+// ───────────────────────── EBD por QR (Etapa 2) ─────────────────────────
+
+enum EbdSlot {
+  MORNING // 9h–9h50
+  EVENING // 17h–17h50
+}
+
+// Um encontro por data. Várias sessões (turmas/horários) podem pertencer ao mesmo encontro.
+model EbdMeeting {
+  id        String   @id @default(uuid())
+  date      DateTime @db.Date
+  title     String
+  createdAt DateTime @default(now())
+
+  sessions    EbdSession[]
+  attendances EbdAttendance[]
+
+  @@unique([date])
+  @@map("ebd_meetings")
+}
+
+// Sessão de um horário. O QR carrega um token opaco (aleatório, curto, revogável) que precisa
+// ser reexibido no telão, por isso fica guardado; ele só vale enquanto a sessão não expira nem é revogada.
+// Renovar revoga o token anterior do mesmo horário; encerrar também revoga.
+model EbdSession {
+  id         String    @id @default(uuid())
+  meetingId  String
+  slot       EbdSlot
+  token      String    @unique
+  expiresAt  DateTime
+  revokedAt  DateTime?
+  openedById String?
+  createdAt  DateTime  @default(now())
+
+  meeting     EbdMeeting      @relation(fields: [meetingId], references: [id], onDelete: Cascade)
+  openedBy    User?           @relation("SessionOpener", fields: [openedById], references: [id], onDelete: SetNull)
+  attendances EbdAttendance[]
+
+  @@index([meetingId, slot])
+  @@map("ebd_sessions")
+}
+
+// Presença única por membro e encontro, guardando a sessão real em que ocorreu.
+model EbdAttendance {
+  id          String   @id @default(uuid())
+  userId      String
+  meetingId   String
+  sessionId   String
+  checkedInAt DateTime @default(now())
+
+  user    User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  meeting EbdMeeting @relation(fields: [meetingId], references: [id], onDelete: Cascade)
+  session EbdSession @relation(fields: [sessionId], references: [id], onDelete: Restrict)
+
+  @@unique([userId, meetingId])
+  @@index([sessionId])
+  @@map("ebd_attendances")
+}
+
+// Horários que cada integrante da equipe EBD pode operar (ADMIN opera todos).
+model EbdAssignment {
+  id     String  @id @default(uuid())
+  userId String
+  slot   EbdSlot
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, slot])
+  @@map("ebd_assignments")
+}
+
+// ───────────────────────── Conteúdo diário (Etapa 3) ─────────────────────────
+
+enum ContentKind {
+  DEVOTIONAL
+  VIDEO
+  VERSE
+}
+
+// Rascunho e versão publicada convivem: publicar copia o rascunho; agendar publica na data/hora.
+model DailyContent {
+  id               String      @id @default(uuid())
+  date             DateTime    @db.Date
+  kind             ContentKind
+  draftTitle       String?
+  draftBody        String?
+  draftEdition     String? // edição do versículo
+  scheduledAt      DateTime?
+  publishedTitle   String?
+  publishedBody    String?
+  publishedEdition String?
+  publishedAt      DateTime?
+  updatedAt        DateTime    @updatedAt
+  updatedById      String?
+
+  @@unique([date, kind])
+  @@map("daily_content")
+}
+
+// ───────────────────────── Push (Etapa 4) ─────────────────────────
+
+model PushPreference {
+  userId    String   @id
+  enabled   Boolean  @default(false)
+  time      String   @default("07:00") // HH:mm em America/Sao_Paulo
+  updatedAt DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("push_preferences")
+}
+
+model PushSubscription {
+  id        String    @id @default(uuid())
+  userId    String
+  endpoint  String    @unique
+  p256dh    String
+  auth      String
+  userAgent String?
+  createdAt DateTime  @default(now())
+  expiredAt DateTime? // marcada quando o serviço de push devolve 404/410
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("push_subscriptions")
+}
+
+// Uma entrega por pessoa e dia: impede lembretes repetidos.
+model PushDelivery {
+  id     String   @id @default(uuid())
+  userId String
+  date   DateTime @db.Date
+  sentAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, date])
+  @@map("push_deliveries")
 }

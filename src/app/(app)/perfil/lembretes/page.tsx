@@ -1,16 +1,17 @@
 import type { Metadata } from "next";
-import { Unavailable } from "@/components/ui/primitives";
+import { PageHead } from "@/components/ui/primitives";
+import { ReminderForm } from "@/components/ui/ReminderForm";
+import { requirePageUser } from "@/modules/accounts/guards";
+import { getPreference } from "@/modules/push/service";
 
 export const metadata: Metadata = { title: "Lembrete diário" };
 
-export default function Page() {
+export default async function RemindersPage() {
+  const user = await requirePageUser();
   return (
-    <Unavailable
-      title="Lembrete diário"
-      detail="Escolha um horário para fazer a leitura."
-      back="/perfil"
-      what="Lembretes de leitura"
-      note="Os lembretes por notificação serão liberados em uma próxima etapa, com a permissão do seu navegador."
-    />
+    <>
+      <PageHead title="Lembrete diário" detail="Escolha um horário para fazer a leitura." back="/perfil" />
+      <ReminderForm initial={await getPreference(user.id)} />
+    </>
   );
 }

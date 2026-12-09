@@ -3,13 +3,13 @@ import { db } from "@/lib/db";
 import { badRequest, notFound } from "@/lib/http";
 import { fromDateOnly, isDateOnly, toDateOnly } from "@/lib/dates";
 import { getCurrentPublishedPlan, type MemberPlan } from "@/modules/plans/service";
-import { chapterKey, computeDays, computeStreak, type DayProgress } from "./progress-calc";
+import { chapterKey, computeBestStreak, computeDays, computeStreak, type DayProgress } from "./progress-calc";
 
 export interface MemberProgress {
   plan: MemberPlan;
   days: (DayProgress & { chapters: { bookId: number; chapter: number; reference: string; read: boolean }[] })[];
   doneKeys: Set<string>;
-  stats: { chaptersRead: number; daysComplete: number; streak: number };
+  stats: { chaptersRead: number; daysComplete: number; streak: number; bestStreak: number };
 }
 
 /** Progresso do próprio membro sobre o plano publicado. `userId` vem sempre da sessão. */
@@ -33,7 +33,7 @@ export async function getMemberProgress(userId: string, today: string): Promise<
     plan,
     days,
     doneKeys,
-    stats: { chaptersRead: rows.length, daysComplete: completeDates.size, streak: computeStreak(completeDates, today) },
+    stats: { chaptersRead: rows.length, daysComplete: completeDates.size, streak: computeStreak(completeDates, today), bestStreak: computeBestStreak(completeDates) },
   };
 }
 

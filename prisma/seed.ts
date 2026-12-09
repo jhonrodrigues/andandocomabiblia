@@ -44,9 +44,10 @@ async function main() {
     create: { code: "ARA", name: "Almeida Revista e Atualizada", sourceId: "ARA", isActive: true, isDefault: true, sourceNote },
     update: {},
   });
+  // NAA no lugar da NVI: o Bolls bloqueia o texto da NVI, então ela não serve nem para desenvolvimento.
   await db.bibleEdition.upsert({
-    where: { code: "NVI" },
-    create: { code: "NVI", name: "Nova Versão Internacional", sourceId: "NVIPT", isActive: true, isDefault: false, sourceNote },
+    where: { code: "NAA" },
+    create: { code: "NAA", name: "Nova Almeida Atualizada", sourceId: "NAA", isActive: true, isDefault: false, sourceNote },
     update: {},
   });
 

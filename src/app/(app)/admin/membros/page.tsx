@@ -3,14 +3,18 @@ import type { Metadata } from "next";
 import { AdminHead } from "@/components/admin/AdminHead";
 import { campaignToday } from "@/lib/campaign";
 import { requirePageCapability } from "@/modules/accounts/guards";
-import { listMemberProgress } from "@/modules/admin/members";
+import { db } from "@/lib/db";
+import { listMemberProgress, memberFilterSchema } from "@/modules/admin/members";
+import { SLOT_LABEL } from "@/modules/ebd/service";
 
 export const metadata: Metadata = { title: "Progresso dos membros" };
 
-export default async function AdminMembers({ searchParams }: { searchParams: Promise<{ q?: string }> }) {
+export default async function AdminMembers({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const user = await requirePageCapability("progress:read");
-  const { q = "" } = await searchParams;
-  const rows = await listMemberProgress(q, campaignToday());
+  const sp = await searchParams;
+  const parsed = memberFilterSchema.safeParse({ q: sp.q || undefined, from: sp.from || undefined, to: sp.to || undefined, planId: sp.planId || undefined, slot: sp.slot || undefined });
+  const filter = parsed.success ? parsed.data : {};
+  const [rows, plans] = await Promise.all([listMemberProgress(filter, campaignToday()), db.readingPlan.findMany({ where: { publishedRevisionId: { not: null } }, select: { id: true, title: true } })]);
   return (
     <>
       <AdminHead
@@ -24,16 +28,43 @@ export default async function AdminMembers({ searchParams }: { searchParams: Pro
           <div className="actions">
             <label className="field" style={{ marginTop: 0 }}>
               Buscar pelo nome
-              <input name="q" type="search" defaultValue={q} maxLength={60} />
+              <input name="q" type="search" defaultValue={filter.q} maxLength={60} />
+            </label>
+            <label className="field" style={{ marginTop: 0 }}>
+              De
+              <input name="from" type="date" defaultValue={filter.from} />
+            </label>
+            <label className="field" style={{ marginTop: 0 }}>
+              Até
+              <input name="to" type="date" defaultValue={filter.to} />
+            </label>
+            <label className="field" style={{ marginTop: 0 }}>
+              Plano
+              <select name="planId" defaultValue={filter.planId ?? ""}>
+                <option value="">Plano atual</option>
+                {plans.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.title}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="field" style={{ marginTop: 0 }}>
+              Turma (EBD)
+              <select name="slot" defaultValue={filter.slot ?? ""}>
+                <option value="">Todas</option>
+                <option value="MORNING">{SLOT_LABEL.MORNING}</option>
+                <option value="EVENING">{SLOT_LABEL.EVENING}</option>
+              </select>
             </label>
             <button className="btn primary" type="submit" style={{ alignSelf: "end" }}>
               Buscar
             </button>
           </div>
         </form>
-        <p className="subtle space">Dados de leitura do plano publicado. Acesso restrito à administração e à coordenação.</p>
+        <p className="subtle space">Leitura do plano publicado e presenças na EBD, com filtro por período, plano e turma. Acesso restrito à administração e à coordenação.</p>
         {rows.length ? (
-          <div className="admin-table-wrap">
+          <div className="admin-table-wrap" tabIndex={0} role="region" aria-label="Tabela rolável">
             <table className="admin-table">
               <thead>
                 <tr>
@@ -55,7 +86,7 @@ export default async function AdminMembers({ searchParams }: { searchParams: Pro
                     <td>{p.chapters}</td>
                     <td>{p.days}</td>
                     <td>{p.streak} dias</td>
-                    <td title="Disponível com o check-in da EBD">—</td>
+                    <td>{p.presences}</td>
                   </tr>
                 ))}
               </tbody>

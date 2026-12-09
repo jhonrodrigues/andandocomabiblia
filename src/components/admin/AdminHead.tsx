@@ -9,8 +9,8 @@ const SECTIONS: { key: string; label: string; href: string; cap: Capability }[] 
   { key: "planos", label: "Planos", href: "/admin/planos", cap: "plan:manage" },
   { key: "conteudo", label: "Conteúdo diário", href: "/admin/conteudo", cap: "plan:manage" },
   { key: "comunidade", label: "Comunidade", href: "/admin/comunidade", cap: "plan:manage" },
-  { key: "versoes", label: "Versões", href: "/admin/versoes", cap: "users:manage" },
-  { key: "ebd", label: "EBD", href: "/admin/ebd", cap: "users:manage" },
+  { key: "versoes", label: "Versões", href: "/admin/versoes", cap: "versions:manage" },
+  { key: "ebd", label: "EBD", href: "/admin/ebd", cap: "ebd:read" },
   { key: "membros", label: "Membros", href: "/admin/membros", cap: "progress:read" },
   { key: "acessos", label: "Acessos", href: "/admin/acessos", cap: "users:manage" },
 ];
