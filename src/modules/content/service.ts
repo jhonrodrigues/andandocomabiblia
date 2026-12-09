@@ -6,6 +6,7 @@ import { badRequest } from "@/lib/http";
 import { fromDateOnly, isDateOnly, toDateOnly } from "@/lib/dates";
 import { whatsappInvite, youtubeId } from "./youtube";
 import { DEFAULT_COMMUNITY, getSetting, setSetting, type CommunitySetting } from "@/modules/settings";
+import { parseLocalVideoRef } from "@/modules/video/contracts";
 
 export const saveContentSchema = z.object({
   date: z.string().refine(isDateOnly, "Data inválida"),
@@ -22,17 +23,23 @@ export interface PublishedContent {
   body: string;
   edition: string | null;
   videoId?: string;
+  localVideoId?: string;
 }
 
 const LIMITS: Record<ContentKind, number> = { DEVOTIONAL: 5000, VIDEO: 400, VERSE: 220 };
 
 function validate(input: z.infer<typeof saveContentSchema>) {
   if (input.body.length > LIMITS[input.kind]) throw badRequest(`Texto longo demais (máximo ${LIMITS[input.kind]} caracteres).`, "too_long");
-  if (input.kind === "VIDEO" && !youtubeId(input.body)) throw badRequest("Insira um link válido do YouTube (https).", "invalid_video");
+  if (input.kind === "VIDEO" && !youtubeId(input.body) && !parseLocalVideoRef(input.body)) throw badRequest("Insira um link válido do YouTube ou envie um vídeo.", "invalid_video");
 }
 
 export async function saveContent(actorId: string, input: z.infer<typeof saveContentSchema>) {
   validate(input);
+  const localId = input.kind === "VIDEO" ? parseLocalVideoRef(input.body) : null;
+  if (localId) {
+    const asset = await db.videoAsset.findFirst({ where: { id: localId, date: fromDateOnly(input.date), status: "READY" }, select: { id: true } });
+    if (!asset) throw badRequest("O vídeo ainda não está pronto ou pertence a outra data.", "video_not_ready");
+  }
   const date = fromDateOnly(input.date);
   const key = { date_kind: { date, kind: input.kind } };
   const now = new Date();
@@ -69,7 +76,8 @@ export async function getPublished(date: string, kind: ContentKind): Promise<Pub
   await promoteDue();
   const c = await db.dailyContent.findUnique({ where: { date_kind: { date: fromDateOnly(date), kind } } });
   if (!c?.publishedTitle || !c.publishedBody || !c.publishedAt) return null;
-  return { title: c.publishedTitle, body: c.publishedBody, edition: c.publishedEdition, ...(kind === "VIDEO" ? { videoId: youtubeId(c.publishedBody) } : {}) };
+  const localVideoId = kind === "VIDEO" ? parseLocalVideoRef(c.publishedBody) : null;
+  return { title: c.publishedTitle, body: c.publishedBody, edition: c.publishedEdition, ...(kind === "VIDEO" ? { videoId: youtubeId(c.publishedBody), ...(localVideoId ? { localVideoId } : {}) } : {}) };
 }
 
 export async function getAdminEntries(date: string) {

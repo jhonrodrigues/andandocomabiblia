@@ -398,6 +398,32 @@ enum ContentKind {
   VERSE
 }
 
+enum VideoAssetStatus {
+  UPLOADING
+  QUEUED
+  PROCESSING
+  READY
+  FAILED
+}
+
+// Arquivos ficam em volume persistente, nunca no banco nem em public/.
+model VideoAsset {
+  id          String           @id @default(uuid())
+  date        DateTime         @db.Date
+  createdById String
+  status      VideoAssetStatus @default(QUEUED)
+  duration    Float?
+  inputBytes  BigInt
+  outputBytes BigInt?
+  error       String?
+  leaseToken  String?
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+
+  @@index([status, createdAt])
+  @@map("video_assets")
+}
+
 // Rascunho e versão publicada convivem: publicar copia o rascunho; agendar publica na data/hora.
 model DailyContent {
   id               String      @id @default(uuid())

@@ -21,6 +21,8 @@ COPY prisma.config.ts ./
 RUN npm ci --omit=dev
 
 FROM base AS runtime
+RUN apt-get update -y && apt-get install -y --no-install-recommends ffmpeg && rm -rf /var/lib/apt/lists/* \
+    && mkdir -p /var/lib/acb/videos && chown -R node:node /var/lib/acb
 ENV NODE_ENV=production \
     NEXT_TELEMETRY_DISABLED=1 \
     PORT=3010

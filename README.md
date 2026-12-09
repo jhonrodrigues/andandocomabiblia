@@ -103,9 +103,25 @@ a disponibilidade e o procedimento dependem do navegador e do sistema operaciona
 No leitor, arraste o texto para a esquerda ou direita para mudar de capítulo. Os botões **Anterior** e **Próximo** continuam disponíveis;
 o gesto não altera a marcação de leitura. A seleção de versículos fecha após copiar ou gravar uma ação com sucesso e é mantida em caso de erro.
 
-O vídeo do dia abre em uma tela vertical imersiva. Após o toque em reproduzir, o player oficial do YouTube aparece com seus próprios
-controles e marca; o link direto é a alternativa se a reprodução incorporada não estiver disponível. Vídeos horizontais podem ter
-faixas vazias no formato vertical. A hospedagem própria ainda não está implementada.
+O vídeo do dia abre em uma tela vertical imersiva. No painel de conteúdo diário, a equipe pode enviar vídeo próprio de até 120 segundos
+e 250 MiB (MP4/MOV, WebM ou AVI). O servidor valida e converte para MP4 (H.264/AAC), sem cortar a imagem. Depois de pronto, use a prévia,
+selecione o vídeo e salve o rascunho, agende ou publique. O vídeo já publicado continua disponível até a nova publicação. URLs do
+YouTube existentes continuam funcionando com o player oficial. Vídeos horizontais podem apresentar faixas vazias.
+
+### Volume e operação dos vídeos próprios
+
+No EasyPanel, monte um **volume persistente** no serviço do app em `/var/lib/acb/videos` e configure
+`VIDEO_STORAGE_DIR=/var/lib/acb/videos`. O processo do container roda como usuário `node` e precisa ter permissão de leitura e escrita
+nesse diretório. Sem a variável em produção, o upload é recusado em vez de gravar arquivos em armazenamento temporário. O Dockerfile inclui
+FFmpeg/ffprobe; em desenvolvimento fora do Docker eles precisam estar instalados separadamente. Um worker interno processa a fila;
+`VIDEO_WORKER_ENABLED=false` o desabilita. A conversão é limitada por tempo e threads; planeje CPU, disco e limite de upload do proxy.
+
+O Postgres guarda estado e referências, não os arquivos. **Faça backup do banco e do volume**, e teste a restauração dos dois juntos.
+Arquivos prontos antigos são preservados para não apagar vídeos referenciados; monitore espaço e defina uma política operacional de retenção.
+O arquivo original é temporário e é removido após a conversão; conserve sua cópia original fora do app. Arquivos temporários de
+envios/conversões interrompidos são removidos após a recuperação de jobs expirados. Streaming exige login de membro
+e é liberado somente para vídeo publicado; a prévia exige permissão editorial no portal administrativo. URLs do app/admin e o volume precisam
+continuar apontando para os mesmos dados em todos os containers; instalações com mais de uma réplica exigem armazenamento compartilhado.
 
 O check-in da EBD abre a câmera dentro do app, usando a sessão atual. Se a câmera não estiver disponível ou for bloqueada,
 o membro pode informar o link ou código exibido no painel. O uso da câmera exige permissão do navegador e uma origem segura (HTTPS).

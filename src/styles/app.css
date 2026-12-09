@@ -111,6 +111,10 @@ body:has(.video-immersive){background:#091923}
 .video-close:focus-visible,.video-play:focus-visible,.video-fallback a:focus-visible{outline:3px solid #ffc397;outline-offset:4px}
 .video-stage{position:relative;flex:1;min-height:240px;background:#000;display:grid;place-items:center}
 .video-stage iframe{display:block;width:100%;height:100%;min-height:240px;border:0;position:absolute;inset:0}
+.video-stage video{display:block;width:100%;height:100%;min-height:240px;position:absolute;inset:0;object-fit:contain;background:#000}
+.admin-video-preview{display:block;width:min(100%,320px);max-height:380px;margin:14px 0;background:#112532;border-radius:12px}
+.video-upload{border-top:1px solid var(--line);padding-top:12px}
+.video-upload>.btn{margin-top:10px}
 .video-poster{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:14px;background:linear-gradient(180deg,#11253277,#112532cc),var(--hero) center/cover no-repeat}
 .video-poster span{font-size:14px;font-weight:700;color:var(--cream)}
 .video-play{display:grid;place-items:center;width:74px;height:74px;border:0;border-radius:50%;background:var(--orange);color:var(--navy);box-shadow:0 8px 32px #0006}

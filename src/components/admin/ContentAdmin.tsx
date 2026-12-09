@@ -3,6 +3,8 @@
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { useToast } from "@/components/shell/Toast";
+import { VideoUpload } from "@/components/admin/VideoUpload";
+import { parseLocalVideoRef } from "@/modules/video/contracts";
 
 type Kind = "DEVOTIONAL" | "VIDEO" | "VERSE";
 interface Entry {
@@ -76,10 +78,14 @@ function Form({ date, kind, entry, editions }: { date: string; kind: Kind; entry
           <input value={title} onChange={(e) => setTitle(e.target.value)} required maxLength={90} />
         </label>
         {kind === "VIDEO" ? (
-          <label className="field">
-            {m.bodyLabel}
-            <input type="url" value={body} onChange={(e) => setBody(e.target.value)} required maxLength={m.max} />
-          </label>
+          <>
+            <VideoUpload date={date} selected={body} onSelect={setBody} />
+            <label className="field">
+              {m.bodyLabel}
+              <input type="url" value={parseLocalVideoRef(body) ? "" : body} onChange={(e) => setBody(e.target.value)} maxLength={m.max} placeholder="Opcional: link do YouTube" />
+            </label>
+            {parseLocalVideoRef(body) ? <p className="subtle space">Fonte selecionada: vídeo do servidor. Salve o rascunho ou publique para confirmar.</p> : null}
+          </>
         ) : (
           <label className="field">
             {m.bodyLabel}
@@ -130,9 +136,7 @@ function Form({ date, kind, entry, editions }: { date: string; kind: Kind; entry
               “{body}” {edition ? `(${edition})` : ""}
             </blockquote>
           ) : kind === "VIDEO" ? (
-            <p className="subtle" style={{ wordBreak: "break-all" }}>
-              {body}
-            </p>
+            parseLocalVideoRef(body) ? <video controls playsInline preload="metadata" className="admin-video-preview" src={`/api/admin/video/${parseLocalVideoRef(body)}/preview`}>Seu navegador não suporta vídeo.</video> : <p className="subtle" style={{ wordBreak: "break-all" }}>{body}</p>
           ) : (
             body.split(/\n{2,}/).map((p, i) => <p key={i}>{p}</p>)
           )}

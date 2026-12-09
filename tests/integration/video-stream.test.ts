@@ -1,0 +1,43 @@
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { randomUUID } from "node:crypto";
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { db } from "@/lib/db";
+import { fromDateOnly } from "@/lib/dates";
+import { streamVideo } from "@/modules/video/stream";
+
+const id = randomUUID();
+const date = fromDateOnly("2102-09-09");
+let dir: string;
+const oldDir = process.env.VIDEO_STORAGE_DIR;
+
+beforeAll(async () => {
+  dir = await mkdtemp(path.join(tmpdir(), "acb-video-test-"));
+  process.env.VIDEO_STORAGE_DIR = dir;
+  await writeFile(path.join(dir, `${id}.mp4`), Buffer.from("0123456789"));
+  await db.videoAsset.create({ data: { id, date, createdById: randomUUID(), status: "READY", inputBytes: 10n } });
+});
+afterAll(async () => {
+  await db.dailyContent.deleteMany({ where: { date, kind: "VIDEO" } });
+  await db.videoAsset.deleteMany({ where: { id } });
+  if (oldDir === undefined) delete process.env.VIDEO_STORAGE_DIR; else process.env.VIDEO_STORAGE_DIR = oldDir;
+  await rm(dir, { recursive: true, force: true });
+  await db.$disconnect();
+});
+
+describe("stream de vídeo próprio", () => {
+  it("restringe prévia ao caminho administrativo até publicar e suporta reprodução parcial", async () => {
+    await expect(streamVideo(id, null, false)).rejects.toMatchObject({ status: 404 });
+    const preview = await streamVideo(id, "bytes=2-5", true);
+    expect(preview.status).toBe(206);
+    expect(preview.headers.get("content-range")).toBe("bytes 2-5/10");
+    expect(await preview.text()).toBe("2345");
+    const invalid = await streamVideo(id, "bytes=100-", true);
+    expect(invalid.status).toBe(416);
+    await db.dailyContent.create({ data: { date, kind: "VIDEO", publishedTitle: "Vídeo", publishedBody: `local:${id}`, publishedAt: new Date() } });
+    const published = await streamVideo(id, null, false);
+    expect(published.status).toBe(200);
+    expect(await published.text()).toBe("0123456789");
+  });
+});

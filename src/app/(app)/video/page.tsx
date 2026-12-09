@@ -12,10 +12,10 @@ export default async function VideoPage() {
   await requirePageUser();
   const today = campaignToday();
   const v = await getPublished(today, "VIDEO");
-  if (!v?.videoId) {
+  if (!v?.videoId && !v?.localVideoId) {
     return <Unavailable title="Vídeo do dia" detail={longDateWithWeekday(today)} what="O vídeo de hoje ainda não foi publicado" note="Assim que a equipe publicar, o vídeo aparece aqui com player incorporado." />;
   }
   return (
-    <VideoPlayer id={v.videoId} title={v.title} date={longDateWithWeekday(today)} />
+    <VideoPlayer source={v.localVideoId ? { kind: "local", id: v.localVideoId } : { kind: "youtube", id: v.videoId! }} title={v.title} date={longDateWithWeekday(today)} />
   );
 }
