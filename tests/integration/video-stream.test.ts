@@ -40,4 +40,28 @@ describe("stream de vídeo próprio", () => {
     expect(published.status).toBe(200);
     expect(await published.text()).toBe("0123456789");
   });
+
+  it("cancelar a resposta no meio não gera exceção não tratada", async () => {
+    const bigId = randomUUID();
+    await writeFile(path.join(dir, `${bigId}.mp4`), Buffer.alloc(16 * 1024 * 1024, 1));
+    await db.videoAsset.create({ data: { id: bigId, date, createdById: randomUUID(), status: "READY", inputBytes: 1n } });
+    const uncaught: unknown[] = [];
+    const onUncaught = (err: unknown) => uncaught.push(err);
+    process.on("uncaughtException", onUncaught);
+    try {
+      const whole = await streamVideo(bigId, "bytes=1000-", true);
+      expect((await whole.arrayBuffer()).byteLength).toBe(16 * 1024 * 1024 - 1000);
+      for (let i = 0; i < 5; i++) {
+        const res = await streamVideo(bigId, null, true);
+        const reader = res.body!.getReader();
+        await reader.read();
+        await reader.cancel();
+      }
+      await new Promise((resolve) => setTimeout(resolve, 300));
+    } finally {
+      process.off("uncaughtException", onUncaught);
+      await db.videoAsset.deleteMany({ where: { id: bigId } });
+    }
+    expect(uncaught).toEqual([]);
+  });
 });

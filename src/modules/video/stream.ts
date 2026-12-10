@@ -1,7 +1,6 @@
 import "server-only";
 import { createReadStream } from "node:fs";
 import { stat } from "node:fs/promises";
-import { Readable } from "node:stream";
 import { db } from "@/lib/db";
 import { notFound } from "@/lib/http";
 import { parseByteRange } from "./contracts";
@@ -28,6 +27,50 @@ export async function streamVideo(id: string, rangeHeader: string | null, adminP
     "X-Content-Type-Options": "nosniff",
   });
   if (range.partial) headers.set("Content-Range", `bytes ${range.start}-${range.end}/${file.size}`);
-  const stream = Readable.toWeb(createReadStream(filepath, { start: range.start, end: range.end })) as ReadableStream<Uint8Array>;
-  return new Response(stream, { status: range.partial ? 206 : 200, headers });
+  return new Response(fileByteStream(filepath, range.start, range.end), { status: range.partial ? 206 : 200, headers });
+}
+
+/**
+ * Stream web de um trecho do arquivo. Evita Readable.toWeb: se o cliente cancela (seek, aba fechada) ou o servidor
+ * encerra, o adaptador chamava enqueue num controller já fechado e derrubava o processo com uncaughtException.
+ */
+export function fileByteStream(filepath: string, start: number, end: number): ReadableStream<Uint8Array> {
+  const file = createReadStream(filepath, { start, end });
+  let finished = false;
+  const finish = (action?: () => void) => {
+    if (finished) return;
+    finished = true;
+    try {
+      action?.();
+    } catch {
+      /* controller já encerrado */
+    }
+    file.destroy();
+  };
+  return new ReadableStream<Uint8Array>(
+    {
+      start(controller) {
+        file.pause();
+        file.on("data", (chunk: string | Buffer) => {
+          if (finished) return;
+          try {
+            controller.enqueue(new Uint8Array(chunk as Buffer));
+            if ((controller.desiredSize ?? 0) <= 0) file.pause();
+          } catch {
+            finish();
+          }
+        });
+        file.on("end", () => finish(() => controller.close()));
+        file.on("error", (err) => finish(() => controller.error(err)));
+        file.on("close", () => finish(() => controller.error(new Error("Arquivo de vídeo encerrado antes do fim"))));
+      },
+      pull() {
+        if (!finished) file.resume();
+      },
+      cancel() {
+        finish();
+      },
+    },
+    new ByteLengthQueuingStrategy({ highWaterMark: 256 * 1024 }),
+  );
 }
