@@ -238,5 +238,35 @@ test("player próprio: toque pausa, duplo toque curte, barra de progresso busca 
   await bar.focus();
   await bar.fill("0");
   await expect.poll(() => video.evaluate((v: HTMLVideoElement) => v.currentTime)).toBeLessThan(1.5);
+
+  // No devocional, o vídeo próprio inicia sem outro toque e é desmontado ao sair.
+  await page.goto("/devocional/hoje");
+  if (await page.locator(".daily-verse").count()) await page.getByRole("button", { name: /Próxima etapa: Vídeo/ }).click();
+  const dailyVideo = page.locator(".daily-screen video");
+  await expect(dailyVideo).toBeVisible();
+  await expect.poll(() => dailyVideo.evaluate((v: HTMLVideoElement) => v.readyState >= 2 && !v.paused && v.currentTime > 0), { timeout: 15_000 }).toBe(true);
+  await page.getByRole("link", { name: "Fechar devocional e voltar ao início" }).click();
+  await expect(page.locator(".daily-screen video")).toHaveCount(0);
   await ctx.close();
+
+  // Simula bloqueio do navegador para ambas as tentativas automáticas.
+  const restricted = await browser.newContext();
+  await restricted.addInitScript(() => {
+    const originalPlay = HTMLMediaElement.prototype.play;
+    let allowed = false;
+    document.addEventListener("pointerdown", (event) => {
+      if ((event.target as Element).closest(".video-autoplay-blocked")) allowed = true;
+    });
+    HTMLMediaElement.prototype.play = function () {
+      if (!allowed) return Promise.reject(new DOMException("Reprodução bloqueada", "NotAllowedError"));
+      return originalPlay.call(this);
+    };
+  });
+  await loginApi(restricted, "member");
+  const blockedPage = await restricted.newPage();
+  await blockedPage.goto("/devocional/hoje");
+  if (await blockedPage.locator(".daily-verse").count()) await blockedPage.getByRole("button", { name: /Próxima etapa: Vídeo/ }).click();
+  await blockedPage.getByRole("button", { name: "Toque para reproduzir o vídeo" }).click();
+  await expect.poll(() => blockedPage.locator(".daily-screen video").evaluate((v: HTMLVideoElement) => !v.paused && v.currentTime > 0), { timeout: 15_000 }).toBe(true);
+  await restricted.close();
 });

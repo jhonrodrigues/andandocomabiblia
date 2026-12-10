@@ -99,6 +99,9 @@ No topo do Início, o versículo publicado abre o **devocional de hoje**: versí
 publicado não aparecem; se não houver versículo, o convite começa pelo próximo conteúdo disponível. Sem nenhum conteúdo, o convite não
 aparece. A pessoa pode deslizar ou usar os botões para avançar e voltar; a reflexão longa rola normalmente. Os endereços anteriores de
 vídeo, devocional e arte do versículo continuam acessíveis. O plano de leitura permanece no Início.
+Na etapa de vídeo, a reprodução automática é solicitada ao entrar. Se o navegador bloquear o som de um vídeo próprio, o app tenta
+reproduzi-lo sem som e oferece **Ativar som**; se bloquear toda a reprodução, oferece um botão para iniciá-la. No YouTube, o player oficial
+pode exigir um toque quando o navegador bloquear a reprodução automática. Ao sair da etapa, o player é removido.
 
 Em **Conteúdo diário → Versículo do dia**, a equipe pode enviar imagem opcional de fundo JPEG, PNG ou WebP de até 2 MiB. Sem imagem,
 o aplicativo usa o fundo padrão. A imagem é validada e convertida para WebP sem metadados, armazenada no PostgreSQL com as versões de

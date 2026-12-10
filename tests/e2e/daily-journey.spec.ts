@@ -32,6 +32,11 @@ test("jornada diária exibe somente conteúdos publicados e navega entre eles @m
     const page = await member.newPage();
     await page.goto("/");
     await expect(page.getByRole("link", { name: /O Senhor é o meu pastor/ })).toBeVisible();
+    const greeting = await page.locator(".welcome").boundingBox();
+    const invitation = await page.locator(".daily-home").boundingBox();
+    expect(greeting!.y + greeting!.height).toBeLessThanOrEqual(invitation!.y);
+    await expect(page.getByRole("link", { name: "Abrir EBD" })).toHaveCSS("color", "rgb(17, 37, 50)");
+    if (process.env.JOURNEY_SCREENSHOTS === "1") await page.screenshot({ path: `/tmp/jb-browser-qa/home-daily-${info.project.name}.png`, fullPage: true });
     await page.getByRole("link", { name: /O Senhor é o meu pastor/ }).click();
     await expect(page).toHaveURL(/\/devocional\/hoje$/);
     await expect(page.getByText("Salmos 23:1")).toBeVisible();
@@ -49,6 +54,7 @@ test("jornada diária exibe somente conteúdos publicados e navega entre eles @m
       await page.getByRole("button", { name: /Próxima etapa/ }).click();
     }
     await expect(page.getByRole("heading", { name: "Vídeo para hoje" })).toBeVisible();
+    await expect(page.locator(".video-stage iframe")).toHaveAttribute("src", /autoplay=1/);
     expect((await new AxeBuilder({ page }).include(".daily-screen").analyze()).violations.filter((v) => v.impact === "serious" || v.impact === "critical")).toEqual([]);
     if (process.env.JOURNEY_SCREENSHOTS === "1") await page.screenshot({ path: `/tmp/jb-browser-qa/journey-video-${info.project.name}.png` });
     await page.getByRole("button", { name: /Próxima etapa/ }).click();
@@ -74,6 +80,7 @@ test("jornada diária exibe somente conteúdos publicados e navega entre eles @m
     }
     await page.getByRole("button", { name: /Etapa anterior/ }).click();
     await expect(page.getByRole("heading", { name: "Vídeo para hoje" })).toBeVisible();
+    await expect(page.locator(".video-stage iframe")).toHaveAttribute("src", /autoplay=1/);
     await admin.request.delete("/api/admin/content", { data: { date: today, kind: "VIDEO", version: "published" }, headers: { origin: adminBaseURL } });
     await page.goto("/devocional/hoje");
     await expect(page.getByText("1 de 2", { exact: true })).toBeVisible();

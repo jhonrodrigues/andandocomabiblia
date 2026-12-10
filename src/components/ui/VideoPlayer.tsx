@@ -5,6 +5,7 @@ import Link from "next/link";
 import { Icon } from "@/components/ui/Icon";
 import { useToast } from "@/components/shell/Toast";
 import { VideoComments } from "@/components/video/VideoComments";
+import { startDailyVideo } from "@/modules/content/video-autoplay";
 
 type VideoSource = { kind: "youtube"; id: string } | { kind: "local"; id: string };
 export interface VideoSocial {
@@ -28,7 +29,9 @@ export function VideoPlayer({ source, title, date, dateIso, social, embedded = f
   const video = useRef<HTMLVideoElement>(null);
   const tapTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const busy = useRef({ like: false, save: false });
-  const [playing, setPlaying] = useState(false);
+  const [playing, setPlaying] = useState(embedded);
+  const [muted, setMuted] = useState(false);
+  const [autoplayBlocked, setAutoplayBlocked] = useState(false);
   const [error, setError] = useState(false);
   const [paused, setPaused] = useState(false);
   const [progress, setProgress] = useState(0);
@@ -43,6 +46,27 @@ export function VideoPlayer({ source, title, date, dateIso, social, embedded = f
   const local = source.kind === "local" && playing;
 
   useEffect(() => () => clearTimeout(tapTimer.current), []);
+
+  useEffect(() => {
+    const el = video.current;
+    if (!embedded || !playing || source.kind !== "local" || !el) return;
+    let cancelled = false;
+    void startDailyVideo(el).then((result) => {
+      if (cancelled) return;
+      setMuted(result === "muted" || result === "blocked");
+      setAutoplayBlocked(result === "blocked");
+      if (result === "error") { setPlaying(false); setError(true); }
+    });
+    return () => { cancelled = true; };
+  }, [embedded, playing, source.kind]);
+
+  function resumeWithSound() {
+    const el = video.current;
+    if (!el) return;
+    el.muted = false;
+    setMuted(false);
+    void el.play().then(() => setAutoplayBlocked(false)).catch(() => setAutoplayBlocked(true));
+  }
 
   async function setLike(next: boolean) {
     if (busy.current.like) return;
@@ -145,7 +169,7 @@ export function VideoPlayer({ source, title, date, dateIso, social, embedded = f
                 src={`/api/video/${source.id}`}
                 data-fit={portrait ? "cover" : "contain"}
                 playsInline
-                autoPlay
+                autoPlay={!embedded}
                 loop
                 preload="auto"
                 aria-label={title}
@@ -161,6 +185,7 @@ export function VideoPlayer({ source, title, date, dateIso, social, embedded = f
                 Seu navegador não consegue reproduzir este vídeo.
               </video>
               <button type="button" className="video-tap" aria-label={paused ? "Retomar vídeo" : "Pausar vídeo"} onClick={onStageTap} />
+              {autoplayBlocked ? <button type="button" className="video-autoplay-blocked" onClick={resumeWithSound}>Toque para reproduzir o vídeo</button> : muted ? <button type="button" className="video-unmute" onClick={resumeWithSound}>Ativar som</button> : null}
               {paused ? (
                 <span className="video-paused" aria-hidden="true">
                   <Icon name="play" />

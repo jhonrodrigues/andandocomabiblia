@@ -25,6 +25,12 @@ export default async function HomePage() {
 
   return (
     <>
+      <section className="welcome">
+        <h1>
+          {greeting()}, {user.name}!
+        </h1>
+        <p>Que a Palavra de Deus guie os seus passos hoje.</p>
+      </section>
       {verse || hasVideo || devotional ? (
         <Link href="/devocional/hoje" className={`daily-home${verse ? " verse-mini" : ""}`} style={verse?.image ? { backgroundImage: `linear-gradient(90deg,#112532ed,#112532b8), url('${verse.image}')` } : undefined}>
           <span className="daily-home-label">{verse ? "Versículo do dia" : "Devocional de hoje"}</span>
@@ -32,13 +38,7 @@ export default async function HomePage() {
           <span className="daily-home-action">Abrir devocional <span aria-hidden="true">→</span></span>
         </Link>
       ) : null}
-      <section className="welcome">
-        <h1>
-          {greeting()}, {user.name}!
-        </h1>
-        <p>Que a Palavra de Deus guie os seus passos hoje.</p>
-      </section>
-      <section className="hero">
+      <section className="hero home-reading">
         <span className="label">{resolved && !resolved.isToday ? "Próxima leitura" : "Leitura de hoje"}</span>
         <h2>{resolved ? formatDayTitle(resolved.day.chapters) : "Leitura ainda indisponível"}</h2>
         <p>

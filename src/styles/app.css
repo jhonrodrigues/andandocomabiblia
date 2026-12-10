@@ -151,6 +151,8 @@ dialog.note-dialog textarea{width:100%;min-height:110px;resize:vertical;font:inh
 /* Vídeo do dia: tela cheia no estilo dos vídeos curtos; a interface recua e o vídeo conduz. */
 .daily-home{display:flex;flex-direction:column;align-items:flex-start;gap:12px;position:relative;overflow:hidden;margin:0 0 24px;padding:25px 29px;border-radius:23px;color:var(--cream);text-decoration:none;background:linear-gradient(120deg,#112532f2,#214958d9),var(--hero) center 55%/cover;box-shadow:0 8px 25px #1125321c}
 .daily-home-label,.daily-label{font-size:12px;font-weight:750;letter-spacing:.08em;text-transform:uppercase}.daily-home-label{color:#ffd5b5}.daily-home-verse{font-size:clamp(22px,3vw,34px);font-weight:700;letter-spacing:-.03em;line-height:1.2;max-width:40ch}.daily-home-reference{font-size:14px;font-weight:700;color:#fff1e7}.daily-home-action{display:inline-flex;gap:18px;align-items:center;margin-top:4px;padding:9px 15px;border-radius:99px;background:var(--cream);color:var(--navy);font-size:14px;font-weight:750}
+.home-reading{background:var(--cream);color:var(--navy);border:1px solid var(--line)}.home-reading:before{background:linear-gradient(90deg,#fffdfb 10%,#fffdfbf5 48%,#fffdfb88 100%),var(--hero) center 58%/cover no-repeat}.home-reading .label{color:#8a3a00}.home-reading p{color:var(--navy)}
+.home-grid .presence a.round{color:var(--navy)}
 body:has(.daily-immersive){background:#05101a;overflow:hidden}.shell:has(.daily-immersive){display:block;max-width:none;border:0}.shell:has(.daily-immersive)>.rail,.shell:has(.daily-immersive) .top,.shell:has(.daily-immersive) .bottom{display:none}.shell:has(.daily-immersive) main{padding:0;max-width:none}
 .daily-immersive{position:fixed;inset:0;z-index:20;display:flex;justify-content:center;align-items:center;background:#05101a;color:var(--cream);touch-action:pan-x}
 .daily-screen{position:relative;width:min(100%,calc(100dvh * 9 / 16));height:100dvh;overflow:hidden;background:var(--navy)}
@@ -162,7 +164,7 @@ body:has(.daily-immersive){background:#05101a;overflow:hidden}.shell:has(.daily-
 .daily-screen .video-immersive[data-embedded]{position:absolute;inset:0;z-index:1}.daily-screen .video-viewer{width:100%;height:100%;border-radius:0;box-shadow:none}.daily-screen .video-caption{bottom:66px}.daily-screen .video-rail,.daily-screen [data-source=youtube] .video-rail{bottom:calc(88px + env(safe-area-inset-bottom))}.daily-screen .video-progress{bottom:calc(64px + env(safe-area-inset-bottom))}
 .verse-admin-preview{background-size:cover;background-position:center;color:#fffdfb!important}
 @media(min-width:641px){.daily-screen{height:calc(100dvh - 40px);width:min(100%,calc((100dvh - 40px)*9/16));border-radius:22px;box-shadow:0 12px 50px #0007}}
-@media(max-width:640px){.daily-home{margin-bottom:20px;padding:22px 18px}.daily-home-verse{font-size:24px}}
+@media(max-width:640px){.daily-home{margin-bottom:16px;padding:22px 18px}.daily-home-verse{font-size:24px}.home-reading:before{background:linear-gradient(90deg,#fffdfb 10%,#fffdfbef 60%,#fffdfbba),var(--hero) 61% 58%/cover no-repeat}}
 
 body:has(.video-immersive){background:#05101a}
 .shell:has(.video-immersive){display:block;max-width:none;border:0;background:#05101a}
@@ -176,6 +178,7 @@ body:has(.video-immersive) .toast{z-index:100;top:calc(68px + env(safe-area-inse
 .video-stage video[data-fit=contain]{object-fit:contain}
 .video-stage iframe{position:absolute;left:0;top:50%;width:100%;aspect-ratio:16/9;height:auto;border:0;transform:translateY(-50%)}
 .video-tap{position:absolute;inset:0;width:100%;height:100%;border:0;background:none;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.video-unmute,.video-autoplay-blocked{position:absolute;z-index:4;min-height:44px;border:1px solid #ffffff99;border-radius:999px;background:#112532ed;color:#fffdfb;font-weight:700;padding:9px 16px}.video-unmute{top:calc(78px + env(safe-area-inset-top));left:16px}.video-autoplay-blocked{top:50%;left:50%;transform:translate(-50%,-50%);width:max-content;max-width:calc(100% - 40px)}
 .video-tap:focus-visible{outline:3px solid #ffc397;outline-offset:-6px}
 .video-paused{position:absolute;inset:0;display:grid;place-items:center;pointer-events:none}
 .video-paused svg{width:76px;height:76px;padding:20px;border-radius:50%;background:#0009;color:#fff;fill:currentColor;stroke:none;animation:video-pop .22s cubic-bezier(.16,1,.3,1)}
