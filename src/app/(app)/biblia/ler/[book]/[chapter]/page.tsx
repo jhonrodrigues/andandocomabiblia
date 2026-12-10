@@ -11,6 +11,7 @@ import { bookIdFromSlug, readerHref } from "@/modules/reading/links";
 import { getPreference, listHighlights, listSavedForChapter } from "@/modules/reading/personal";
 import { getMemberProgress } from "@/modules/reading/progress";
 import { getFreeRead } from "@/modules/reading/free-reading";
+import { nextPlanChapter } from "@/modules/reading/flow";
 
 export const metadata: Metadata = { title: "Leitor" };
 
@@ -28,7 +29,7 @@ export default async function ReaderPage({
   searchParams,
 }: {
   params: Promise<{ book: string; chapter: string }>;
-  searchParams: Promise<{ ed?: string; dia?: string }>;
+  searchParams: Promise<{ ed?: string; dia?: string; modo?: string }>;
 }) {
   const { book: slug, chapter: chapterParam } = await params;
   const sp = await searchParams;
@@ -62,7 +63,7 @@ export default async function ReaderPage({
   // Contexto do plano: só vale se o dia estiver publicado e contiver este capítulo.
   const matches = progress?.days.filter((d) => d.chapters.some((c) => c.bookId === bookId && c.chapter === chapter)) ?? [];
   // Sem contexto explícito, associa ao plano apenas quando a referência aparece em um único dia publicado.
-  const day = sp.dia && isDateOnly(sp.dia) ? matches.find((d) => d.date === sp.dia) : !sp.dia && matches.length === 1 ? matches[0] : undefined;
+  const day = sp.modo === "livre" ? undefined : sp.dia && isDateOnly(sp.dia) ? matches.find((d) => d.date === sp.dia) : !sp.dia && matches.length === 1 ? matches[0] : undefined;
   const inDay = day?.chapters.find((c) => c.bookId === bookId && c.chapter === chapter);
   const plan = day && inDay ? { date: day.date, read: inDay.read, dayDone: day.done, dayTotal: day.total } : null;
 
@@ -72,6 +73,7 @@ export default async function ReaderPage({
           ...n,
           edition: edition.code,
           date: plan && day?.chapters.some((c) => c.bookId === n.bookId && c.chapter === n.chapter) ? plan.date : null,
+          mode: sp.modo === "livre" ? "livre" : undefined,
         })
       : null;
 
@@ -91,6 +93,8 @@ export default async function ReaderPage({
         freeRead={freeRead}
         backHref={plan ? `/leitura/${plan.date}` : "/biblia"}
         planDateLabel={plan ? longDate(plan.date) : null}
+        freeMode={sp.modo === "livre"}
+        nextPlanHref={plan && day ? (() => { const next = nextPlanChapter(day.chapters, bookId, chapter); return next ? readerHref({ bookId: next.bookId, chapter: next.chapter, edition: edition.code, date: plan.date }) : null; })() : null}
         prevHref={link(neighbor(bookId, chapter, -1))}
         nextHref={link(neighbor(bookId, chapter, 1))}
       />

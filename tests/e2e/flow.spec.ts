@@ -31,7 +31,7 @@ test("fluxo completo: admin publica, membro lê, destaca, salva, conclui e recar
   const member = await memberCtx.newPage();
   await loginUi(member, "member");
   await member.goto("/leitura/2027-01-03");
-  const names = await member.locator(".chapter label b").allTextContents();
+  const names = await member.locator(".chapter .day-chapter-link b").allTextContents();
   expect(names).toEqual(["Gênesis 5", "Gênesis 6", "Mateus 2"]);
   expect((await member.goto("/leitura/2027-01-20"))?.status()).toBe(404);
   await member.goto("/leitura/2027-01-03");
@@ -46,13 +46,14 @@ test("fluxo completo: admin publica, membro lê, destaca, salva, conclui e recar
 
   // 4. Destaca o versículo 1 (rosa) e salva o 2 com nota.
   await member.locator(".verse").nth(0).click();
+  await member.getByRole("button", { name: "Destacar", exact: true }).click();
   await member.getByRole("button", { name: "Destacar em Rosa" }).click();
   await expect(member.locator(".verse").nth(0)).toHaveAttribute("data-color", "rose");
   await expect(member.getByRole("region", { name: "Ações para os versículos selecionados" })).toHaveCount(0);
   await member.locator(".verse").nth(1).click();
-  await member.getByRole("button", { name: "Salvar com nota" }).click();
-  await member.getByLabel("Nota (opcional)").fill("Nota do teste e2e");
   await member.getByRole("button", { name: "Salvar", exact: true }).click();
+  await member.getByLabel("Nota (opcional)").fill("Nota do teste e2e");
+  await member.getByRole("dialog").getByRole("button", { name: "Salvar", exact: true }).click();
   await expect(member.locator(".verse-note")).toHaveText("Nota do teste e2e");
 
   // 5. Marca o capítulo como lido e recarrega.

@@ -54,8 +54,8 @@ export function SavedList({ groups }: { groups: Group[] }) {
               <article className="saved-card" key={s.id}>
                 <header>
                   <strong>{s.reference}</strong>
-                  <Link className="chip" href={readerHref({ bookId: s.bookId, chapter: s.chapter, edition: s.editionCode })}>
-                    Abrir capítulo
+                  <Link className="chip" href={readerHref({ bookId: s.bookId, chapter: s.chapter, edition: s.editionCode, mode: "livre", verse: s.verse })}>
+                    Abrir versículo
                   </Link>
                 </header>
                 <blockquote className="quote">“{s.verseText}”</blockquote>
@@ -108,7 +108,7 @@ export function SavedList({ groups }: { groups: Group[] }) {
                         className="btn secondary"
                         type="button"
                         disabled={busy}
-                        onClick={() => send(`/api/reader/saved/${s.id}`, { method: "DELETE" }, "Removido dos salvos.")}
+                        onClick={() => { if (window.confirm("Remover este versículo e sua nota dos salvos?")) void send(`/api/reader/saved/${s.id}`, { method: "DELETE" }, "Removido dos salvos."); }}
                       >
                         Remover
                       </button>

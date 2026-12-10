@@ -103,6 +103,10 @@ a disponibilidade e o procedimento dependem do navegador e do sistema operaciona
 No leitor, arraste o texto para a esquerda ou direita para mudar de capítulo. Os botões **Anterior** e **Próximo** continuam disponíveis;
 o gesto não altera a marcação de leitura. A seleção de versículos fecha após copiar ou gravar uma ação com sucesso e é mantida em caso de erro.
 
+No Início, **Ler agora** abre o primeiro capítulo pendente do plano; ao terminar, o leitor oferece o próximo capítulo do mesmo dia,
+inclusive quando muda de livro. A área Bíblia separa retomada, plano, exploração livre e salvos. Na exploração livre, as marcações são
+independentes do plano; um versículo salvo abre diretamente em sua posição. O calendário do plano exibe um mês por vez.
+
 O vídeo do dia abre em uma tela vertical imersiva. No painel de conteúdo diário, a equipe pode enviar vídeo próprio de até 120 segundos
 e 250 MiB (MP4/MOV, WebM ou AVI). O servidor valida e converte para MP4 (H.264/AAC), sem cortar a imagem. Depois de pronto, use a prévia,
 selecione o vídeo e salve o rascunho, agende ou publique. O vídeo já publicado continua disponível até a nova publicação. URLs do

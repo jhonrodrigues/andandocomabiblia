@@ -50,6 +50,8 @@ export function ReaderClient(props: {
   planDateLabel: string | null;
   prevHref: string | null;
   nextHref: string | null;
+  nextPlanHref: string | null;
+  freeMode: boolean;
 }) {
   const { editions, editionCode, books, bookId, chapter, plan: planInit } = props;
   const router = useRouter();
@@ -66,6 +68,8 @@ export function ReaderClient(props: {
   const [actionError, setActionError] = useState("");
   const [busy, setBusy] = useState(false);
   const [noteText, setNoteText] = useState("");
+  const [showColors, setShowColors] = useState(false);
+  const [showSwipeHint, setShowSwipeHint] = useState(false);
   const dialogRef = useRef<HTMLDialogElement>(null);
   const fontTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const touchStart = useRef<{ x: number; y: number } | null>(null);
@@ -96,12 +100,31 @@ export function ReaderClient(props: {
 
   useEffect(() => () => clearTimeout(fontTimer.current), []);
 
+  useEffect(() => {
+    try {
+      if (!localStorage.getItem("acb-reader-swipe-hint")) {
+        // A dica só depende do armazenamento local e não afeta a renderização inicial.
+        // eslint-disable-next-line react-hooks/set-state-in-effect
+        setShowSwipeHint(true);
+      }
+    } catch { /* leitura continua mesmo sem armazenamento local */ }
+  }, []);
+
+  useEffect(() => {
+    if (load.status !== "ready") return;
+    const hash = window.location.hash;
+    if (!/^#versiculo-\d+$/.test(hash)) return;
+    const frame = requestAnimationFrame(() => document.getElementById(hash.slice(1))?.scrollIntoView({ block: "center" }));
+    return () => cancelAnimationFrame(frame);
+  }, [load]);
+
   const go = (next: { ed?: string; bookId?: number; chapter?: number }) => {
     const target = readerHref({
       bookId: next.bookId ?? bookId,
       chapter: next.chapter ?? chapter,
       edition: next.ed ?? editionCode,
       date: next.bookId || next.chapter ? null : plan?.date,
+      mode: props.freeMode ? "livre" : undefined,
     });
     startNav(() => router.push(target));
   };
@@ -136,13 +159,15 @@ export function ReaderClient(props: {
   const activeColor = picked.length > 0 && picked.every((v) => highlights.get(v.number) === highlights.get(picked[0].number)) ? highlights.get(picked[0].number) : undefined;
   const reference = `${book.name} ${chapter}:${formatVerseRanges(pickedNumbers)} (${editionCode})`;
 
-  const toggle = (n: number) =>
+  const toggle = (n: number) => {
+    if (selected.size === 1 && selected.has(n)) setShowColors(false);
     setSelected((prev) => {
       const next = new Set(prev);
       if (next.has(n)) next.delete(n);
       else next.add(n);
       return next;
     });
+  };
 
   async function api<T>(url: string, method: string, body?: unknown): Promise<T> {
     const res = await fetch(url, {
@@ -174,6 +199,7 @@ export function ReaderClient(props: {
       });
       setHighlights(new Map(r.highlights.map((h) => [h.verse, h.color])));
       setSelected(new Set());
+      setShowColors(false);
       toast(`Destaque ${HIGHLIGHT_LABELS[color].toLowerCase()} aplicado.`);
     });
 
@@ -184,6 +210,7 @@ export function ReaderClient(props: {
       });
       setHighlights(new Map(r.highlights.map((h) => [h.verse, h.color])));
       setSelected(new Set());
+      setShowColors(false);
       toast("Destaque removido.");
     });
 
@@ -210,6 +237,7 @@ export function ReaderClient(props: {
       });
       dialogRef.current?.close();
       setSelected(new Set());
+      setShowColors(false);
       toast(picked.length > 1 ? "Versículos salvos." : "Versículo salvo.");
     });
 
@@ -222,6 +250,7 @@ export function ReaderClient(props: {
         return next;
       });
       setSelected(new Set());
+      setShowColors(false);
       toast("Removido dos salvos.");
     });
 
@@ -230,6 +259,7 @@ export function ReaderClient(props: {
     try {
       await navigator.clipboard.writeText(text);
       setSelected(new Set());
+      setShowColors(false);
       toast("Versículo copiado com a referência.");
     } catch {
       const area = document.createElement("textarea");
@@ -238,7 +268,7 @@ export function ReaderClient(props: {
       area.select();
       const ok = document.execCommand("copy");
       area.remove();
-      if (ok) setSelected(new Set());
+      if (ok) { setSelected(new Set()); setShowColors(false); }
       toast(ok ? "Versículo copiado com a referência." : "Não foi possível copiar. Selecione o texto manualmente.");
     }
   };
@@ -265,7 +295,7 @@ export function ReaderClient(props: {
         <Link href={props.backHref} className="round reader-back" aria-label="Voltar">
           <Icon name="back" />
         </Link>
-        <div><h1>{book.name} {chapter}</h1><p>{props.planDateLabel ? `Plano · ${props.planDateLabel}` : "Leitura da Bíblia"}</p></div>
+        <div><h1>{book.name} {chapter}</h1><p>{props.planDateLabel ? `Plano · ${props.planDateLabel}` : "Leitura livre"}</p></div>
         <div className="reader-font" aria-label="Tamanho da fonte">
           <button type="button" aria-label="Diminuir fonte" onClick={() => changeFont(-2)} disabled={fontSize <= 16}>A−</button>
           <button type="button" aria-label="Aumentar fonte" onClick={() => changeFont(2)} disabled={fontSize >= 30}>A+</button>
@@ -303,6 +333,7 @@ export function ReaderClient(props: {
           </select>
         </label>
       </div>
+      {showSwipeHint ? <div className="reader-swipe-hint" role="note"><span>Deslize para mudar de capítulo.</span><button type="button" onClick={() => { try { localStorage.setItem("acb-reader-swipe-hint", "1"); } catch { /* opcional */ } setShowSwipeHint(false); }}>Entendi</button></div> : null}
 
       <article className="panel article" aria-busy={load.status === "loading"}>
         <div className="reader-title">
@@ -366,7 +397,7 @@ export function ReaderClient(props: {
               {verses.map((v) => {
                 const s = saved.get(v.number);
                 return (
-                  <li key={v.number}>
+                  <li key={v.number} id={`versiculo-${v.number}`} className="reader-verse-anchor">
                     <button
                       type="button"
                       className="verse"
@@ -396,7 +427,7 @@ export function ReaderClient(props: {
                   <span className="sel-count" aria-live="polite">
                     {picked.length} {picked.length === 1 ? "versículo selecionado" : "versículos selecionados"}
                   </span>
-                  <button type="button" className="btn secondary" onClick={() => setSelected(new Set())}>
+                  <button type="button" className="btn secondary" onClick={() => { setSelected(new Set()); setShowColors(false); }}>
                     Limpar
                   </button>
                 </div>
@@ -407,15 +438,16 @@ export function ReaderClient(props: {
                   </button>
                   <button type="button" className="btn primary" onClick={openNote} disabled={busy}>
                     <Icon name="save" />
-                    {allSaved ? "Editar nota" : "Salvar com nota"}
+                    {allSaved ? "Editar nota" : "Salvar"}
                   </button>
+                  <button type="button" className="btn secondary" aria-expanded={showColors} onClick={() => setShowColors(!showColors)}>Destacar</button>
                   {allSaved ? (
                     <button type="button" className="btn secondary" onClick={removeSaved} disabled={busy}>
                       Remover dos salvos
                     </button>
                   ) : null}
                 </div>
-                <div className="sel-row">
+                {showColors ? <div className="sel-row">
                   <span className="sel-count">Destacar</span>
                   <div className="swatches" role="group" aria-label="Cor do destaque">
                     {COLORS.map((c) => (
@@ -436,7 +468,7 @@ export function ReaderClient(props: {
                       Remover destaque
                     </button>
                   ) : null}
-                </div>
+                </div> : null}
                 {actionError ? (
                   <p role="alert" className="sel-count" style={{ color: "#ffc397" }}>
                     {actionError}
@@ -457,6 +489,7 @@ export function ReaderClient(props: {
             {plan ? <Link href={`/leitura/${plan.date}`} className="btn secondary">
               Voltar à lista do dia
             </Link> : null}
+            {plan?.read && props.nextPlanHref ? <Link href={props.nextPlanHref} className="btn inverse">Ler próximo capítulo do dia <Icon name="arrow" /></Link> : null}
           </div>
           <p className="status" role="status">
             {plan ? <>{plan.read ? "Capítulo lido." : "Capítulo ainda não marcado."} {plan.dayDone} de {plan.dayTotal} capítulos do dia{plan.dayDone === plan.dayTotal ? " · dia concluído." : "."}</> : <>{freeRead ? "Capítulo lido." : "Capítulo ainda não marcado."} Leitura pessoal, independente do plano.</>}
@@ -486,7 +519,7 @@ export function ReaderClient(props: {
           }}
         >
           <h2 id="note-title" className="heading">
-            Salvar versículo
+              Salvar versículo
           </h2>
           <p className="quote">
             <strong>{reference}</strong>

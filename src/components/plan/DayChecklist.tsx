@@ -81,24 +81,19 @@ export function DayChecklist({
           const key = `${c.bookId}:${c.chapter}`;
           return (
             <div className="chapter" key={key}>
-              <input
-                type="checkbox"
-                id={`chapter-${i}`}
-                checked={c.read}
-                disabled={pending !== null}
-                onChange={() => toggle(c)}
-              />
-              <label htmlFor={`chapter-${i}`}>
-                <b>{c.reference}</b>
-                <small>{c.read ? "Lido" : "Marcar como lido"}</small>
-              </label>
               <Link
-                className="round"
+                className="day-chapter-link"
                 aria-label={`Abrir ${c.reference}`}
                 href={readerHref({ bookId: c.bookId, chapter: c.chapter, date })}
               >
+                <span className="box-icon"><Icon name="book" /></span>
+                <span><b>{c.reference}</b><small>{c.read ? "Leitura concluída" : "Abrir capítulo"}</small></span>
                 <Icon name="next" />
               </Link>
+              <label className="chapter-read-toggle" htmlFor={`chapter-${i}`}>
+                <input type="checkbox" id={`chapter-${i}`} checked={c.read} disabled={pending !== null} onChange={() => toggle(c)} />
+                <span>{c.read ? "Lido" : "Marcar lido"}</span><span className="sr-only"> {c.reference}</span>
+              </label>
             </div>
           );
         })}

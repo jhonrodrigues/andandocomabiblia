@@ -81,6 +81,22 @@ dialog.note-dialog textarea{width:100%;min-height:110px;resize:vertical;font:inh
 .saved-card header{display:flex;justify-content:space-between;gap:10px;align-items:start}
 .saved-card blockquote{margin:0}
 .chapter .read-link{margin-left:auto}
+.bible-home{max-width:710px}
+.bible-resume{display:flex;align-items:flex-start;gap:13px;flex-wrap:wrap;padding:22px;border-radius:20px;background:var(--navy);color:var(--cream)}
+.bible-resume .box-icon{background:var(--peach);color:var(--navy)}
+.bible-resume>div{flex:1;min-width:190px}.bible-resume h2{font-size:23px}.bible-resume p{font-size:14px;color:#e1e8ea;margin-top:7px}.bible-resume .btn{margin-left:55px}
+.explorer-form .btn{margin-top:18px}
+.chapter{padding:0;gap:8px;overflow:hidden}.day-chapter-link{display:flex;align-items:center;gap:10px;flex:1;min-width:0;padding:10px 12px;text-decoration:none;color:var(--navy)}
+.day-chapter-link>span:nth-child(2){flex:1;min-width:0}.day-chapter-link b,.day-chapter-link small{display:block}.day-chapter-link small{color:var(--slate);font-size:13px;margin-top:4px}.day-chapter-link>svg{width:17px;height:17px}
+.chapter-read-toggle{display:flex;align-items:center;gap:5px;flex:none;padding:12px;font-size:12px;font-weight:700;color:var(--slate);cursor:pointer}
+.chapter-read-toggle input{width:21px;height:21px}
+.plan-month-head{display:flex;align-items:center;justify-content:space-between;gap:8px}.plan-month-head .heading{margin:0;text-align:center}.plan-month-head .round{width:38px;height:38px}.plan-month-head .round svg{width:18px;height:18px}
+.plan-weekdays{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));text-align:center;margin-top:14px;font-size:12px;color:var(--slate);font-weight:700}
+.plan-month-grid{margin-top:8px}.plan-month-grid .day{min-height:45px}.plan-month-grid .day:disabled{opacity:.4}.plan-month-grid .day.partial i{background:#525c65}
+.plan-legend{display:flex;gap:10px;flex-wrap:wrap;color:var(--slate);font-size:12px}.plan-day-detail{border-top:1px solid var(--line);padding-top:16px;margin-top:18px}.plan-day-detail h3{font-size:20px}.plan-day-detail>p{margin-top:5px}
+.reader-swipe-hint{display:flex;justify-content:space-between;gap:8px;align-items:center;color:var(--slate);font-size:12px;margin:6px 0 10px}.reader-swipe-hint button{background:none;border:0;color:var(--navy);font-weight:700;text-decoration:underline;text-underline-offset:3px}
+.reader-verse-anchor{scroll-margin-block:80px}.reader-verse-anchor:target .verse{outline:2px solid var(--orange);outline-offset:-2px}
+@media(max-width:640px){.bible-resume{padding:17px}.bible-resume .btn{margin-left:0}.chapter-read-toggle{padding:10px 8px}.chapter-read-toggle span:not(.sr-only){max-width:48px}.day-chapter-link{padding:10px 8px}.day-chapter-link .box-icon{width:36px;height:36px}}
 .day[aria-pressed]{cursor:pointer}
 .plan-days{display:grid;gap:8px}
 .plan-days li{display:flex;gap:10px;align-items:center;justify-content:space-between;border-top:1px solid var(--line);padding:10px 0}

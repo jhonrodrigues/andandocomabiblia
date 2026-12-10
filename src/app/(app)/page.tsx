@@ -9,14 +9,18 @@ import { resolveReadingDay } from "@/modules/plans/service";
 import { getMemberProgress } from "@/modules/reading/progress";
 import { listMyAttendances, nextMeeting } from "@/modules/ebd/service";
 import { getPublished } from "@/modules/content/service";
+import { firstUnreadChapter } from "@/modules/reading/flow";
+import { readerHref } from "@/modules/reading/links";
+import { getPosition } from "@/modules/reading/personal";
 
 export default async function HomePage() {
   const user = await requirePageUser();
   const today = campaignToday();
-  const [progress, mine, meeting, verse] = await Promise.all([getMemberProgress(user.id, today), listMyAttendances(user.id), nextMeeting(today), getPublished(today, "VERSE")]);
+  const [progress, mine, meeting, verse, position] = await Promise.all([getMemberProgress(user.id, today), listMyAttendances(user.id), nextMeeting(today), getPublished(today, "VERSE"), getPosition(user.id)]);
   const presenceDone = !!meeting && mine.some((a) => a.date === meeting.date);
   const resolved = progress ? resolveReadingDay(progress.plan.days, today) : null;
   const day = resolved ? progress!.days.find((d) => d.date === resolved.day.date)! : null;
+  const pending = day ? firstUnreadChapter(day.chapters) : null;
   const total = progress?.plan.durationDays ?? 365;
 
   return (
@@ -36,7 +40,7 @@ export default async function HomePage() {
             : "A equipe ainda não publicou as leituras. Volte em breve."}
         </p>
         {resolved ? (
-          <LinkButton href={`/leitura/${resolved.day.date}`} icon="book">
+          <LinkButton href={pending ? readerHref({ bookId: pending.bookId, chapter: pending.chapter, date: resolved.day.date }) : `/leitura/${resolved.day.date}`} icon="book">
             {day?.complete ? "Rever leitura" : "Ler agora"}
           </LinkButton>
         ) : (
@@ -51,7 +55,7 @@ export default async function HomePage() {
           <div className="grid">
             <Tile href="/video" title="Vídeo do dia" detail="Uma mensagem para hoje" icon="play" />
             <Tile href="/devocional" title="Devocional" detail="Reflexão diária" icon="leaf" />
-            <Tile href="/biblia" title="Continuar leitura" detail="Retome de onde parou" icon="book" />
+            <Tile href={position ? readerHref({ bookId: position.bookId, chapter: position.chapter, edition: position.editionCode, date: position.planDate, mode: position.planDate ? undefined : "livre" }) : "/biblia/explorar"} title={position ? "Continuar leitura" : "Explorar a Bíblia"} detail={position ? "Retome de onde parou" : "Escolha um livro e capítulo"} icon="book" />
             <Tile href="/comunidade" title="Comunidade" detail="Caminhe com a igreja" icon="people" />
           </div>
           <Tile

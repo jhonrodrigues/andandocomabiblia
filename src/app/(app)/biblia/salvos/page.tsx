@@ -15,7 +15,7 @@ export default async function SavedPage() {
       {groups.length ? (
         <SavedList groups={groups} />
       ) : (
-        <p className="empty">Abra um capítulo, selecione um versículo e use “Salvar com nota” para guardá-lo aqui.</p>
+        <p className="empty">Abra um capítulo, selecione um versículo e toque em “Salvar” para guardá-lo aqui. A nota é opcional.</p>
       )}
     </>
   );
