@@ -1,6 +1,6 @@
 import "server-only";
 import { z } from "zod";
-import type { ContentKind } from "@prisma/client";
+import type { ContentKind, VideoAssetStatus } from "@prisma/client";
 import { db } from "@/lib/db";
 import { badRequest } from "@/lib/http";
 import { fromDateOnly, isDateOnly, toDateOnly } from "@/lib/dates";
@@ -83,7 +83,7 @@ export async function getPublished(date: string, kind: ContentKind): Promise<Pub
 export async function getAdminEntries(date: string) {
   await promoteDue();
   const rows = await db.dailyContent.findMany({ where: { date: fromDateOnly(date) } });
-  const out: Record<string, { status: "Rascunho" | "Agendado" | "Publicado" | "Sem conteúdo"; title: string; body: string; edition: string; scheduledAt: string | null; hasPublished: boolean }> = {};
+  const out: Record<string, { status: "Rascunho" | "Agendado" | "Publicado" | "Sem conteúdo"; title: string; body: string; edition: string; scheduledAt: string | null; hasPublished: boolean; hasDraft: boolean }> = {};
   for (const kind of ["DEVOTIONAL", "VIDEO", "VERSE"] as const) {
     const c = rows.find((r) => r.kind === kind);
     const hasDraft = !!c?.draftTitle;
@@ -94,9 +94,74 @@ export async function getAdminEntries(date: string) {
       edition: (hasDraft ? c?.draftEdition : c?.publishedEdition) ?? "",
       scheduledAt: c?.scheduledAt?.toISOString() ?? null,
       hasPublished: !!c?.publishedAt,
+      hasDraft,
     };
   }
   return out;
+}
+
+export interface CalendarItem {
+  title: string;
+  published: boolean;
+  draft: boolean;
+  scheduled: boolean;
+  uploadStatus?: VideoAssetStatus;
+}
+
+export interface CalendarDay {
+  date: string;
+  items: Partial<Record<ContentKind, CalendarItem>>;
+}
+
+/** Consulta somente o mês solicitado, incluindo dias sem conteúdo. */
+export async function getAdminCalendar(month: string): Promise<CalendarDay[]> {
+  if (!/^\d{4}-\d{2}$/.test(month) || !isDateOnly(`${month}-01`)) throw badRequest("Mês inválido.", "invalid_month");
+  const start = fromDateOnly(`${month}-01`);
+  const next = new Date(start);
+  next.setUTCMonth(next.getUTCMonth() + 1);
+  await promoteDue();
+  const [rows, uploads] = await Promise.all([
+    db.dailyContent.findMany({ where: { date: { gte: start, lt: next } }, orderBy: { date: "asc" } }),
+    db.videoAsset.findMany({ where: { date: { gte: start, lt: next } }, orderBy: { createdAt: "desc" }, distinct: ["date"], select: { date: true, status: true } }),
+  ]);
+  const days: CalendarDay[] = [];
+  for (let day = new Date(start); day < next; day.setUTCDate(day.getUTCDate() + 1)) days.push({ date: toDateOnly(day), items: {} });
+  for (const row of rows) {
+    const hasDraft = !!row.draftTitle;
+    const published = !!row.publishedAt && !!row.publishedTitle;
+    if (!hasDraft && !published) continue;
+    const target = days.find((d) => d.date === toDateOnly(row.date));
+    if (target) target.items[row.kind] = { title: (hasDraft ? row.draftTitle : row.publishedTitle) ?? "", draft: hasDraft, published, scheduled: hasDraft && !!row.scheduledAt };
+  }
+  // Um upload convertido ainda precisa ser selecionado e salvo: mostrar isso evita parecer que se perdeu.
+  for (const upload of uploads) {
+    const target = days.find((d) => d.date === toDateOnly(upload.date));
+    if (target && !target.items.VIDEO) {
+      target.items.VIDEO = { title: "Vídeo enviado para esta data", draft: false, published: false, scheduled: false, uploadStatus: upload.status };
+    }
+  }
+  return days;
+}
+
+export const deleteContentSchema = z.object({
+  date: z.string().refine(isDateOnly),
+  kind: z.enum(["DEVOTIONAL", "VIDEO", "VERSE"]),
+  version: z.enum(["draft", "published"]),
+});
+
+/** Remove apenas a versão escolhida; arquivos de vídeo ficam preservados no volume. */
+export async function deleteContentVersion(actorId: string, input: z.infer<typeof deleteContentSchema>) {
+  const isDraft = input.version === "draft";
+  await db.$transaction(async (tx) => {
+    const changed = await tx.dailyContent.updateMany({
+      where: { date: fromDateOnly(input.date), kind: input.kind, ...(isDraft ? { draftTitle: { not: null } } : { publishedAt: { not: null } }) },
+      data: isDraft
+        ? { draftTitle: null, draftBody: null, draftEdition: null, scheduledAt: null, updatedById: actorId }
+        : { publishedTitle: null, publishedBody: null, publishedEdition: null, publishedAt: null, updatedById: actorId },
+    });
+    if (!changed.count) throw badRequest("Esta versão não está mais disponível. Atualize a página.", "content_missing");
+    await tx.auditLog.create({ data: { actorId, action: isDraft ? "content.discard_draft" : "content.unpublish", entity: "DailyContent", entityId: `${input.date}:${input.kind}` } });
+  });
 }
 
 // ───────── Comunidade ─────────

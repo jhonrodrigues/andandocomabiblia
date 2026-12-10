@@ -14,6 +14,7 @@ interface Entry {
   edition: string;
   scheduledAt: string | null;
   hasPublished: boolean;
+  hasDraft: boolean;
 }
 
 const META: Record<Kind, { heading: string; titleLabel: string; bodyLabel: string; max: number }> = {
@@ -23,6 +24,9 @@ const META: Record<Kind, { heading: string; titleLabel: string; bodyLabel: strin
 };
 
 const toIsoSp = (local: string) => new Date(`${local}:00-03:00`).toISOString();
+const toLocalSp = (iso: string | null) => iso
+  ? new Intl.DateTimeFormat("sv-SE", { timeZone: "America/Sao_Paulo", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(new Date(iso)).replace(" ", "T")
+  : "";
 
 function Form({ date, kind, entry, editions }: { date: string; kind: Kind; entry: Entry; editions: string[] }) {
   const router = useRouter();
@@ -31,10 +35,32 @@ function Form({ date, kind, entry, editions }: { date: string; kind: Kind; entry
   const [title, setTitle] = useState(entry.title);
   const [body, setBody] = useState(entry.body);
   const [edition, setEdition] = useState(entry.edition);
-  const [when, setWhen] = useState("");
+  const [when, setWhen] = useState(() => toLocalSp(entry.scheduledAt));
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [preview, setPreview] = useState(false);
+
+  async function remove(version: "draft" | "published") {
+    const description = version === "draft"
+      ? "Excluir o rascunho e cancelar qualquer agendamento? O conteúdo publicado, se existir, será mantido."
+      : "Despublicar este conteúdo? Ele deixará de aparecer para os membros. O rascunho, se existir, será mantido.";
+    if (!window.confirm(description)) return;
+    setBusy(true);
+    setError("");
+    const res = await fetch("/api/admin/content", {
+      method: "DELETE",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ date, kind, version }),
+    }).catch(() => null);
+    const data = await res?.json().catch(() => null);
+    setBusy(false);
+    if (!res?.ok) {
+      setError(data?.error?.message ?? "Não foi possível remover o conteúdo. Tente novamente.");
+      return;
+    }
+    toast(version === "draft" ? "Rascunho excluído." : "Conteúdo despublicado.");
+    router.refresh();
+  }
 
   async function send(intent: "draft" | "publish" | "schedule") {
     setBusy(true);
@@ -64,7 +90,7 @@ function Form({ date, kind, entry, editions }: { date: string; kind: Kind; entry
   }
 
   return (
-    <section className="panel admin-form" aria-label={m.heading}>
+    <section className="panel admin-form" id={`editor-${kind.toLowerCase()}`} aria-label={m.heading}>
       <div className="admin-meta">
         <h2 className="heading">{m.heading}</h2>
         <span className="badge">
@@ -126,6 +152,12 @@ function Form({ date, kind, entry, editions }: { date: string; kind: Kind; entry
             Publicar
           </button>
         </div>
+        {(entry.hasDraft || entry.hasPublished) ? (
+          <div className="content-remove-actions" aria-label={`Gerenciar versões de ${m.heading}`}>
+            {entry.hasDraft ? <button type="button" className="content-remove" disabled={busy} onClick={() => remove("draft")}>{entry.scheduledAt ? "Excluir rascunho e cancelar agendamento" : "Excluir rascunho"}</button> : null}
+            {entry.hasPublished ? <button type="button" className="content-remove" disabled={busy} onClick={() => remove("published")}>Despublicar</button> : null}
+          </div>
+        ) : null}
       </form>
       {preview ? (
         <div className="panel article space" role="region" aria-label={`Prévia de ${m.heading}`}>
@@ -150,7 +182,7 @@ export function ContentAdmin({ date, entries, editions }: { date: string; entrie
   const router = useRouter();
   return (
     <>
-      <div className="panel admin-form">
+      <div className="panel admin-form space">
         <label className="field">
           Data do conteúdo
           <input type="date" id="admin-content-date" value={date} required onChange={(e) => e.target.value && router.push(`/conteudo?data=${e.target.value}`)} />
@@ -158,7 +190,7 @@ export function ContentAdmin({ date, entries, editions }: { date: string; entrie
       </div>
       <div className="stack space">
         {(["DEVOTIONAL", "VIDEO", "VERSE"] as const).map((k) => (
-          <Form key={`${date}:${k}:${entries[k].status}:${entries[k].title}`} date={date} kind={k} entry={entries[k]} editions={editions} />
+          <Form key={`${date}:${k}:${entries[k].status}:${entries[k].title}:${entries[k].scheduledAt ?? ""}`} date={date} kind={k} entry={entries[k]} editions={editions} />
         ))}
       </div>
     </>

@@ -130,6 +130,11 @@ Painel: visão geral com teste da API bíblica, planos (rascunho, geração da 1
 conteúdo diário (rascunho, prévia, agendamento, publicação), comunidade, versões da Bíblia, EBD (QR, encerrar/renovar, relatório por
 data/horário/turma), membros (filtros de período, plano e turma), acessos (perfis, horários da equipe EBD, senha temporária, cadastro aberto/fechado).
 
+Em **Conteúdo diário**, o calendário mensal mostra vídeo, versículo e devocional, dias vazios e estados editorialmente distintos.
+Selecione uma data para editar. É possível excluir um rascunho (cancelando seu agendamento) ou despublicar uma versão, cada ação
+com confirmação; uma não apaga a outra. Despublicar um vídeo não exclui o arquivo do volume persistente. Vídeo convertido que ainda
+não foi selecionado aparece como enviado, sem ser tratado como publicado.
+
 ## Limites conhecidos
 
 - Não há confirmação de e-mail nem "esqueci minha senha" por e-mail (não há provedor de e-mail configurado). A recuperação é feita pelo

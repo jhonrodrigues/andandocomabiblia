@@ -98,6 +98,40 @@ dialog.note-dialog textarea{width:100%;min-height:110px;resize:vertical;font:inh
 @media(max-width:520px){.admin-list li .actions{width:100%;justify-content:flex-start}.admin-list li>span:first-child,.admin-list li>div:first-child{min-width:0;overflow-wrap:anywhere}}
 .admin-list li .btn{white-space:nowrap}
 
+/* Calendário editorial: tipos e estados são identificáveis por texto, não só por cor. */
+.editorial-calendar{max-width:1100px;padding:24px}
+.editorial-calendar-head{display:flex;align-items:flex-start;justify-content:space-between;gap:14px}
+.editorial-calendar-head h2{font-size:24px;margin-bottom:6px}
+.editorial-summary{font-size:12px;font-weight:700;color:var(--slate);white-space:nowrap;padding:7px 10px;background:var(--paper);border-radius:999px}
+.editorial-month{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:25px}
+.editorial-month h3{font-size:19px;text-align:center}
+.editorial-month-arrow{width:38px;height:38px;display:grid;place-items:center;border:1px solid var(--line);border-radius:50%;background:var(--cream);color:var(--navy)}
+.editorial-month-arrow svg{width:18px;height:18px}
+.editorial-weekdays,.editorial-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px}
+.editorial-weekdays{margin:14px 0 7px;text-align:center;color:var(--slate);font-size:12px;font-weight:700}
+.editorial-day{min-width:0;min-height:68px;display:flex;flex-direction:column;justify-content:space-between;gap:7px;padding:8px;border:1px solid var(--line);border-radius:11px;background:var(--cream);text-decoration:none;color:var(--navy)}
+.editorial-day:hover{background:#fcf0e5}.editorial-day[aria-current=date]{outline:2px solid var(--navy);outline-offset:-2px;background:#fcf0e5}
+.editorial-day-number{font-weight:750;font-size:14px;font-variant-numeric:tabular-nums}
+.editorial-day-items{display:flex;gap:3px;flex-wrap:wrap}
+.editorial-day-items span{font-size:10px;line-height:1;font-weight:800;padding:4px 5px;border-radius:5px}
+.editorial-day-items [data-state=published],.editorial-legend [data-state=published]{background:#dceadd;color:#234e34}
+.editorial-day-items [data-state=scheduled],.editorial-legend [data-state=scheduled]{background:#f6dbc4;color:#69340e}
+.editorial-day-items [data-state=draft],.editorial-legend [data-state=draft]{background:#dce5ef;color:#24435a}
+.editorial-day-items [data-state=upload],.editorial-legend [data-state=upload]{background:#e8def2;color:#503662}
+.editorial-day-items [data-state=empty],.editorial-legend [data-state=empty]{background:#eae6e2;color:#666}
+.editorial-legend{display:flex;gap:8px 14px;flex-wrap:wrap;align-items:center;margin-top:14px;color:var(--slate);font-size:12px}
+.editorial-legend span{display:inline-flex;align-items:center;gap:5px}.editorial-legend i{display:block;width:10px;height:10px;border-radius:3px}.editorial-key{margin-left:auto}
+.editorial-selected{margin-top:22px;padding-top:19px;border-top:1px solid var(--line);scroll-margin-top:85px}
+.editorial-selected-head{display:flex;justify-content:space-between;align-items:end;gap:10px}.editorial-selected-head .label{font-size:10px;color:var(--slate);margin-bottom:5px}.editorial-selected-head h3{font-size:20px}
+.editorial-selected-list{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:12px}
+.editorial-selected-item{display:flex;align-items:center;gap:8px;min-width:0;padding:11px;border:1px solid var(--line);border-radius:12px;text-decoration:none;color:var(--navy);background:var(--cream)}
+.editorial-selected-item>span:first-child{flex:1;min-width:0}.editorial-selected-item strong,.editorial-selected-item small{display:block}.editorial-selected-item small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--slate);font-size:12px;margin-top:4px}.editorial-selected-item svg{width:16px;height:16px}
+.editorial-state{font-size:10px;line-height:1.2;color:var(--slate);text-align:right}.editorial-state.has-content{color:#234e34;font-weight:700}
+.content-remove-actions{display:flex;flex-wrap:wrap;gap:14px;margin-top:20px;padding-top:12px;border-top:1px solid var(--line)}
+.content-remove{border:0;background:none;padding:4px 0;color:#8a3a00;text-decoration:underline;text-underline-offset:3px;font-size:13px;font-weight:700}
+[id^=editor-]{scroll-margin-top:85px}
+@media(max-width:700px){.editorial-calendar{padding:15px}.editorial-calendar-head{flex-wrap:wrap}.editorial-calendar-head h2{font-size:21px}.editorial-summary{white-space:normal}.editorial-month{margin-top:18px}.editorial-grid,.editorial-weekdays{gap:3px}.editorial-day{min-height:58px;padding:5px 3px;gap:4px;border-radius:8px}.editorial-day-number{font-size:13px}.editorial-day-items{gap:2px}.editorial-day-items span{font-size:8px;padding:3px 2px}.editorial-key{margin-left:0}.editorial-selected-list{grid-template-columns:1fr}.editorial-selected-head>.subtle{display:none}}
+
 /* Tela imersiva do vídeo: o iframe mantém seus próprios controles e marca do YouTube. */
 body:has(.video-immersive){background:#091923}
 .shell:has(.video-immersive){display:block;max-width:none;border:0;background:#091923}
