@@ -19,6 +19,7 @@ export default async function ProfilePage() {
       <div className="stack space">
         <Tile href="/jornada" title="Minha jornada" detail="Leitura, presenças e conquistas" icon="chart" variant="row" />
         <Tile href="/biblia/salvos" title="Versículos salvos" detail="Seus versículos e notas" icon="save" variant="row" />
+        <Tile href="/video/salvos" title="Vídeos salvos" detail="Vídeos do dia que você guardou" icon="play" variant="row" />
         <Tile href="/perfil/lembretes" title="Lembrete diário" detail="Escolha seu horário" icon="bell" variant="row" />
       </div>
       <div className="actions space">

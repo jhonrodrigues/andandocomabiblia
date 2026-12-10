@@ -54,6 +54,11 @@ model User {
   pushSubscriptions PushSubscription[]
   pushDeliveries    PushDelivery[]
 
+  videoLikes          VideoLike[]
+  videoSaves          VideoSave[]
+  videoComments       VideoComment[]
+  videoCommentReports VideoCommentReport[]
+
   @@map("users")
 }
 
@@ -422,6 +427,67 @@ model VideoAsset {
 
   @@index([status, createdAt])
   @@map("video_assets")
+}
+
+// Interação com o vídeo do dia. `videoKey` identifica o vídeo publicado ("local:<uuid>" ou "yt:<id>").
+model VideoLike {
+  id        String   @id @default(uuid())
+  userId    String
+  videoKey  String
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, videoKey])
+  @@index([videoKey])
+  @@map("video_likes")
+}
+
+// Guarda a data e o título do momento para reabrir o vídeo depois (/video?data=AAAA-MM-DD).
+model VideoSave {
+  id        String   @id @default(uuid())
+  userId    String
+  videoKey  String
+  date      DateTime @db.Date
+  title     String
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, videoKey])
+  @@index([userId, createdAt])
+  @@map("video_saves")
+}
+
+model VideoComment {
+  id         String    @id @default(uuid())
+  userId     String
+  videoKey   String
+  body       String
+  hidden     Boolean   @default(false)
+  hiddenAt   DateTime?
+  hiddenById String? // nulo quando ocultado automaticamente por denúncias
+  createdAt  DateTime  @default(now())
+
+  user    User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
+  reports VideoCommentReport[]
+
+  @@index([videoKey, hidden, createdAt])
+  @@index([hidden, createdAt])
+  @@map("video_comments")
+}
+
+model VideoCommentReport {
+  id        String   @id @default(uuid())
+  commentId String
+  userId    String
+  createdAt DateTime @default(now())
+
+  comment VideoComment @relation(fields: [commentId], references: [id], onDelete: Cascade)
+  user    User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([commentId, userId])
+  @@map("video_comment_reports")
 }
 
 // Rascunho e versão publicada convivem: publicar copia o rascunho; agendar publica na data/hora.

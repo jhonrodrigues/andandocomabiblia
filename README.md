@@ -110,7 +110,18 @@ independentes do plano; um versículo salvo abre diretamente em sua posição. O
 O vídeo do dia abre em uma tela vertical imersiva. No painel de conteúdo diário, a equipe pode enviar vídeo próprio de até 120 segundos
 e 250 MiB (MP4/MOV, WebM ou AVI). O servidor valida e converte para MP4 (H.264/AAC), sem cortar a imagem. Depois de pronto, use a prévia,
 selecione o vídeo e salve o rascunho, agende ou publique. O vídeo já publicado continua disponível até a nova publicação. URLs do
-YouTube existentes continuam funcionando com o player oficial. Vídeos horizontais podem apresentar faixas vazias.
+YouTube existentes continuam funcionando com o player oficial. Vídeos verticais preenchem a tela; horizontais ficam inteiros, com faixas pretas.
+
+A tela do vídeo ocupa toda a altura do aparelho, no estilo dos vídeos curtos (no computador, uma coluna vertical centralizada). Na lateral
+ficam **curtir** (também com dois toques no vídeo próprio), **comentários**, **compartilhar** (compartilhamento nativo do aparelho, ou cópia do
+link) e **salvar**. Um toque no vídeo próprio pausa; a barra fina na base permite avançar. Vídeos salvos ficam em **Perfil › Vídeos salvos** e
+reabrem por `/video?data=AAAA-MM-DD`; datas futuras nunca são servidas. Curtidas, salvos e comentários são ligados ao vídeo publicado
+(`local:<id>` ou `yt:<id>`) e as rotas ficam em `/api/video-social/*`.
+
+Comentários aparecem para todos os membros logados com nome e inicial do sobrenome (a equipe vê o nome completo), até 500 caracteres e
+no máximo 6 envios por minuto por pessoa. Cada membro pode excluir os próprios e denunciar os dos outros; ao receber denúncias de 3 membros
+diferentes, o comentário é ocultado automaticamente até a equipe revisar. No portal, **Comentários** (permissão de conteúdo) lista o que
+precisa de revisão ou todos, com **Ocultar**, **Restaurar** (zera as denúncias) e **Excluir**; as ações ficam na auditoria.
 
 ### Volume e operação dos vídeos próprios
 

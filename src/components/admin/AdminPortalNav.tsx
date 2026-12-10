@@ -11,6 +11,7 @@ const SECTIONS: { key: string; label: string; href: string; icon: IconName; cap:
   { key: "plans", label: "Planos", href: "/planos", icon: "cal", cap: "plan:manage" },
   { key: "content", label: "Conteúdo diário", href: "/conteudo", icon: "leaf", cap: "plan:manage" },
   { key: "community", label: "Comunidade", href: "/comunidade", icon: "people", cap: "plan:manage" },
+  { key: "comments", label: "Comentários", href: "/comentarios", icon: "comment", cap: "plan:manage" },
   { key: "versions", label: "Versões", href: "/versoes", icon: "book", cap: "versions:manage" },
   { key: "ebd", label: "EBD", href: "/ebd", icon: "ebd", cap: "ebd:read" },
   { key: "members", label: "Membros", href: "/membros", icon: "chart", cap: "progress:read" },
@@ -22,6 +23,7 @@ function keyFor(path: string) {
   if (path === "/planos" || path.startsWith("/admin/planos")) return "plans";
   if (path === "/conteudo" || path.startsWith("/admin/conteudo")) return "content";
   if (path === "/comunidade" || path.startsWith("/admin/comunidade")) return "community";
+  if (path === "/comentarios" || path.startsWith("/admin/comentarios")) return "comments";
   if (path === "/versoes" || path.startsWith("/admin/versoes")) return "versions";
   if (path === "/ebd" || path.startsWith("/ebd/") || path.startsWith("/admin/ebd")) return "ebd";
   if (path === "/membros" || path.startsWith("/membros/") || path.startsWith("/admin/membros")) return "members";

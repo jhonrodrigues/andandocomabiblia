@@ -23,6 +23,8 @@ const PATHS = {
   photo: "M4 4h16v16H4zM7 16l4-5 3 3 2-2 4 4M15 8h.01",
   gear: "M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zm0 6a9 9 0 1 0 0-18 9 9 0 0 0 0 18z",
   copy: "M9 9h11v11H9zM5 15H4V4h11v1",
+  heart: "M12 20.5S3.5 15 3.5 9A4.5 4.5 0 0 1 12 6.8 4.5 4.5 0 0 1 20.5 9c0 6-8.5 11.5-8.5 11.5z",
+  comment: "M21 12a8 8 0 0 1-11.6 7.1L4 20.5l1.4-4.6A8 8 0 1 1 21 12z",
 } as const;
 
 export type IconName = keyof typeof PATHS;
