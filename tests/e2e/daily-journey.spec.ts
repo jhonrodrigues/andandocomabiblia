@@ -1,0 +1,108 @@
+import { expect, test } from "@playwright/test";
+import AxeBuilder from "@axe-core/playwright";
+import sharp from "sharp";
+import { adminBaseURL, db, loginAdminApi, loginApi } from "./helpers";
+
+const today = process.env.CAMPAIGN_TODAY_OVERRIDE ?? "2027-01-03";
+const date = new Date(`${today}T00:00:00.000Z`);
+
+test("jornada diária exibe somente conteúdos publicados e navega entre eles @mobile", async ({ browser }, info) => {
+  const original = await db.dailyContent.findMany({ where: { date } });
+  const admin = await browser.newContext({ baseURL: adminBaseURL });
+  const member = await browser.newContext({ ...info.project.use, baseURL: "http://localhost:3010" });
+  try {
+    await loginAdminApi(admin, "admin");
+    await loginApi(member, "member");
+    for (const content of [
+      { kind: "VERSE", title: "Salmos 23:1", body: "O Senhor é o meu pastor." },
+      { kind: "VIDEO", title: "Vídeo para hoje", body: "https://youtu.be/M7lc1UVf-VE" },
+      { kind: "DEVOTIONAL", title: "Reflexão para hoje", body: Array(35).fill("Uma reflexão para hoje.").join("\n\n") },
+    ]) {
+      const response = await admin.request.put("/api/admin/content", { data: { ...content, date: today, intent: "publish" }, headers: { origin: adminBaseURL } });
+      expect(response.ok()).toBeTruthy();
+    }
+    const editor = await admin.newPage();
+    await editor.goto(`/conteudo?data=${today}`);
+    const verseEditor = editor.getByRole("region", { name: "Versículo do dia", exact: true });
+    const png = await sharp({ create: { width: 20, height: 30, channels: 3, background: "#42645e" } }).png().toBuffer();
+    await verseEditor.getByLabel("Imagem de fundo (opcional)").setInputFiles({ name: "fundo.png", mimeType: "image/png", buffer: png });
+    await expect(verseEditor.getByRole("button", { name: "Remover imagem" })).toBeVisible();
+    await verseEditor.getByRole("button", { name: "Publicar", exact: true }).click();
+    await expect(editor.getByText("Conteúdo publicado.")).toBeVisible();
+    const page = await member.newPage();
+    await page.goto("/");
+    await expect(page.getByRole("link", { name: /O Senhor é o meu pastor/ })).toBeVisible();
+    await page.getByRole("link", { name: /O Senhor é o meu pastor/ }).click();
+    await expect(page).toHaveURL(/\/devocional\/hoje$/);
+    await expect(page.getByText("Salmos 23:1")).toBeVisible();
+    await expect(page.getByText("1 de 3", { exact: true })).toBeVisible();
+    await expect(page.locator(".daily-verse")).toHaveCSS("background-image", /data:image\/webp;base64/);
+    expect((await new AxeBuilder({ page }).include(".daily-screen").analyze()).violations.filter((v) => v.impact === "serious" || v.impact === "critical")).toEqual([]);
+    if (process.env.JOURNEY_SCREENSHOTS === "1") await page.screenshot({ path: `/tmp/jb-browser-qa/journey-verse-${info.project.name}.png` });
+    if (info.project.name === "mobile") {
+      const client = await member.newCDPSession(page);
+      await client.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: 195, y: 450 }] });
+      await client.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: 195, y: 290 }] });
+      await client.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+      await client.detach();
+    } else {
+      await page.getByRole("button", { name: /Próxima etapa/ }).click();
+    }
+    await expect(page.getByRole("heading", { name: "Vídeo para hoje" })).toBeVisible();
+    expect((await new AxeBuilder({ page }).include(".daily-screen").analyze()).violations.filter((v) => v.impact === "serious" || v.impact === "critical")).toEqual([]);
+    if (process.env.JOURNEY_SCREENSHOTS === "1") await page.screenshot({ path: `/tmp/jb-browser-qa/journey-video-${info.project.name}.png` });
+    await page.getByRole("button", { name: /Próxima etapa/ }).click();
+    await expect(page.getByRole("heading", { name: "Reflexão para hoje" })).toBeVisible();
+    await expect(page.getByText("3 de 3", { exact: true })).toBeVisible();
+    expect((await new AxeBuilder({ page }).include(".daily-screen").analyze()).violations.filter((v) => v.impact === "serious" || v.impact === "critical")).toEqual([]);
+    if (process.env.JOURNEY_SCREENSHOTS === "1") await page.screenshot({ path: `/tmp/jb-browser-qa/journey-text-${info.project.name}.png` });
+    await expect(page.getByRole("button", { name: /Próxima etapa/ })).toHaveCount(0);
+    if (info.project.name === "mobile") {
+      const client = await member.newCDPSession(page);
+      const swipe = async (from: number, to: number) => {
+        await client.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: 100, y: from }] });
+        await client.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: 100, y: to }] });
+        await client.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+      };
+      await swipe(250, 450);
+      await expect(page.getByRole("heading", { name: "Vídeo para hoje" })).toBeVisible();
+      await page.getByRole("button", { name: /Próxima etapa/ }).click();
+      await swipe(600, 250);
+      await expect.poll(() => page.locator(".daily-text-scroll").evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
+      await expect(page.getByText("3 de 3", { exact: true })).toBeVisible();
+      await client.detach();
+    }
+    await page.getByRole("button", { name: /Etapa anterior/ }).click();
+    await expect(page.getByRole("heading", { name: "Vídeo para hoje" })).toBeVisible();
+    await admin.request.delete("/api/admin/content", { data: { date: today, kind: "VIDEO", version: "published" }, headers: { origin: adminBaseURL } });
+    await page.goto("/devocional/hoje");
+    await expect(page.getByText("1 de 2", { exact: true })).toBeVisible();
+    await page.getByRole("button", { name: /Próxima etapa: Reflexão/ }).click();
+    await expect(page.getByRole("heading", { name: "Reflexão para hoje" })).toBeVisible();
+    await admin.request.delete("/api/admin/content", { data: { date: today, kind: "VERSE", version: "published" }, headers: { origin: adminBaseURL } });
+    const videoRepublished = await admin.request.put("/api/admin/content", { data: { date: today, kind: "VIDEO", title: "Vídeo para hoje", body: "https://youtu.be/M7lc1UVf-VE", intent: "publish" }, headers: { origin: adminBaseURL } });
+    expect(videoRepublished.ok()).toBeTruthy();
+    await page.goto("/");
+    await expect(page.getByRole("link", { name: /Vídeo para hoje/ })).toBeVisible();
+    await page.getByRole("link", { name: /Vídeo para hoje/ }).click();
+    await expect(page.getByRole("heading", { name: "Vídeo para hoje" })).toBeVisible();
+    await expect(page.getByText("1 de 2", { exact: true })).toBeVisible();
+    await admin.request.delete("/api/admin/content", { data: { date: today, kind: "VIDEO", version: "published" }, headers: { origin: adminBaseURL } });
+    await page.goto("/");
+    await expect(page.getByRole("link", { name: /Reflexão para hoje/ })).toBeVisible();
+    await page.getByRole("link", { name: /Reflexão para hoje/ }).click();
+    await expect(page.getByText("1 de 1", { exact: true })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Reflexão para hoje" })).toBeVisible();
+    await admin.request.delete("/api/admin/content", { data: { date: today, kind: "DEVOTIONAL", version: "published" }, headers: { origin: adminBaseURL } });
+    await page.goto("/");
+    await expect(page.locator(".daily-home")).toHaveCount(0);
+  } finally {
+    for (const kind of ["VERSE", "VIDEO", "DEVOTIONAL"] as const) {
+      const before = original.find((entry) => entry.kind === kind);
+      if (before) await db.dailyContent.upsert({ where: { date_kind: { date, kind } }, create: before, update: before });
+      else await db.dailyContent.deleteMany({ where: { date, kind } });
+    }
+    await admin.close();
+    await member.close();
+  }
+});

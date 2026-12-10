@@ -95,6 +95,15 @@ Membro: cadastro/entrada/saída, perfil (nome e senha), plano anual, capítulos 
 capítulo, fonte, seleção, cópia, destaques, salvos com nota, retomada), vídeo, devocional, versículo com arte (feed 1080×1350 e Stories
 1080×1920, PNG), comunidade, EBD (check-in por QR, confirmação, histórico), jornada, conquistas, lembretes push.
 
+No topo do Início, o versículo publicado abre o **devocional de hoje**: versículo, vídeo e reflexão, nessa ordem. Etapas sem conteúdo
+publicado não aparecem; se não houver versículo, o convite começa pelo próximo conteúdo disponível. Sem nenhum conteúdo, o convite não
+aparece. A pessoa pode deslizar ou usar os botões para avançar e voltar; a reflexão longa rola normalmente. Os endereços anteriores de
+vídeo, devocional e arte do versículo continuam acessíveis. O plano de leitura permanece no Início.
+
+Em **Conteúdo diário → Versículo do dia**, a equipe pode enviar imagem opcional de fundo JPEG, PNG ou WebP de até 2 MiB. Sem imagem,
+o aplicativo usa o fundo padrão. A imagem é validada e convertida para WebP sem metadados, armazenada no PostgreSQL com as versões de
+rascunho e publicação; agendamento e exclusão respeitam essas versões. O backup do banco inclui as imagens, que aumentam seu tamanho.
+
 O leitor permite confirmar e desfazer a leitura de qualquer capítulo. Quando o capítulo pertence a um único dia publicado do plano,
 a confirmação atualiza esse dia; com contexto explícito, usa a data escolhida. Nas demais leituras, a confirmação é pessoal e
 separada do plano, sem concluir dias ou alterar suas estatísticas. O manifesto web e o ícone permitem adicionar o app à tela inicial;
@@ -156,5 +165,5 @@ não foi selecionado aparece como enviado, sem ser tratado como publicado.
   administrador: **Acessos → Redefinir senha** gera uma senha temporária; a pessoa troca em **Perfil → Trocar senha**.
 - Push só foi exercitado com remetente simulado nos testes; a entrega real exige HTTPS, as chaves VAPID e um aparelho. Não validado.
 - A importação do calendário valida e aplica no rascunho, mas o calendário oficial de 365 dias depende da arte final (revisar os meses de cada bloco).
-- `npm audit` aponta severidade alta em `deepmerge-ts` (dependência da CLI do Prisma 6, só no boot/migração); a correção exige Prisma 7.
+- `npm audit --omit=dev` aponta vulnerabilidades de severidade alta em `deepmerge-ts` e `effect`, dependências transitivas da CLI do Prisma 6; a correção sugerida pelo npm envolve atualizar para Prisma 7, mudança ainda não aplicada.
 - A validação do QR com a câmera nativa e com dois celulares em rede real não foi feita (só fluxo web em navegador).

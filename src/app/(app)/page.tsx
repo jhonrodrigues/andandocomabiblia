@@ -1,6 +1,5 @@
 import Link from "next/link";
 import { LinkButton, ProgressCard, RoundLink, Tile } from "@/components/ui/primitives";
-import { Icon } from "@/components/ui/Icon";
 import { campaignToday } from "@/lib/campaign";
 import { greeting } from "@/lib/greeting";
 import { requirePageUser } from "@/modules/accounts/guards";
@@ -16,7 +15,8 @@ import { getPosition } from "@/modules/reading/personal";
 export default async function HomePage() {
   const user = await requirePageUser();
   const today = campaignToday();
-  const [progress, mine, meeting, verse, position] = await Promise.all([getMemberProgress(user.id, today), listMyAttendances(user.id), nextMeeting(today), getPublished(today, "VERSE"), getPosition(user.id)]);
+  const [progress, mine, meeting, verse, video, devotional, position] = await Promise.all([getMemberProgress(user.id, today), listMyAttendances(user.id), nextMeeting(today), getPublished(today, "VERSE"), getPublished(today, "VIDEO"), getPublished(today, "DEVOTIONAL"), getPosition(user.id)]);
+  const hasVideo = !!(video?.videoId || video?.localVideoId);
   const presenceDone = !!meeting && mine.some((a) => a.date === meeting.date);
   const resolved = progress ? resolveReadingDay(progress.plan.days, today) : null;
   const day = resolved ? progress!.days.find((d) => d.date === resolved.day.date)! : null;
@@ -25,6 +25,13 @@ export default async function HomePage() {
 
   return (
     <>
+      {verse || hasVideo || devotional ? (
+        <Link href="/devocional/hoje" className={`daily-home${verse ? " verse-mini" : ""}`} style={verse?.image ? { backgroundImage: `linear-gradient(90deg,#112532ed,#112532b8), url('${verse.image}')` } : undefined}>
+          <span className="daily-home-label">{verse ? "Versículo do dia" : "Devocional de hoje"}</span>
+          {verse ? <><span className="daily-home-verse">“{verse.body}”</span><span className="daily-home-reference">{verse.title}{verse.edition ? ` (${verse.edition})` : ""}</span></> : <span className="daily-home-verse">{hasVideo ? video?.title : devotional?.title}</span>}
+          <span className="daily-home-action">Abrir devocional <span aria-hidden="true">→</span></span>
+        </Link>
+      ) : null}
       <section className="welcome">
         <h1>
           {greeting()}, {user.name}!
@@ -53,8 +60,6 @@ export default async function HomePage() {
         <div className="stack">
           <ProgressCard days={progress?.stats.daysComplete ?? 0} total={total} />
           <div className="grid">
-            <Tile href="/video" title="Vídeo do dia" detail="Uma mensagem para hoje" icon="play" />
-            <Tile href="/devocional" title="Devocional" detail="Reflexão diária" icon="leaf" />
             <Tile href={position ? readerHref({ bookId: position.bookId, chapter: position.chapter, edition: position.editionCode, date: position.planDate, mode: position.planDate ? undefined : "livre" }) : "/biblia/explorar"} title={position ? "Continuar leitura" : "Explorar a Bíblia"} detail={position ? "Retome de onde parou" : "Escolha um livro e capítulo"} icon="book" />
             <Tile href="/comunidade" title="Comunidade" detail="Caminhe com a igreja" icon="people" />
           </div>
@@ -74,15 +79,6 @@ export default async function HomePage() {
               <p className="subtle">9h–9h50 ou 17h–17h50</p>
             </div>
             <RoundLink href="/ebd" label="Abrir EBD" icon="arrow" />
-          </section>
-          <section className="panel verse-mini space">
-            <span className="label">Versículo do dia</span>
-            <h2>{verse ? (verse.edition ? `${verse.title} (${verse.edition})` : verse.title) : "Em breve"}</h2>
-            <p>{verse ? `“${verse.body}”` : "A equipe vai publicar aqui o versículo de cada dia."}</p>
-            <Link href="/versiculo" className="btn secondary">
-              <Icon name="share" />
-              Criar imagem
-            </Link>
           </section>
         </aside>
       </div>

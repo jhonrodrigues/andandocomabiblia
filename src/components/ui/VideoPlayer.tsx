@@ -23,7 +23,7 @@ async function put(url: string, body: unknown) {
   return res?.ok ? await res.json().catch(() => null) : null;
 }
 
-export function VideoPlayer({ source, title, date, dateIso, social }: { source: VideoSource; title: string; date: string; dateIso: string; social: VideoSocial }) {
+export function VideoPlayer({ source, title, date, dateIso, social, embedded = false }: { source: VideoSource; title: string; date: string; dateIso: string; social: VideoSocial; embedded?: boolean }) {
   const toast = useToast();
   const video = useRef<HTMLVideoElement>(null);
   const tapTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
@@ -126,7 +126,7 @@ export function VideoPlayer({ source, title, date, dateIso, social }: { source: 
   }
 
   return (
-    <section className="video-immersive" aria-label="Vídeo do dia" data-source={source.kind}>
+    <section className="video-immersive" aria-label="Vídeo do dia" data-source={source.kind} data-embedded={embedded || undefined}>
       <div className="video-viewer">
         <div className="video-stage">
           {playing && source.kind === "youtube" ? (
@@ -190,14 +190,14 @@ export function VideoPlayer({ source, title, date, dateIso, social }: { source: 
           ) : null}
         </div>
 
-        <header className="video-top">
+        {!embedded ? <header className="video-top">
           <Link href="/" className="video-close" aria-label="Fechar vídeo e voltar ao início">
             <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round">
               <path d="M5 5l14 14M19 5 5 19" />
             </svg>
           </Link>
           <span className="video-brand">ANDANDO COM A BÍBLIA</span>
-        </header>
+        </header> : null}
 
         <div className="video-caption">
           <p className="video-date">{date}</p>

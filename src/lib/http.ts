@@ -74,10 +74,27 @@ export function route<C = unknown>(handler: Handler<C>): Handler<C> {
   };
 }
 
-export async function readJson(req: NextRequest): Promise<unknown> {
+export async function readJson(req: NextRequest, maxBytes?: number): Promise<unknown> {
   try {
+    if (maxBytes && req.body) {
+      const reader = req.body.getReader();
+      const chunks: Uint8Array[] = [];
+      let size = 0;
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        size += value.byteLength;
+        if (size > maxBytes) {
+          await reader.cancel();
+          throw new HttpError(413, "body_too_large", "Arquivo muito grande. Escolha uma imagem de até 2 MiB.");
+        }
+        chunks.push(value);
+      }
+      return JSON.parse(Buffer.concat(chunks).toString("utf8"));
+    }
     return await req.json();
-  } catch {
+  } catch (err) {
+    if (err instanceof HttpError) throw err;
     throw badRequest("Corpo da requisição inválido.", "invalid_json");
   }
 }

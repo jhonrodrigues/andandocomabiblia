@@ -1,6 +1,7 @@
 import { NextRequest } from "next/server";
 import { z } from "zod";
-import { json, readJson, route } from "@/lib/http";
+import { HttpError, json, readJson, route } from "@/lib/http";
+import { hit } from "@/lib/rate-limit";
 import { isDateOnly } from "@/lib/dates";
 import { requireApiCapability } from "@/modules/accounts/guards";
 import { deleteContentSchema, deleteContentVersion, getAdminEntries, saveContent, saveContentSchema } from "@/modules/content/service";
@@ -13,7 +14,11 @@ export const GET = route(async (req: NextRequest) => {
 
 export const PUT = route(async (req: NextRequest) => {
   const actor = await requireApiCapability("plan:manage");
-  await saveContent(actor.id, saveContentSchema.parse(await readJson(req)));
+  const input = saveContentSchema.parse(await readJson(req, 3 * 1024 * 1024));
+  if (input.image && !(await hit(`verse-image:${actor.id}`, 60, 60 * 60_000)).allowed) {
+    throw new HttpError(429, "image_rate_limit", "Muitos envios de imagem. Tente novamente mais tarde.");
+  }
+  await saveContent(actor.id, input);
   return json({ ok: true });
 });
 

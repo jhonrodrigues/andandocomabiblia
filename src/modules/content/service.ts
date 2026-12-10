@@ -7,6 +7,7 @@ import { fromDateOnly, isDateOnly, toDateOnly } from "@/lib/dates";
 import { whatsappInvite, youtubeId } from "./youtube";
 import { DEFAULT_COMMUNITY, getSetting, setSetting, type CommunitySetting } from "@/modules/settings";
 import { parseLocalVideoRef } from "@/modules/video/contracts";
+import { normalizeVerseImage } from "./verse-image";
 
 export const saveContentSchema = z.object({
   date: z.string().refine(isDateOnly, "Data inválida"),
@@ -14,6 +15,7 @@ export const saveContentSchema = z.object({
   title: z.string().trim().min(1).max(90),
   body: z.string().trim().min(1).max(5000),
   edition: z.string().trim().max(20).optional().nullable(),
+  image: z.string().max(2_800_000).optional().nullable(),
   intent: z.enum(["draft", "publish", "schedule"]),
   scheduledAt: z.string().datetime().optional(), // ISO com fuso
 });
@@ -22,6 +24,7 @@ export interface PublishedContent {
   title: string;
   body: string;
   edition: string | null;
+  image?: string | null;
   videoId?: string;
   localVideoId?: string;
 }
@@ -42,17 +45,24 @@ export async function saveContent(actorId: string, input: z.infer<typeof saveCon
   }
   const date = fromDateOnly(input.date);
   const key = { date_kind: { date, kind: input.kind } };
+  if (input.kind !== "VERSE" && input.image) throw badRequest("A imagem é permitida apenas para versículos.", "invalid_image");
+  const current = input.kind === "VERSE" && input.image === undefined
+    ? await db.dailyContent.findUnique({ where: key, select: { draftTitle: true, draftImage: true, publishedImage: true } })
+    : null;
+  const image = input.kind !== "VERSE" ? null : input.image === undefined
+    ? (current?.draftTitle ? current.draftImage : current?.publishedImage) ?? null
+    : input.image ? await normalizeVerseImage(input.image) : null;
   const now = new Date();
   if (input.intent === "schedule") {
     if (!input.scheduledAt) throw badRequest("Informe a data e a hora do agendamento.", "missing_schedule");
     if (new Date(input.scheduledAt) <= now) throw badRequest("O agendamento precisa estar no futuro.", "schedule_past");
   }
-  const draft = { draftTitle: input.title, draftBody: input.body, draftEdition: input.edition || null, updatedById: actorId };
+  const draft = { draftTitle: input.title, draftBody: input.body, draftEdition: input.edition || null, draftImage: image, updatedById: actorId };
   if (input.intent === "publish") {
     await db.dailyContent.upsert({
       where: key,
-      create: { date, kind: input.kind, publishedTitle: input.title, publishedBody: input.body, publishedEdition: input.edition || null, publishedAt: now, updatedById: actorId },
-      update: { publishedTitle: input.title, publishedBody: input.body, publishedEdition: input.edition || null, publishedAt: now, draftTitle: null, draftBody: null, draftEdition: null, scheduledAt: null, updatedById: actorId },
+      create: { date, kind: input.kind, publishedTitle: input.title, publishedBody: input.body, publishedEdition: input.edition || null, publishedImage: image, publishedAt: now, updatedById: actorId },
+      update: { publishedTitle: input.title, publishedBody: input.body, publishedEdition: input.edition || null, publishedImage: image, publishedAt: now, draftTitle: null, draftBody: null, draftEdition: null, draftImage: null, scheduledAt: null, updatedById: actorId },
     });
   } else {
     const scheduledAt = input.intent === "schedule" ? new Date(input.scheduledAt!) : null;
@@ -67,23 +77,26 @@ export async function promoteDue(now = new Date()) {
   for (const c of due) {
     await db.dailyContent.updateMany({
       where: { id: c.id, scheduledAt: { lte: now } },
-      data: { publishedTitle: c.draftTitle, publishedBody: c.draftBody, publishedEdition: c.draftEdition, publishedAt: now, draftTitle: null, draftBody: null, draftEdition: null, scheduledAt: null },
+      data: { publishedTitle: c.draftTitle, publishedBody: c.draftBody, publishedEdition: c.draftEdition, publishedImage: c.draftImage, publishedAt: now, draftTitle: null, draftBody: null, draftEdition: null, draftImage: null, scheduledAt: null },
     });
   }
 }
 
 export async function getPublished(date: string, kind: ContentKind): Promise<PublishedContent | null> {
   await promoteDue();
-  const c = await db.dailyContent.findUnique({ where: { date_kind: { date: fromDateOnly(date), kind } } });
+  const c = await db.dailyContent.findUnique({
+    where: { date_kind: { date: fromDateOnly(date), kind } },
+    select: { publishedTitle: true, publishedBody: true, publishedEdition: true, publishedImage: true, publishedAt: true },
+  });
   if (!c?.publishedTitle || !c.publishedBody || !c.publishedAt) return null;
   const localVideoId = kind === "VIDEO" ? parseLocalVideoRef(c.publishedBody) : null;
-  return { title: c.publishedTitle, body: c.publishedBody, edition: c.publishedEdition, ...(kind === "VIDEO" ? { videoId: youtubeId(c.publishedBody), ...(localVideoId ? { localVideoId } : {}) } : {}) };
+  return { title: c.publishedTitle, body: c.publishedBody, edition: c.publishedEdition, ...(kind === "VERSE" ? { image: c.publishedImage } : {}), ...(kind === "VIDEO" ? { videoId: youtubeId(c.publishedBody), ...(localVideoId ? { localVideoId } : {}) } : {}) };
 }
 
 export async function getAdminEntries(date: string) {
   await promoteDue();
   const rows = await db.dailyContent.findMany({ where: { date: fromDateOnly(date) } });
-  const out: Record<string, { status: "Rascunho" | "Agendado" | "Publicado" | "Sem conteúdo"; title: string; body: string; edition: string; scheduledAt: string | null; hasPublished: boolean; hasDraft: boolean }> = {};
+  const out: Record<string, { status: "Rascunho" | "Agendado" | "Publicado" | "Sem conteúdo"; title: string; body: string; edition: string; image: string | null; scheduledAt: string | null; hasPublished: boolean; hasDraft: boolean }> = {};
   for (const kind of ["DEVOTIONAL", "VIDEO", "VERSE"] as const) {
     const c = rows.find((r) => r.kind === kind);
     const hasDraft = !!c?.draftTitle;
@@ -92,6 +105,7 @@ export async function getAdminEntries(date: string) {
       title: (hasDraft ? c?.draftTitle : c?.publishedTitle) ?? "",
       body: (hasDraft ? c?.draftBody : c?.publishedBody) ?? "",
       edition: (hasDraft ? c?.draftEdition : c?.publishedEdition) ?? "",
+      image: (hasDraft ? c?.draftImage : c?.publishedImage) ?? null,
       scheduledAt: c?.scheduledAt?.toISOString() ?? null,
       hasPublished: !!c?.publishedAt,
       hasDraft,
@@ -121,7 +135,7 @@ export async function getAdminCalendar(month: string): Promise<CalendarDay[]> {
   next.setUTCMonth(next.getUTCMonth() + 1);
   await promoteDue();
   const [rows, uploads] = await Promise.all([
-    db.dailyContent.findMany({ where: { date: { gte: start, lt: next } }, orderBy: { date: "asc" } }),
+    db.dailyContent.findMany({ where: { date: { gte: start, lt: next } }, orderBy: { date: "asc" }, select: { date: true, kind: true, draftTitle: true, publishedTitle: true, publishedAt: true, scheduledAt: true } }),
     db.videoAsset.findMany({ where: { date: { gte: start, lt: next } }, orderBy: { createdAt: "desc" }, distinct: ["date"], select: { date: true, status: true } }),
   ]);
   const days: CalendarDay[] = [];
@@ -156,8 +170,8 @@ export async function deleteContentVersion(actorId: string, input: z.infer<typeo
     const changed = await tx.dailyContent.updateMany({
       where: { date: fromDateOnly(input.date), kind: input.kind, ...(isDraft ? { draftTitle: { not: null } } : { publishedAt: { not: null } }) },
       data: isDraft
-        ? { draftTitle: null, draftBody: null, draftEdition: null, scheduledAt: null, updatedById: actorId }
-        : { publishedTitle: null, publishedBody: null, publishedEdition: null, publishedAt: null, updatedById: actorId },
+        ? { draftTitle: null, draftBody: null, draftEdition: null, draftImage: null, scheduledAt: null, updatedById: actorId }
+        : { publishedTitle: null, publishedBody: null, publishedEdition: null, publishedImage: null, publishedAt: null, updatedById: actorId },
     });
     if (!changed.count) throw badRequest("Esta versão não está mais disponível. Atualize a página.", "content_missing");
     await tx.auditLog.create({ data: { actorId, action: isDraft ? "content.discard_draft" : "content.unpublish", entity: "DailyContent", entityId: `${input.date}:${input.kind}` } });

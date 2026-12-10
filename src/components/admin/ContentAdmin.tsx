@@ -12,6 +12,7 @@ interface Entry {
   title: string;
   body: string;
   edition: string;
+  image: string | null;
   scheduledAt: string | null;
   hasPublished: boolean;
   hasDraft: boolean;
@@ -35,6 +36,9 @@ function Form({ date, kind, entry, editions }: { date: string; kind: Kind; entry
   const [title, setTitle] = useState(entry.title);
   const [body, setBody] = useState(entry.body);
   const [edition, setEdition] = useState(entry.edition);
+  const [image, setImage] = useState<string | null>(entry.image);
+  const [imageDirty, setImageDirty] = useState(false);
+  const [imageReading, setImageReading] = useState(false);
   const [when, setWhen] = useState(() => toLocalSp(entry.scheduledAt));
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -73,7 +77,7 @@ function Form({ date, kind, entry, editions }: { date: string; kind: Kind; entry
     const res = await fetch("/api/admin/content", {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ date, kind, title, body, edition: kind === "VERSE" ? edition || null : null, intent, ...(intent === "schedule" ? { scheduledAt: toIsoSp(when) } : {}) }),
+      body: JSON.stringify({ date, kind, title, body, edition: kind === "VERSE" ? edition || null : null, ...(kind === "VERSE" && imageDirty ? { image } : {}), intent, ...(intent === "schedule" ? { scheduledAt: toIsoSp(when) } : {}) }),
     }).catch(() => null);
     const data = await res?.json().catch(() => null);
     setBusy(false);
@@ -82,6 +86,7 @@ function Form({ date, kind, entry, editions }: { date: string; kind: Kind; entry
       return;
     }
     toast(intent === "publish" ? "Conteúdo publicado." : intent === "schedule" ? "Publicação agendada." : "Rascunho salvo.");
+    setImageDirty(false);
     router.refresh();
   }
 
@@ -119,6 +124,7 @@ function Form({ date, kind, entry, editions }: { date: string; kind: Kind; entry
           </label>
         )}
         {kind === "VERSE" ? (
+          <>
           <label className="field">
             Edição do texto
             <select value={edition} onChange={(e) => setEdition(e.target.value)}>
@@ -130,6 +136,28 @@ function Form({ date, kind, entry, editions }: { date: string; kind: Kind; entry
               ))}
             </select>
           </label>
+          <label className="field">
+            Imagem de fundo (opcional)
+            <input type="file" accept="image/jpeg,image/png,image/webp" disabled={busy || imageReading} onChange={(e) => {
+              const file = e.target.files?.[0];
+              if (!file) return;
+              if (!["image/jpeg", "image/png", "image/webp"].includes(file.type) || file.size > 2 * 1024 * 1024) {
+                setError("Escolha uma imagem JPEG, PNG ou WebP de até 2 MiB.");
+                e.target.value = "";
+                return;
+              }
+              setError("");
+              setImageReading(true);
+              const reader = new FileReader();
+              reader.onload = () => { setImage(typeof reader.result === "string" ? reader.result : null); setImageDirty(true); setImageReading(false); };
+              reader.onerror = () => { setError("Não foi possível ler a imagem. Tente novamente."); setImageReading(false); };
+              reader.readAsDataURL(file);
+              e.target.value = "";
+            }} />
+          </label>
+          <p className="subtle space">JPEG, PNG ou WebP, até 2 MiB. Sem imagem, será usado o fundo padrão.</p>
+          {image ? <button className="content-remove" type="button" onClick={() => { setImage(null); setImageDirty(true); }}>Remover imagem</button> : null}
+          </>
         ) : null}
         <label className="field">
           Agendar para (horário de Brasília)
@@ -139,16 +167,16 @@ function Form({ date, kind, entry, editions }: { date: string; kind: Kind; entry
           {error}
         </p>
         <div className="actions">
-          <button type="button" className="btn secondary" disabled={busy} onClick={() => send("draft")}>
+          <button type="button" className="btn secondary" disabled={busy || imageReading} onClick={() => send("draft")}>
             Salvar rascunho
           </button>
-          <button type="button" className="btn secondary" disabled={busy} onClick={() => send("schedule")}>
+          <button type="button" className="btn secondary" disabled={busy || imageReading} onClick={() => send("schedule")}>
             Agendar
           </button>
           <button type="button" className="btn secondary" onClick={() => setPreview((v) => !v)} aria-expanded={preview}>
             Prévia
           </button>
-          <button type="button" className="btn primary" disabled={busy} onClick={() => send("publish")}>
+          <button type="button" className="btn primary" disabled={busy || imageReading} onClick={() => send("publish")}>
             Publicar
           </button>
         </div>
@@ -164,7 +192,7 @@ function Form({ date, kind, entry, editions }: { date: string; kind: Kind; entry
           <span className="label">Prévia · como o membro verá</span>
           <h2>{title || "(sem título)"}</h2>
           {kind === "VERSE" ? (
-            <blockquote>
+            <blockquote className={image ? "verse-admin-preview" : undefined} style={image ? { backgroundImage: `linear-gradient(#112532aa,#112532cc), url('${image}')` } : undefined}>
               “{body}” {edition ? `(${edition})` : ""}
             </blockquote>
           ) : kind === "VIDEO" ? (

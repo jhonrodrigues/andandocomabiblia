@@ -498,10 +498,12 @@ model DailyContent {
   draftTitle       String?
   draftBody        String?
   draftEdition     String? // edição do versículo
+  draftImage       String? @db.Text
   scheduledAt      DateTime?
   publishedTitle   String?
   publishedBody    String?
   publishedEdition String?
+  publishedImage   String? @db.Text
   publishedAt      DateTime?
   updatedAt        DateTime    @updatedAt
   updatedById      String?
