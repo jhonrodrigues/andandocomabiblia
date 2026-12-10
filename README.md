@@ -99,6 +99,8 @@ No topo do Início, o versículo publicado abre o **devocional de hoje**: versí
 publicado não aparecem; se não houver versículo, o convite começa pelo próximo conteúdo disponível. Sem nenhum conteúdo, o convite não
 aparece. A pessoa pode deslizar ou usar os botões para avançar e voltar; a reflexão longa rola normalmente. Os endereços anteriores de
 vídeo, devocional e arte do versículo continuam acessíveis. O plano de leitura permanece no Início.
+Os quadros acompanham o gesto vertical; o vídeo próprio solicita o carregamento antecipado de metadados e só reproduz enquanto sua etapa está
+ativa. A transição respeita a preferência por movimento reduzido.
 Na etapa de vídeo, a reprodução automática é solicitada ao entrar. Se o navegador bloquear o som de um vídeo próprio, o app tenta
 reproduzi-lo sem som e oferece **Ativar som**; se bloquear toda a reprodução, oferece um botão para iniciá-la. No YouTube, o player oficial
 pode exigir um toque quando o navegador bloquear a reprodução automática. Ao sair da etapa, o player é removido.
@@ -112,8 +114,11 @@ a confirmação atualiza esse dia; com contexto explícito, usa a data escolhida
 separada do plano, sem concluir dias ou alterar suas estatísticas. O manifesto web e o ícone permitem adicionar o app à tela inicial;
 a disponibilidade e o procedimento dependem do navegador e do sistema operacional.
 
-No leitor, arraste o texto para a esquerda ou direita para mudar de capítulo. Os botões **Anterior** e **Próximo** continuam disponíveis;
-o gesto não altera a marcação de leitura. A seleção de versículos fecha após copiar ou gravar uma ação com sucesso e é mantida em caso de erro.
+No leitor, arraste o texto para a esquerda ou direita para mudar de capítulo. Os quadros acompanham o gesto; anterior e próximo são
+preparados em memória por até 60 segundos, sem gravação no aparelho, exceto quando o navegador sinaliza economia de dados. Os botões
+**Anterior** e **Próximo** continuam disponíveis; o gesto não altera a marcação de leitura. A seleção de versículos fecha após copiar ou
+gravar uma ação com sucesso e é mantida em caso de erro.
+Em dispositivos móveis, campos de entrada usam fonte de pelo menos 16 px para reduzir o zoom automático ao focar, sem desativar o zoom manual.
 
 No Início, **Ler agora** abre o primeiro capítulo pendente do plano; ao terminar, o leitor oferece o próximo capítulo do mesmo dia,
 inclusive quando muda de livro. A área Bíblia separa retomada, plano, exploração livre e salvos. Na exploração livre, as marcações são

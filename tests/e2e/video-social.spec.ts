@@ -1,4 +1,5 @@
 import { expect, request as pwRequest, test, type Browser } from "@playwright/test";
+import AxeBuilder from "@axe-core/playwright";
 import { randomUUID } from "node:crypto";
 import { copyFile, mkdir, rm } from "node:fs/promises";
 import os from "node:os";
@@ -199,7 +200,7 @@ async function recordVerticalClip(browser: Browser): Promise<string> {
   return file;
 }
 
-test("player próprio: toque pausa, duplo toque curte, barra de progresso busca @mobile", async ({ browser }) => {
+test("player próprio: toque pausa, duplo toque curte, barra de progresso busca @mobile", async ({ browser }, info) => {
   const clip = await recordVerticalClip(browser);
   const id = randomUUID();
   assetIds.push(id);
@@ -209,7 +210,7 @@ test("player próprio: toque pausa, duplo toque curte, barra de progresso busca 
   await db.videoAsset.create({ data: { id, date: fromDateOnly(TODAY), createdById: (await member()).id, status: "READY", inputBytes: 1n, duration: 3.5 } });
   await publishVideo(`local:${id}`);
 
-  const ctx = await browser.newContext();
+  const ctx = await browser.newContext(info.project.use);
   await loginApi(ctx, "member");
   const page = await ctx.newPage();
   await page.goto("/video");
@@ -239,14 +240,78 @@ test("player próprio: toque pausa, duplo toque curte, barra de progresso busca 
   await bar.fill("0");
   await expect.poll(() => video.evaluate((v: HTMLVideoElement) => v.currentTime)).toBeLessThan(1.5);
 
-  // No devocional, o vídeo próprio inicia sem outro toque e é desmontado ao sair.
-  await page.goto("/devocional/hoje");
-  if (await page.locator(".daily-verse").count()) await page.getByRole("button", { name: /Próxima etapa: Vídeo/ }).click();
-  const dailyVideo = page.locator(".daily-screen video");
-  await expect(dailyVideo).toBeVisible();
-  await expect.poll(() => dailyVideo.evaluate((v: HTMLVideoElement) => v.readyState >= 2 && !v.paused && v.currentTime > 0), { timeout: 15_000 }).toBe(true);
-  await page.getByRole("link", { name: "Fechar devocional e voltar ao início" }).click();
-  await expect(page.locator(".daily-screen video")).toHaveCount(0);
+  // O vídeo é preparado enquanto o versículo está aberto, mas só toca na etapa ativa.
+  const day = fromDateOnly(TODAY);
+  const beforeVerse = await db.dailyContent.findUnique({ where: { date_kind: { date: day, kind: "VERSE" } } });
+  const beforeDevotional = await db.dailyContent.findUnique({ where: { date_kind: { date: day, kind: "DEVOTIONAL" } } });
+  try {
+    await db.dailyContent.upsert({ where: { date_kind: { date: day, kind: "VERSE" } }, create: { date: day, kind: "VERSE", publishedTitle: "Versículo de teste", publishedBody: "Texto de teste", publishedAt: new Date() }, update: { publishedTitle: "Versículo de teste", publishedBody: "Texto de teste", publishedAt: new Date() } });
+    await db.dailyContent.upsert({ where: { date_kind: { date: day, kind: "DEVOTIONAL" } }, create: { date: day, kind: "DEVOTIONAL", publishedTitle: "Reflexão de teste", publishedBody: Array(35).fill("Uma reflexão para hoje.").join("\n\n"), publishedAt: new Date() }, update: { publishedTitle: "Reflexão de teste", publishedBody: Array(35).fill("Uma reflexão para hoje.").join("\n\n"), publishedAt: new Date() } });
+    await page.goto("/devocional/hoje");
+    await expect(page.locator(".daily-immersive")).toHaveCSS("touch-action", "pan-x pinch-zoom");
+    await expect(page.locator(".daily-verse-copy")).toHaveCSS("touch-action", "pan-y pinch-zoom");
+    if (process.env.VIDEO_SCREENSHOTS === "1" && info.project.name === "desktop") await page.screenshot({ path: "/tmp/jb-browser-qa/daily-motion-desktop.png" });
+    const dailyVideo = page.locator(".daily-screen video");
+    await expect(dailyVideo).toHaveAttribute("preload", "metadata");
+    await expect.poll(() => dailyVideo.evaluate((v: HTMLVideoElement) => v.readyState >= 1 && v.paused), { timeout: 15_000 }).toBe(true);
+    expect((await new AxeBuilder({ page }).include(".daily-screen").analyze()).violations.filter((v) => v.impact === "serious" || v.impact === "critical")).toEqual([]);
+    if (info.project.name === "mobile") {
+      const client = await ctx.newCDPSession(page);
+      await page.emulateMedia({ reducedMotion: "reduce" });
+      await client.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: 195, y: 450 }] });
+      await client.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: 195, y: 290 }] });
+      await expect(page.locator('.daily-stage[data-active="true"]')).toHaveCSS("transform", "none");
+      await client.send("Input.dispatchTouchEvent", { type: "touchCancel", touchPoints: [] });
+      await page.emulateMedia({ reducedMotion: "no-preference" });
+      await client.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: 195, y: 450 }] });
+      await client.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: 195, y: 290 }] });
+      await expect(page.locator('.daily-stage[data-active="true"]')).toHaveCSS("transform", /matrix\(1, 0, 0, 1, 0, -/);
+      await client.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: 195, y: 530 }] });
+      await expect(page.locator('.daily-stage[data-active="true"]')).toHaveCSS("transform", "matrix(1, 0, 0, 1, 0, 0)");
+      await client.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: 195, y: 290 }] });
+      expect(await dailyVideo.evaluate((v: HTMLVideoElement) => v.paused)).toBe(true);
+      if (process.env.VIDEO_SCREENSHOTS === "1") await page.screenshot({ path: "/tmp/jb-browser-qa/daily-motion-mobile.png" });
+      await client.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+      await client.detach();
+    } else await page.getByRole("button", { name: /Próxima etapa: Vídeo/ }).click();
+    await expect(dailyVideo).toBeVisible();
+    await expect.poll(() => dailyVideo.evaluate((v: HTMLVideoElement) => v.readyState >= 2 && !v.paused && v.currentTime > 0), { timeout: 15_000 }).toBe(true);
+    expect((await new AxeBuilder({ page }).include(".daily-screen").analyze()).violations.filter((v) => v.impact === "serious" || v.impact === "critical")).toEqual([]);
+    if (info.project.name === "mobile") {
+      const client = await ctx.newCDPSession(page);
+      await client.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: 100, y: 450 }] });
+      await client.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: 100, y: 290 }] });
+      await client.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+      await client.detach();
+    } else await page.getByRole("button", { name: /Próxima etapa: Reflexão/ }).click();
+    await expect(page.getByRole("heading", { name: "Reflexão de teste" })).toBeVisible();
+    await expect.poll(() => dailyVideo.evaluate((v: HTMLVideoElement) => v.paused)).toBe(true);
+    expect((await new AxeBuilder({ page }).include(".daily-screen").analyze()).violations.filter((v) => v.impact === "serious" || v.impact === "critical")).toEqual([]);
+    if (info.project.name === "mobile") {
+      const client = await ctx.newCDPSession(page);
+      await client.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: 100, y: 600 }] });
+      await client.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: 100, y: 250 }] });
+      await client.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+      await expect.poll(() => page.locator(".daily-text-scroll").evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
+      await page.locator(".daily-text-scroll").evaluate((el) => { el.scrollTop = 300; });
+      await client.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: 100, y: 300 }] });
+      await client.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: 100, y: 450 }] });
+      await client.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+      await client.detach();
+      await expect(page.getByRole("heading", { name: "Reflexão de teste" })).toBeVisible();
+    }
+    await page.getByRole("button", { name: /Etapa anterior: Vídeo/ }).click();
+    await expect.poll(() => dailyVideo.evaluate((v: HTMLVideoElement) => !v.paused)).toBe(true);
+    await page.getByRole("button", { name: /Etapa anterior/ }).click();
+    await expect.poll(() => dailyVideo.evaluate((v: HTMLVideoElement) => v.paused)).toBe(true);
+    await page.getByRole("link", { name: "Fechar devocional e voltar ao início" }).click();
+    await expect(page.locator(".daily-screen video")).toHaveCount(0);
+  } finally {
+    if (beforeVerse) await db.dailyContent.upsert({ where: { date_kind: { date: day, kind: "VERSE" } }, create: beforeVerse, update: beforeVerse });
+    else await db.dailyContent.deleteMany({ where: { date: day, kind: "VERSE" } });
+    if (beforeDevotional) await db.dailyContent.upsert({ where: { date_kind: { date: day, kind: "DEVOTIONAL" } }, create: beforeDevotional, update: beforeDevotional });
+    else await db.dailyContent.deleteMany({ where: { date: day, kind: "DEVOTIONAL" } });
+  }
   await ctx.close();
 
   // Simula bloqueio do navegador para ambas as tentativas automáticas.

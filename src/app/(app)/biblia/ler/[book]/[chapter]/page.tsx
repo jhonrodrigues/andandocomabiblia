@@ -81,6 +81,7 @@ export default async function ReaderPage({
     <div className="reader-page">
       <ReaderClient
         key={`${edition.code}:${bookId}:${chapter}`}
+        userId={user.id}
         editions={editions.map((e) => ({ code: e.code, name: e.name }))}
         editionCode={edition.code}
         books={BOOKS.map((b) => ({ id: b.id, name: b.name, chapters: b.chapters }))}
@@ -97,6 +98,8 @@ export default async function ReaderPage({
         nextPlanHref={plan && day ? (() => { const next = nextPlanChapter(day.chapters, bookId, chapter); return next ? readerHref({ bookId: next.bookId, chapter: next.chapter, edition: edition.code, date: plan.date }) : null; })() : null}
         prevHref={link(neighbor(bookId, chapter, -1))}
         nextHref={link(neighbor(bookId, chapter, 1))}
+        prevChapter={neighbor(bookId, chapter, -1)}
+        nextChapter={neighbor(bookId, chapter, 1)}
       />
     </div>
   );

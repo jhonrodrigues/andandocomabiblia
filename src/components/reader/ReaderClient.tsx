@@ -9,6 +9,7 @@ import type { ChapterDTO } from "@/modules/bible/service";
 import { readerHref } from "@/modules/reading/links";
 import { formatVerseRanges, HIGHLIGHT_LABELS } from "./format";
 import { chapterSwipe } from "./swipe";
+import { loadChapterOnce } from "./chapter-prefetch";
 
 interface Book {
   id: number;
@@ -35,7 +36,15 @@ type Load = { status: "loading" } | { status: "error"; message: string } | { sta
 
 const COLORS = ["amber", "moss", "sky", "rose", "violet"] as const;
 
+async function fetchChapter(edition: string, book: number, chapter: number, signal: AbortSignal): Promise<ChapterDTO> {
+  const res = await fetch(`/api/bible/chapter?edition=${encodeURIComponent(edition)}&book=${book}&chapter=${chapter}`, { signal });
+  const body = await res.json().catch(() => null);
+  if (!res.ok) throw new Error(body?.error?.message ?? "Não foi possível carregar o capítulo.");
+  return body as ChapterDTO;
+}
+
 export function ReaderClient(props: {
+  userId: string;
   editions: Edition[];
   editionCode: string;
   books: Book[];
@@ -50,6 +59,8 @@ export function ReaderClient(props: {
   planDateLabel: string | null;
   prevHref: string | null;
   nextHref: string | null;
+  prevChapter: { bookId: number; chapter: number } | null;
+  nextChapter: { bookId: number; chapter: number } | null;
   nextPlanHref: string | null;
   freeMode: boolean;
 }) {
@@ -70,19 +81,25 @@ export function ReaderClient(props: {
   const [noteText, setNoteText] = useState("");
   const [showColors, setShowColors] = useState(false);
   const [showSwipeHint, setShowSwipeHint] = useState(false);
+  const [neighbors, setNeighbors] = useState<{ previous?: ChapterDTO; next?: ChapterDTO }>({});
+  const [dragX, setDragX] = useState(0);
+  const [dragging, setDragging] = useState(false);
+  const [settling, setSettling] = useState(false);
+  const [frame, setFrame] = useState<{ left: number; top: number; width: number; height: number } | null>(null);
   const dialogRef = useRef<HTMLDialogElement>(null);
+  const articleRef = useRef<HTMLElement>(null);
+  const swipeTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const fontTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const touchStart = useRef<{ x: number; y: number } | null>(null);
   const book = books.find((b) => b.id === bookId)!;
 
   // Carrega o capítulo na API do servidor (que consulta o provedor bíblico).
   useEffect(() => {
-    const ctrl = new AbortController();
-    fetch(`/api/bible/chapter?edition=${encodeURIComponent(editionCode)}&book=${bookId}&chapter=${chapter}`, { signal: ctrl.signal })
-      .then(async (res) => {
-        const body = await res.json().catch(() => null);
-        if (!res.ok) throw new Error(body?.error?.message ?? "Não foi possível carregar o capítulo.");
-        setLoad({ status: "ready", data: body as ChapterDTO });
+    let cancelled = false;
+    loadChapterOnce(props.userId, `${editionCode}:${bookId}:${chapter}`, (signal) => fetchChapter(editionCode, bookId, chapter, signal))
+      .then((body) => {
+        if (cancelled) return;
+        setLoad({ status: "ready", data: body });
         // Retomada: a posição só é gravada depois que o capítulo realmente abriu.
         void fetch("/api/reader/position", {
           method: "PUT",
@@ -91,14 +108,28 @@ export function ReaderClient(props: {
         }).catch(() => undefined);
       })
       .catch((err: Error) => {
-        if (err.name === "AbortError") return;
+        if (cancelled) return;
         setLoad({ status: "error", message: err.message || "Não foi possível carregar o capítulo." });
       });
-    return () => ctrl.abort();
+    return () => { cancelled = true; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [editionCode, bookId, chapter, attempt]);
 
-  useEffect(() => () => clearTimeout(fontTimer.current), []);
+  useEffect(() => {
+    if (load.status !== "ready") return;
+    const connection = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection;
+    if (connection?.saveData) return;
+    let cancelled = false;
+    for (const [direction, neighbor] of [["previous", props.prevChapter], ["next", props.nextChapter]] as const) {
+      if (!neighbor) continue;
+      void loadChapterOnce(props.userId, `${editionCode}:${neighbor.bookId}:${neighbor.chapter}`, (signal) => fetchChapter(editionCode, neighbor.bookId, neighbor.chapter, signal))
+        .then((data) => { if (!cancelled) setNeighbors((current) => ({ ...current, [direction]: data })); })
+        .catch(() => undefined);
+    }
+    return () => { cancelled = true; };
+  }, [load.status, editionCode, bookId, chapter, props.userId, props.prevChapter, props.nextChapter]);
+
+  useEffect(() => () => { clearTimeout(fontTimer.current); clearTimeout(swipeTimer.current); }, []);
 
   useEffect(() => {
     try {
@@ -335,7 +366,7 @@ export function ReaderClient(props: {
       </div>
       {showSwipeHint ? <div className="reader-swipe-hint" role="note"><span>Deslize para mudar de capítulo.</span><button type="button" onClick={() => { try { localStorage.setItem("acb-reader-swipe-hint", "1"); } catch { /* opcional */ } setShowSwipeHint(false); }}>Entendi</button></div> : null}
 
-      <article className="panel article" aria-busy={load.status === "loading"}>
+      <article ref={articleRef} className="panel article reader-slide" data-dragging={dragging} style={dragX ? { transform: `translateX(${dragX}px)` } : undefined} aria-busy={load.status === "loading"}>
         <div className="reader-title">
           <h2>
             {book.name} {chapter}
@@ -382,16 +413,37 @@ export function ReaderClient(props: {
               onTouchStart={(event) => {
                 const touch = event.touches.length === 1 ? event.touches[0] : null;
                 touchStart.current = touch && picked.length === 0 ? { x: touch.clientX, y: touch.clientY } : null;
+                if (touchStart.current && articleRef.current && !navigating && !settling) {
+                  const rect = articleRef.current.getBoundingClientRect();
+                  const top = Math.max(0, rect.top);
+                  setFrame({ left: rect.left, top, width: rect.width, height: Math.max(0, Math.min(window.innerHeight, rect.bottom) - top) });
+                  setDragging(true);
+                }
               }}
-              onTouchCancel={() => { touchStart.current = null; }}
+              onTouchMove={(event) => {
+                const start = touchStart.current;
+                const touch = event.touches.length === 1 ? event.touches[0] : null;
+                if (!start || !touch || navigating || settling) return;
+                const dx = touch.clientX - start.x;
+                const dy = touch.clientY - start.y;
+                if (Math.abs(dx) < Math.abs(dy) * 1.5 || (dx > 0 && !props.prevHref) || (dx < 0 && !props.nextHref)) { setDragX(0); return; }
+                setDragX(dx);
+              }}
+              onTouchCancel={() => { touchStart.current = null; setDragging(false); setDragX(0); }}
               onTouchEnd={(event) => {
                 const start = touchStart.current;
                 touchStart.current = null;
-                if (!start || event.touches.length || event.changedTouches.length !== 1 || navigating) return;
+                setDragging(false);
+                if (!start || event.touches.length || event.changedTouches.length !== 1 || navigating || settling) { setDragX(0); return; }
                 const touch = event.changedTouches[0];
                 const direction = chapterSwipe(start, { x: touch.clientX, y: touch.clientY });
                 const href = direction === "next" ? props.nextHref : direction === "previous" ? props.prevHref : null;
-                if (href) startNav(() => router.push(href));
+                if (href && direction) {
+                  setSettling(true);
+                  setDragX((direction === "next" ? -1 : 1) * (frame?.width ?? window.innerWidth));
+                  const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+                  swipeTimer.current = setTimeout(() => startNav(() => router.push(href)), reduced ? 0 : 220);
+                } else setDragX(0);
               }}
             >
               {verses.map((v) => {
@@ -479,6 +531,16 @@ export function ReaderClient(props: {
           </>
         ) : null}
       </article>
+      {frame && dragX !== 0 ? (() => {
+        const previous = dragX > 0;
+        const content = previous ? neighbors.previous : neighbors.next;
+        const target = previous ? props.prevChapter : props.nextChapter;
+        const name = target && books.find((b) => b.id === target.bookId)?.name;
+        return <div className="reader-preview panel article" data-dragging={dragging} aria-hidden="true" style={{ ...frame, transform: `translateX(calc(${previous ? "-100%" : "100%"} + ${dragX}px))` }}>
+          <h2>{name} {target?.chapter}</h2>
+          {content ? <ol className="reader-preview-verses" style={{ fontSize }}>{content.verses.map((v) => <li key={v.number}><span>{v.number}</span> {v.text}</li>)}</ol> : <p className="subtle">Carregando capítulo…</p>}
+        </div>;
+      })() : null}
 
         <section className="reader-completion space" aria-label={plan ? "Plano de leitura" : "Leitura pessoal"}>
           <div className="actions" style={{ marginTop: 0 }}>

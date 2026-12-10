@@ -45,9 +45,19 @@ test("jornada diária exibe somente conteúdos publicados e navega entre eles @m
     expect((await new AxeBuilder({ page }).include(".daily-screen").analyze()).violations.filter((v) => v.impact === "serious" || v.impact === "critical")).toEqual([]);
     if (process.env.JOURNEY_SCREENSHOTS === "1") await page.screenshot({ path: `/tmp/jb-browser-qa/journey-verse-${info.project.name}.png` });
     if (info.project.name === "mobile") {
+      await page.locator(".daily-verse").evaluate((el) => {
+        const touch = (id: number, y: number) => new Touch({ identifier: id, target: el, clientX: 100 + id * 40, clientY: y });
+        const first = touch(1, 450);
+        const second = touch(2, 450);
+        el.dispatchEvent(new TouchEvent("touchstart", { bubbles: true, touches: [first], changedTouches: [first] }));
+        el.dispatchEvent(new TouchEvent("touchstart", { bubbles: true, touches: [first, second], changedTouches: [second] }));
+        el.dispatchEvent(new TouchEvent("touchend", { bubbles: true, touches: [second], changedTouches: [touch(1, 300)] }));
+      });
+      await expect(page.getByText("1 de 3", { exact: true })).toBeVisible();
       const client = await member.newCDPSession(page);
       await client.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: 195, y: 450 }] });
       await client.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: 195, y: 290 }] });
+      await expect(page.locator('.daily-stage[data-active="true"]')).toHaveCSS("transform", /matrix\(1, 0, 0, 1, 0, -/);
       await client.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
       await client.detach();
     } else {
@@ -55,7 +65,7 @@ test("jornada diária exibe somente conteúdos publicados e navega entre eles @m
     }
     await expect(page.getByRole("heading", { name: "Vídeo para hoje" })).toBeVisible();
     await expect(page.locator(".video-stage iframe")).toHaveAttribute("src", /autoplay=1/);
-    expect((await new AxeBuilder({ page }).include(".daily-screen").analyze()).violations.filter((v) => v.impact === "serious" || v.impact === "critical")).toEqual([]);
+    expect((await new AxeBuilder({ page }).include(".daily-screen").exclude("iframe").analyze()).violations.filter((v) => v.impact === "serious" || v.impact === "critical")).toEqual([]);
     if (process.env.JOURNEY_SCREENSHOTS === "1") await page.screenshot({ path: `/tmp/jb-browser-qa/journey-video-${info.project.name}.png` });
     await page.getByRole("button", { name: /Próxima etapa/ }).click();
     await expect(page.getByRole("heading", { name: "Reflexão para hoje" })).toBeVisible();

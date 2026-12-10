@@ -25,4 +25,11 @@ describe("reprodução automática do vídeo diário", () => {
     expect(await startDailyVideo(video)).toBe("error");
     expect(video.play).toHaveBeenCalledTimes(1);
   });
+
+  it("não tenta iniciar sem som se a pessoa saiu da etapa", async () => {
+    const video = { muted: false, play: vi.fn().mockRejectedValue(new DOMException("blocked", "NotAllowedError")) };
+    expect(await startDailyVideo(video, () => false)).toBe("cancelled");
+    expect(video.play).toHaveBeenCalledTimes(1);
+    expect(video.muted).toBe(false);
+  });
 });

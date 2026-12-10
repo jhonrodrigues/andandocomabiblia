@@ -24,7 +24,7 @@ async function put(url: string, body: unknown) {
   return res?.ok ? await res.json().catch(() => null) : null;
 }
 
-export function VideoPlayer({ source, title, date, dateIso, social, embedded = false }: { source: VideoSource; title: string; date: string; dateIso: string; social: VideoSocial; embedded?: boolean }) {
+export function VideoPlayer({ source, title, date, dateIso, social, embedded = false, active = true }: { source: VideoSource; title: string; date: string; dateIso: string; social: VideoSocial; embedded?: boolean; active?: boolean }) {
   const toast = useToast();
   const video = useRef<HTMLVideoElement>(null);
   const tapTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
@@ -50,15 +50,17 @@ export function VideoPlayer({ source, title, date, dateIso, social, embedded = f
   useEffect(() => {
     const el = video.current;
     if (!embedded || !playing || source.kind !== "local" || !el) return;
+    if (!active) { el.pause(); return; }
     let cancelled = false;
-    void startDailyVideo(el).then((result) => {
+    el.muted = false;
+    void startDailyVideo(el, () => !cancelled).then((result) => {
       if (cancelled) return;
       setMuted(result === "muted" || result === "blocked");
       setAutoplayBlocked(result === "blocked");
       if (result === "error") { setPlaying(false); setError(true); }
     });
-    return () => { cancelled = true; };
-  }, [embedded, playing, source.kind]);
+    return () => { cancelled = true; el.pause(); };
+  }, [embedded, playing, source.kind, active]);
 
   function resumeWithSound() {
     const el = video.current;
@@ -167,11 +169,12 @@ export function VideoPlayer({ source, title, date, dateIso, social, embedded = f
                 key={source.id}
                 ref={video}
                 src={`/api/video/${source.id}`}
+                poster={embedded ? "/assets/Foto_Biblia_Hero.jpg" : undefined}
                 data-fit={portrait ? "cover" : "contain"}
                 playsInline
                 autoPlay={!embedded}
                 loop
-                preload="auto"
+                preload={embedded && !active ? "metadata" : "auto"}
                 aria-label={title}
                 onLoadedMetadata={(e) => setPortrait(e.currentTarget.videoWidth <= e.currentTarget.videoHeight)}
                 onPlay={() => setPaused(false)}
