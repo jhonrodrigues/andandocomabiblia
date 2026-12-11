@@ -48,7 +48,7 @@ test("fluxo do plano, exploração livre e retorno ao versículo salvo @mobile",
     await expect(page.locator("#versiculo-2")).toBeInViewport();
     await page.goto("/plano");
     await page.getByRole("button", { name: "Próximo mês" }).click();
-    await expect(page.getByText("Nenhuma leitura publicada neste mês.")).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Fevereiro de 2027", exact: true })).toBeVisible();
     await page.getByRole("button", { name: "Mês anterior" }).click();
     await expect(page.getByRole("heading", { name: "Janeiro de 2027", exact: true })).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);

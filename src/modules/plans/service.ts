@@ -2,10 +2,11 @@ import "server-only";
 import { z } from "zod";
 import { Prisma, type RevisionStatus } from "@prisma/client";
 import { db } from "@/lib/db";
-import { HttpError, badRequest, notFound } from "@/lib/http";
+import { badRequest, notFound } from "@/lib/http";
 import { addDays, diffDays, fromDateOnly, isDateOnly, toDateOnly } from "@/lib/dates";
-import { formatChapterRef, getBookByOsis, isValidChapter, parseChapterLine, type ChapterRef } from "@/modules/bible/canon";
-import firstWeek from "./data/primeira-semana-2027.json";
+import { formatChapterRef, parseChapterLine, type ChapterRef } from "@/modules/bible/canon";
+import { CALENDARIO_2027 } from "./data/calendario-2027";
+import { parseFolheto } from "./folheto";
 import { parseCalendar, type ImportReport } from "./import";
 
 export interface PlanDayView {
@@ -222,37 +223,16 @@ export async function saveDraftDay(planId: string, input: z.infer<typeof saveDay
   });
 }
 
-const firstWeekSchema = z.object({
-  days: z.array(
-    z.object({
-      date: z.string().refine(isDateOnly),
-      chapters: z.array(z.object({ book: z.string(), chapter: z.number().int().positive() })).min(1),
-    }),
-  ),
-});
-
-/** Gera no rascunho as entradas da primeira semana a partir do calendário de referência da campanha. */
-export async function importFirstWeek(planId: string, actorId: string) {
-  const parsed = firstWeekSchema.parse(firstWeek);
-  const days = parsed.days.map((d) => ({
-    date: d.date,
-    refs: d.chapters.map((c) => {
-      const book = getBookByOsis(c.book);
-      if (!book || !isValidChapter(book.id, c.chapter)) {
-        throw new HttpError(500, "invalid_reference_data", `Calendário de referência inválido: ${c.book} ${c.chapter}`);
-      }
-      return { bookId: book.id, chapter: c.chapter };
-    }),
-  }));
-  return db.$transaction(async (tx) => {
-    const { plan, draft } = await ensureDraft(tx, planId, actorId);
-    for (const d of days) assertInPlanRange(plan, d.date);
-    for (const d of days) await replaceDay(tx, draft.id, d.date, d.refs);
-    await tx.auditLog.create({
-      data: { actorId, action: "plan.draft.import_first_week", entity: "ReadingPlan", entityId: planId, meta: { days: days.length } },
-    });
-    return { days: days.length };
-  });
+/**
+ * Carrega no rascunho o calendário de referência da campanha (folheto 2027), substituindo os dias do rascunho.
+ * Passa pela mesma validação da importação em lote e preserva as leituras já registradas pelos membros.
+ */
+export async function importReferenceCalendar(planId: string, actorId: string) {
+  const text = parseFolheto(CALENDARIO_2027)
+    .map((d) => [d.date, ...d.refs.map((r) => formatChapterRef(r.bookId, r.chapter))].join(";"))
+    .join("\n");
+  const { report } = await importCalendar(planId, { text, mode: "apply" }, actorId);
+  return { days: report.days.length };
 }
 
 export async function publishDraft(planId: string, actorId: string) {

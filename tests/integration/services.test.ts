@@ -31,7 +31,7 @@ const fake = (overrides: Partial<BibleProvider> = {}): BibleProvider => ({
 
 beforeAll(async () => {
   const plan = await getCurrentPublishedPlan();
-  if (!plan) throw new Error("Rode `npm run db:seed` com SEED_PUBLISH_FIRST_WEEK=true antes dos testes.");
+  if (!plan) throw new Error("Rode `npm run db:seed` com SEED_PUBLISH_PLAN=true antes dos testes.");
   const hash = await hashPassword("senha-de-teste-123");
   userA = (await db.user.create({ data: { email: `${TAG}-a@test.local`, name: `${TAG} A`, passwordHash: hash } })).id;
   userB = (await db.user.create({ data: { email: `${TAG}-b@test.local`, name: `${TAG} B`, passwordHash: hash } })).id;
@@ -44,9 +44,9 @@ afterAll(async () => {
 });
 
 describe("plano publicado", () => {
-  it("o membro vê a semana publicada com Gênesis 5, Gênesis 6 e Mateus 2 em 3 de janeiro", async () => {
+  it("o membro vê o ano publicado com Gênesis 5, Gênesis 6 e Mateus 2 em 3 de janeiro", async () => {
     const plan = await getCurrentPublishedPlan();
-    expect(plan!.days.map((d) => d.date)).toHaveLength(7);
+    expect(plan!.days.map((d) => d.date)).toHaveLength(365);
     const d3 = plan!.days.find((d) => d.date === DATE)!;
     expect(d3.chapters.map((c) => c.reference)).toEqual(["Gênesis 5", "Gênesis 6", "Mateus 2"]);
   });
@@ -57,7 +57,8 @@ describe("plano publicado", () => {
     await db.planRevisionChapter.create({ data: { revisionId: draft.id, date: fromDateOnly("2027-01-20"), position: 1, bookId: 1, chapter: 1 } });
     try {
       const view = await getCurrentPublishedPlan();
-      expect(view!.days.some((d) => d.date === "2027-01-20")).toBe(false);
+      // 20/jan publicado é Gn 41-42 · Mt 14; o Gênesis 1 do rascunho não pode aparecer.
+      expect(view!.days.find((d) => d.date === "2027-01-20")!.chapters.map((c) => c.reference)).not.toContain("Gênesis 1");
     } finally {
       await db.planRevision.delete({ where: { id: draft.id } });
     }

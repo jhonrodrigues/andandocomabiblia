@@ -16,15 +16,22 @@ test("fluxo completo: admin publica, membro lê, destaca, salva, conclui e recar
   const mobile = info.project.name === "mobile";
   await resetMember();
 
-  // 1. Administrador gera a primeira semana e publica.
+  // 1. Administrador carrega o calendário 2027 do folheto e publica.
   const adminCtx = await browser.newContext(info.project.use);
   const admin = await adminCtx.newPage();
   await loginAdminUi(admin, "admin");
   await admin.goto("/admin/planos");
-  await admin.getByRole("button", { name: "Gerar primeira semana" }).click();
-  await expect(admin.getByText(/Primeira semana gerada no rascunho/)).toBeVisible();
+  admin.once("dialog", (d) => d.accept()); // confirma substituir o rascunho quando já há dias
+  await admin.getByRole("button", { name: "Carregar calendário 2027" }).click();
+  await expect(admin.getByText(/Calendário 2027 carregado no rascunho \(365 dias\)/)).toBeVisible();
   await admin.getByRole("button", { name: "Publicar plano" }).click();
   await expect(admin.getByText(/Plano publicado/)).toBeVisible();
+  // Editor do dia: capítulos como etiquetas e sugestão de continuação (sem salvar).
+  await admin.getByLabel("Data da leitura").fill("2027-01-03");
+  const picked = admin.getByRole("list", { name: "Capítulos escolhidos, na ordem de leitura" });
+  await expect(picked.getByRole("button")).toHaveText(["Gênesis 5 ×", "Gênesis 6 ×", "Mateus 2 ×"]);
+  await picked.getByRole("button", { name: "Remover Mateus 2" }).click();
+  await expect(admin.getByRole("group", { name: "Continuar a sequência" }).getByRole("button")).toHaveText(["+ Mateus 2"]);
 
   // 2. Membro vê só os dias publicados e abre Gênesis 5, Gênesis 6 e Mateus 2 em 3 de janeiro.
   const memberCtx = await browser.newContext(info.project.use);
@@ -33,7 +40,7 @@ test("fluxo completo: admin publica, membro lê, destaca, salva, conclui e recar
   await member.goto("/leitura/2027-01-03");
   const names = await member.locator(".chapter .day-chapter-link b").allTextContents();
   expect(names).toEqual(["Gênesis 5", "Gênesis 6", "Mateus 2"]);
-  expect((await member.goto("/leitura/2027-01-20"))?.status()).toBe(404);
+  expect((await member.goto("/leitura/2028-01-20"))?.status()).toBe(404);
   await member.goto("/leitura/2027-01-03");
 
   // 3. Abre o capítulo no leitor interno e confere edição, referência e ordem dos versículos.

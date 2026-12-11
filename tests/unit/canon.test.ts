@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { BOOKS, formatChapterRef, getBookByOsis, isValidChapter, parseChapterLine } from "@/modules/bible/canon";
+import { BOOKS, isValidChapter, parseChapterLine } from "@/modules/bible/canon";
 import { formatDayTitle } from "@/modules/plans/format";
-import firstWeek from "@/modules/plans/data/primeira-semana-2027.json";
+import { CALENDARIO_2027 } from "@/modules/plans/data/calendario-2027";
+import { parseFolheto } from "@/modules/plans/folheto";
 
 describe("cânone", () => {
   it("tem 66 livros e 1189 capítulos", () => {
@@ -34,19 +35,8 @@ describe("cânone", () => {
     expect(parseChapterLine("Gênesis 6–5")).toBeNull();
   });
 
-  it("o calendário de referência só usa livros e capítulos válidos", () => {
-    for (const day of firstWeek.days) {
-      for (const c of day.chapters) {
-        const book = getBookByOsis(c.book);
-        expect(book, c.book).toBeDefined();
-        expect(isValidChapter(book!.id, c.chapter)).toBe(true);
-        expect(formatChapterRef(book!.id, c.chapter)).toBe(c.reference);
-      }
-    }
-  });
-
   it("agrupa o título do dia como no protótipo", () => {
-    const d3 = firstWeek.days[2].chapters.map((c) => ({ bookId: getBookByOsis(c.book)!.id, chapter: c.chapter }));
+    const d3 = parseFolheto(CALENDARIO_2027)[2].refs;
     expect(formatDayTitle(d3)).toBe("Gênesis 5–6 e Mateus 2");
   });
 });
