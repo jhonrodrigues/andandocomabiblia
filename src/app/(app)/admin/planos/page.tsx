@@ -5,7 +5,6 @@ import { PlanEditor } from "@/components/admin/PlanEditor";
 import { campaignToday } from "@/lib/campaign";
 import { longDate } from "@/lib/dates";
 import { requirePageCapability } from "@/modules/accounts/guards";
-import { formatChapterRef } from "@/modules/bible/canon";
 import { getAdminPlanDetail, listAdminPlans } from "@/modules/plans/service";
 
 export const metadata: Metadata = { title: "Planos de leitura" };
@@ -34,7 +33,7 @@ export default async function AdminPlans({ searchParams }: { searchParams: Promi
           days={detail.days.map((d) => ({
             date: d.date,
             label: longDate(d.date),
-            lines: d.chapters.map((c) => formatChapterRef(c.bookId, c.chapter)),
+            refs: d.chapters.map((c) => ({ bookId: c.bookId, chapter: c.chapter })),
           }))}
           initialDate={detail.days.find((d) => d.date === campaignToday())?.date ?? detail.days[0]?.date ?? chosen.startDate}
         />

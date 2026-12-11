@@ -13,7 +13,7 @@ import {
   attendanceReport, closeSession, confirmAttendance, openSession, operableSlots, renewSession,
 } from "@/modules/ebd/service";
 import { getAdminEntries, getPublished, saveContent } from "@/modules/content/service";
-import { getCurrentPublishedPlan, importCalendar, publishDraft } from "@/modules/plans/service";
+import { getCurrentPublishedPlan, importCalendar, importReferenceCalendar, publishDraft } from "@/modules/plans/service";
 import { markChapter, getMemberProgress } from "@/modules/reading/progress";
 import { sendDueReminders } from "@/modules/push/service";
 import { hit, reset } from "@/lib/rate-limit";
@@ -254,21 +254,25 @@ describe("importação de calendário preserva leituras", () => {
     const before = await getCurrentPublishedPlan();
     expect(before).not.toBeNull();
     await markChapter(u.m1.id, "2027-01-03", 1, 5);
-    const original = await db.planRevisionChapter.findMany({ where: { revisionId: plan.publishedRevisionId! } });
+    const day8 = (days: { date: string; chapters: unknown[] }[]) => days.find((d) => d.date === "2027-01-08")!.chapters.length;
+    const published8 = day8(before!.days);
 
-    const text = before!.days.map((d) => `${d.date};${d.chapters.map((c) => c.reference).join(";")}`).join("\n") + "\n2027-01-08;Mateus 6";
+    // Mesmo calendário com Mateus 6 acrescentado em 8/jan.
+    const text = before!.days
+      .map((d) => [d.date, ...d.chapters.map((c) => c.reference), ...(d.date === "2027-01-08" ? ["Mateus 6"] : [])].join(";"))
+      .join("\n");
     await expect(importCalendar(plan.id, { text: text + "\n2027-01-09;Livro Falso 1", mode: "apply" }, u.admin.id)).rejects.toMatchObject({ code: "import_has_errors" });
     const { report } = await importCalendar(plan.id, { text, mode: "apply" }, u.admin.id);
-    expect(report.days).toHaveLength(8);
+    expect(report.days).toHaveLength(365);
     // Rascunho não é visível ao membro.
-    expect((await getCurrentPublishedPlan())!.days).toHaveLength(7);
+    expect(day8((await getCurrentPublishedPlan())!.days)).toBe(published8);
     await publishDraft(plan.id, u.admin.id);
-    expect((await getCurrentPublishedPlan())!.days).toHaveLength(8);
+    expect(day8((await getCurrentPublishedPlan())!.days)).toBe(published8 + 1);
     expect((await getMemberProgress(u.m1.id, "2027-01-03"))!.stats.chaptersRead).toBe(1);
-    // Restaura a revisão original do plano de desenvolvimento.
-    const restoreText = original.map((c) => c).reduce<Record<string, string[]>>((acc, c) => { (acc[c.date.toISOString().slice(0, 10)] ??= []).push(`${c.bookId}`); return acc; }, {});
-    expect(Object.keys(restoreText)).toHaveLength(7);
-    await db.planRevisionChapter.deleteMany({ where: { date: fromDateOnly("2027-01-08"), revision: { planId: plan.id } } });
+    // Restaura o calendário do folheto no plano de desenvolvimento.
+    await importReferenceCalendar(plan.id, u.admin.id);
+    await publishDraft(plan.id, u.admin.id);
+    expect(day8((await getCurrentPublishedPlan())!.days)).toBe(published8);
   });
 });
 

@@ -21,7 +21,7 @@ test("leitor compacto, confirmação livre e ícone do atalho @mobile", async ({
     page.on("request", (request) => { if (request.url().includes("/api/bible/chapter?")) chapterRequests.push(request.url()); });
     await page.goto("/biblia");
     await expect(page.getByRole("link", { name: /Explorar a Bíblia/ })).toBeVisible();
-    await page.goto("/biblia/ler/John/3");
+    await page.goto("/biblia/ler/John/3?modo=livre"); // como o explorador: João 3 também está no plano anual
     await page.locator(".verse").first().waitFor();
     await expect(page.locator(".verses")).toHaveCSS("touch-action", "pan-y pinch-zoom");
     if (process.env.READING_MOTION_SCREENSHOTS === "1" && info.project.name === "desktop") await page.screenshot({ path: "/tmp/jb-browser-qa/reader-motion-desktop.png" });

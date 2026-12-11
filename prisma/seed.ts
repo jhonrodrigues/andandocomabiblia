@@ -1,10 +1,10 @@
-// Seed LOCAL de desenvolvimento: contas, edições de desenvolvimento e plano com a primeira semana.
+// Seed LOCAL de desenvolvimento: contas, edições de desenvolvimento e plano 2027 completo (folheto).
 // Credenciais vêm do ambiente (.env). Recusa rodar em produção.
 // Executar com: npm run db:seed   (usa --conditions=react-server para reaproveitar os serviços do servidor)
 import "dotenv/config";
 import { PrismaClient, type Role } from "@prisma/client";
 import { hashPassword } from "../src/modules/accounts/password";
-import { createPlan, importFirstWeek, publishDraft } from "../src/modules/plans/service";
+import { createPlan, importReferenceCalendar, publishDraft } from "../src/modules/plans/service";
 
 const db = new PrismaClient();
 
@@ -56,8 +56,10 @@ async function main() {
     plan = await createPlan({ title: "Andando com a Bíblia 2027", startDate: "2027-01-01" }, admin.id);
   }
 
-  if (process.env.SEED_PUBLISH_FIRST_WEEK === "true" && !plan.publishedRevisionId) {
-    await importFirstWeek(plan.id, admin.id);
+  // SEED_PUBLISH_FIRST_WEEK: nome antigo, mantido para .env existentes.
+  const publishPlan = (process.env.SEED_PUBLISH_PLAN ?? process.env.SEED_PUBLISH_FIRST_WEEK) === "true";
+  if (publishPlan && !plan.publishedRevisionId) {
+    await importReferenceCalendar(plan.id, admin.id);
     await publishDraft(plan.id, admin.id);
     plan = await db.readingPlan.findUniqueOrThrow({ where: { id: plan.id } });
   }

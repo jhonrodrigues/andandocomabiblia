@@ -18,7 +18,7 @@ npm run dev                   # http://localhost:3010
 ```
 
 Contas de desenvolvimento: e-mails e senhas vêm de `SEED_*` no `.env` (administrador, dois membros, coordenação). O seed recusa
-`NODE_ENV=production`. Com `SEED_PUBLISH_FIRST_WEEK=true` ele publica a semana de `referencias/calendario/Primeira_Semana_2027.json`.
+`NODE_ENV=production`. Com `SEED_PUBLISH_PLAN=true` ele publica o plano 2027 completo de `src/modules/plans/data/calendario-2027.ts` (texto do folheto).
 `CAMPAIGN_TODAY_OVERRIDE=2027-01-03` simula "hoje" fora de produção.
 
 ## Verificações
@@ -48,7 +48,7 @@ ADMIN_EMAIL='voce@exemplo.com' ADMIN_PASSWORD='senha-provisoria' ADMIN_NAME='Seu
 ```
 
 Cria/atualiza o administrador, a edição ARA e o plano em rascunho; é idempotente (rodar de novo com outra senha troca a senha).
-Depois, em **Planos → Gerar primeira semana → Publicar plano**. Não cria contas de desenvolvimento.
+Depois, em **Planos → Carregar calendário 2027 → Publicar plano**. Não cria contas de desenvolvimento.
 
 **Backup e restauração** (testados em round-trip local): `sh scripts/backup.sh arquivo.dump` e `sh scripts/restore.sh arquivo.dump`
 (veja os cabeçalhos dos scripts; a restauração usa `--clean`, então aponte para um banco vazio ou de teste). Programe o backup
