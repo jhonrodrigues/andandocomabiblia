@@ -31,6 +31,8 @@ model User {
   email        String   @unique // sempre minúsculo
   name         String
   passwordHash String
+  inpeaceId       String? @unique
+  inpeacePessoaId String? @unique
   roles        Role[]   @default([MEMBER])
   isActive     Boolean  @default(true)
   createdAt    DateTime @default(now())

@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { hashPassword } from "../../src/modules/accounts/password";
-import { db } from "./helpers";
+import { db, memberSession } from "./helpers";
 
 test("fluxo do plano, exploração livre e retorno ao versículo salvo @mobile", async ({ browser }, info) => {
   const email = `reading-flow-${Date.now()}-${info.project.name}@test.local`;
@@ -8,8 +8,7 @@ test("fluxo do plano, exploração livre e retorno ao versículo salvo @mobile",
   const user = await db.user.create({ data: { email, name: "Leitor", passwordHash: await hashPassword(password) } });
   const ctx = await browser.newContext({ ...info.project.use, baseURL: "http://localhost:3010" });
   try {
-    const login = await ctx.request.post("/api/auth/login", { data: { email, password }, headers: { origin: "http://localhost:3010" } });
-    expect(login.status()).toBe(200);
+    await memberSession(ctx, user.id);
     const page = await ctx.newPage();
     await page.goto("/");
     await page.getByRole("link", { name: "Ler agora" }).click();
