@@ -191,27 +191,16 @@ test("outro membro e anônimo não acessam os dados do primeiro membro", async (
   expect(status).not.toContain(process.env.BIBLE_API_TOKEN ?? "__sem_token__");
 });
 
-test("cadastro de membro, perfil e saída da conta", async ({ page }) => {
-  const email = `e2e-${Date.now()}@test.local`;
-  await page.setExtraHTTPHeaders({ "x-forwarded-for": `e2e-register-${Date.now()}` });
+test("cadastro antigo direciona para InPeace e sessão de membro pode sair", async ({ page }) => {
   await page.goto("/cadastro");
-  await page.getByLabel("Nome").fill("Teste E2E");
-  await page.getByLabel("E-mail").fill(email);
-  await page.getByLabel("Senha").fill("senha-forte-123");
-  await page.getByRole("button", { name: "Começar" }).click();
-  await page.waitForURL("http://localhost:3010/");
-  await expect(page.getByRole("heading", { level: 1 })).toContainText("Teste E2E");
+  await expect(page).toHaveURL("http://localhost:3010/entrar");
+  await expect(page.getByRole("button", { name: "Entrar com InPeace" })).toBeVisible();
+  await loginApi(page.context(), "member");
   await page.goto("/admin");
-  await expect(page).toHaveURL(new RegExp(`${adminBaseURL.replaceAll(".", "\\.")}\/entrar\\?next=`)); // auto-cadastro não cria sessão admin
+  await expect(page).toHaveURL(new RegExp(`${adminBaseURL.replaceAll(".", "\\.")}\/entrar\\?next=`));
   await page.goto("/perfil");
   await page.getByRole("button", { name: "Sair da conta" }).click();
   await page.waitForURL(/boas-vindas/);
-  await page.goto("/entrar");
-  await page.getByLabel("E-mail").fill(email);
-  await page.getByLabel("Senha").fill("errada-errada");
-  await page.getByRole("button", { name: "Entrar" }).click();
-  await expect(page.locator(".form-error")).toContainText("incorretos");
-  await db.user.deleteMany({ where: { email } });
 });
 
 test("erro da fonte bíblica mostra estado de erro com nova tentativa", async ({ browser }) => {

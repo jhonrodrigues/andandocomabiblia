@@ -1,6 +1,7 @@
 import "dotenv/config";
 import { PrismaClient } from "@prisma/client";
 import type { BrowserContext, Page } from "@playwright/test";
+import { createHash, randomBytes } from "node:crypto";
 
 export const db = new PrismaClient();
 export const adminBaseURL = process.env.ADMIN_URL ?? "http://admin.localhost:3010";
@@ -12,11 +13,8 @@ export const creds = {
   coordinator: { email: process.env.SEED_COORDINATOR_EMAIL!, password: process.env.SEED_COORDINATOR_PASSWORD! },
 };
 export async function loginUi(page: Page, who: keyof typeof creds) {
-  await page.goto("/entrar");
-  await page.getByLabel("E-mail").fill(creds[who].email);
-  await page.getByLabel("Senha").fill(creds[who].password);
-  await page.getByRole("button", { name: "Entrar" }).click();
-  await page.waitForURL("http://localhost:3010/");
+  await loginApi(page.context(), who);
+  await page.goto("/");
 }
 
 export async function loginAdminUi(page: Page, who: keyof typeof creds) {
@@ -28,8 +26,15 @@ export async function loginAdminUi(page: Page, who: keyof typeof creds) {
 }
 
 export async function loginApi(ctx: BrowserContext, who: keyof typeof creds) {
-  const res = await ctx.request.post("/api/auth/login", { data: creds[who], headers: { origin: "http://localhost:3010" } });
-  if (!res.ok()) throw new Error(`login ${who}: ${res.status()}`);
+  const user = await db.user.findUniqueOrThrow({ where: { email: creds[who].email.toLowerCase() } });
+  await memberSession(ctx, user.id);
+}
+
+// Sessão de fixture: fluxos de leitura não dependem da API InPeace externa.
+export async function memberSession(ctx: BrowserContext, userId: string) {
+  const token = randomBytes(32).toString("base64url");
+  await db.session.create({ data: { userId, tokenHash: createHash("sha256").update(token).digest("hex"), surface: "MEMBER", expiresAt: new Date(Date.now() + 3600_000) } });
+  await ctx.addCookies([{ name: "acb_session", value: token, url: "http://localhost:3010", httpOnly: true, sameSite: "Lax" }]);
 }
 
 export async function loginAdminApi(ctx: BrowserContext, who: keyof typeof creds) {

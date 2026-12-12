@@ -37,7 +37,13 @@ Contas de desenvolvimento: e-mails e senhas vêm de `SEED_*` no `.env` (administ
 Variáveis do app: veja `.env.example` (`DATABASE_URL`, `APP_URL`, `ADMIN_URL`, `BIBLE_API_*`, `VAPID_*`, `CRON_SECRET`).
 Configure **dois domínios HTTPS** apontando para o mesmo serviço e porta 3010: `APP_URL` para membros e `ADMIN_URL` para a equipe, por exemplo `https://app.exemplo.org` e `https://admin.exemplo.org`. O proxy de entrada deve preservar o cabeçalho `Host` original. O portal fica indisponível se `ADMIN_URL` estiver ausente, inválida ou igual a `APP_URL`.
 
-O portal usa as mesmas contas, com sessão e login independentes; só perfis autorizados entram. Sessões antigas do app continuam válidas, mas não autenticam no portal. Links antigos `/admin/...` no host do app redirecionam ao portal. O QR da EBD sempre aponta para `APP_URL`. Verifique os dois domínios e o QR após configurar o ambiente; antes de migrar, retenha backup do banco e imagem anterior para reversão.
+### Entrada com InPeace
+
+Configure `LAGOINHA_API_KEY` como segredo do servidor e aplique as migrações antes de habilitar a integração. Configure o proxy de entrada para **descartar qualquer `X-Real-IP` recebido do cliente e substituir pelo IP real**; impeça acesso direto à aplicação que contorne esse proxy. Só então defina `INPEACE_TRUST_REAL_IP=true`. Sem chave ou IP válido, a entrada de membros fica indisponível. O portal administrativo mantém login local separado. A migração encerra as sessões de membro anteriores; as sessões administrativas são preservadas.
+
+O servidor autentica na API externa e cria uma sessão local; senha e token externo não são armazenados. O identificador `id_inpeace` é usado para reconhecer a conta, inclusive quando `pessoa_id` ainda não estiver disponível; este é preenchido em um login posterior. Uma conta local já existente com o mesmo e-mail não é vinculada automaticamente; a equipe deve resolver o conflito antes do primeiro acesso. A criação de contas respeita a configuração de cadastro aberto. Contas InPeace recebem apenas o perfil de membro na criação; o status de carteirinha da API não concede privilégios administrativos. Cadastro e recuperação de senha InPeace são feitos no próprio InPeace. O status 401 da API pode indicar credenciais ou chave inválidas; verifique a configuração se o problema afetar todos os usuários.
+
+O portal usa sessão e login independentes; só perfis autorizados entram. Sessões do app não autenticam no portal. Links antigos `/admin/...` no host do app redirecionam ao portal. O QR da EBD sempre aponta para `APP_URL`. Verifique os dois domínios e o QR após configurar o ambiente; antes de migrar, retenha backup do banco e imagem anterior para reversão.
 
 Localmente use `APP_URL=http://localhost:3010` e `ADMIN_URL=http://admin.localhost:3010`. Em produção não use HTTP, caminhos ou credenciais embutidas nessas URLs.
 

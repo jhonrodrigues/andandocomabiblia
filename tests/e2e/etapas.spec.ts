@@ -1,6 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
-import { adminBaseURL, creds, db, loginAdminApi, loginAdminUi, loginApi, resetMember } from "./helpers";
+import { adminBaseURL, db, loginAdminApi, loginAdminUi, loginApi, resetMember } from "./helpers";
 import { hashPassword } from "../../src/modules/accounts/password";
 
 const D = "2100-06-06";
@@ -38,9 +38,9 @@ test("EBD: admin gera QR, membro entra pelo link, confirma; repetir, renovar e e
   const member = await memberCtx.newPage();
   await member.goto(path);
   await expect(member).toHaveURL(/\/entrar\?next=%2Febd%2Fpresenca%2F/);
-  await member.getByLabel("E-mail").fill(creds.member.email);
-  await member.getByLabel("Senha").fill(creds.member.password);
-  await member.getByRole("button", { name: "Entrar" }).click();
+  await expect(member.getByRole("button", { name: "Entrar com InPeace" })).toBeVisible();
+  await loginApi(memberCtx, "member");
+  await member.goto(path);
   await expect(member).toHaveURL(new RegExp(`${path}$`));
   await expect(member.getByText("Estudo e2e")).toBeVisible();
   await member.getByRole("button", { name: "Confirmar presença" }).click();
@@ -186,21 +186,6 @@ test("acessos: admin redefine senha e gerencia perfis; conexão da Bíblia", asy
 
   const ctx = await browser.newContext();
   const page = await ctx.newPage();
-  await page.goto("/entrar");
-  await page.getByLabel("E-mail").fill(email);
-  await page.getByLabel("Senha").fill("senha-original-1");
-  await page.getByRole("button", { name: "Entrar" }).click();
-  await expect(page.locator(".form-error")).toContainText("incorretos");
-  await page.getByLabel("Senha").fill(temp);
-  await page.getByRole("button", { name: "Entrar" }).click();
-  await page.waitForURL("http://localhost:3010/");
-  // Troca a própria senha.
-  await page.goto("/perfil");
-  await page.getByLabel("Senha atual").fill(temp);
-  await page.getByLabel("Nova senha").fill("senha-nova-12345");
-  await page.getByRole("button", { name: "Salvar nova senha" }).click();
-  await expect(page.getByText(/Senha atualizada/)).toBeVisible();
-
   // Perfis: dá perfil de Coordenação.
   await admin.getByRole("button", { name: "Perfis de Pessoa Teste" }).click();
   await admin.getByLabel("Coordenação").check();
@@ -208,7 +193,7 @@ test("acessos: admin redefine senha e gerencia perfis; conexão da Bíblia", asy
   await expect(admin.getByText("Perfis atualizados.")).toBeVisible();
   await page.goto(`${adminBaseURL}/entrar`);
   await page.getByLabel("E-mail").fill(email);
-  await page.getByLabel("Senha").fill("senha-nova-12345");
+  await page.getByLabel("Senha").fill(temp);
   await page.getByRole("button", { name: "Entrar no portal" }).click();
   await page.waitForURL(`${adminBaseURL}/`);
   await page.goto(`${adminBaseURL}/membros`);

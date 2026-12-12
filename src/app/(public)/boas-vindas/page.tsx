@@ -12,11 +12,8 @@ export default function WelcomePage() {
       <h1 className="space">Um ano caminhando pela Palavra</h1>
       <p className="space">Acompanhe a leitura da igreja, assista à reflexão do dia e estude com a gente na EBD.</p>
       <div className="actions">
-        <LinkButton href="/cadastro" icon="arrow">
-          Começar a jornada
-        </LinkButton>
-        <LinkButton href="/entrar" kind="secondary">
-          Já tenho conta
+        <LinkButton href="/entrar" icon="arrow">
+          Entrar com InPeace
         </LinkButton>
       </div>
     </section>

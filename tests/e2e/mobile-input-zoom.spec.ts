@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { db } from "./helpers";
+import { db, memberSession } from "./helpers";
 import { hashPassword } from "../../src/modules/accounts/password";
 
 test("campos de digitação em páginas reais usam fonte mínima de 16px no mobile @mobile", async ({ browser }, testInfo) => {
@@ -14,8 +14,7 @@ test("campos de digitação em páginas reais usam fonte mínima de 16px no mobi
     const emailInput = page.getByLabel("E-mail");
     expect(await emailInput.evaluate((el) => getComputedStyle(el).fontSize)).toBe("16px");
 
-    const login = await ctx.request.post("/api/auth/login", { data: { email, password }, headers: { origin: "http://localhost:3010" } });
-    expect(login.status()).toBe(200);
+    await memberSession(ctx, user.id);
     await page.goto("/biblia/ler/John/3");
     await page.locator(".verse").first().waitFor();
 

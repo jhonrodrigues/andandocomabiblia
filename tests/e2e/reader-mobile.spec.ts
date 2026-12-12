@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { db } from "./helpers";
+import { db, memberSession } from "./helpers";
 import { hashPassword } from "../../src/modules/accounts/password";
 
 test("leitor compacto, confirmação livre e ícone do atalho @mobile", async ({ browser }, info) => {
@@ -14,8 +14,7 @@ test("leitor compacto, confirmação livre e ícone do atalho @mobile", async ({
     expect(data.display).toBe("standalone");
     expect(data.icons.map((i: { sizes: string }) => i.sizes)).toEqual(["192x192", "512x512"]);
     expect((await ctx.request.get(data.icons[0].src)).status()).toBe(200);
-    const login = await ctx.request.post("/api/auth/login", { data: { email, password }, headers: { origin: "http://localhost:3010" } });
-    expect(login.status()).toBe(200);
+    await memberSession(ctx, user.id);
     const page = await ctx.newPage();
     const chapterRequests: string[] = [];
     page.on("request", (request) => { if (request.url().includes("/api/bible/chapter?")) chapterRequests.push(request.url()); });

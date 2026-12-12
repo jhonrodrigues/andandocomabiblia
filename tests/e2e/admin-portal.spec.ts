@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { creds, db, loginAdminUi } from "./helpers";
+import { creds, db, loginAdminUi, loginApi } from "./helpers";
 import { hashPassword } from "../../src/modules/accounts/password";
 
 const APP = "http://localhost:3010";
@@ -32,10 +32,9 @@ test("admin host exige login; app-host legado /admin redireciona para o portal",
   await unknown.close();
 });
 
-test("mesmas credenciais abrem superfícies distintas com cookies de sessão isolados", async ({ browser }) => {
+test("sessões de membro e administração ficam isoladas", async ({ browser }) => {
   const ctx = await browser.newContext();
-  const appLogin = await ctx.request.post(`${APP}/api/auth/login`, { data: creds.admin, headers: ORIGIN_APP });
-  expect(appLogin.status()).toBe(200);
+  await loginApi(ctx, "admin");
   const appCookie = (await ctx.cookies(APP)).find((c) => c.name === "acb_session");
   expect(appCookie).toBeDefined();
   expect((await ctx.cookies(ADMIN)).find((c) => c.name === "acb_admin_session")).toBeUndefined();
@@ -70,17 +69,16 @@ test("mesmas credenciais abrem superfícies distintas com cookies de sessão iso
   await ctx.close();
 });
 
-test("cadastro público nunca cria sessão administrativa", async ({ browser }) => {
+test("cadastro local não cria sessão administrativa", async ({ browser }) => {
   const ctx = await browser.newContext();
   const email = `portal-member-${Date.now()}@test.local`;
   const memberSignup = await ctx.request.post(`${APP}/api/auth/register`, {
     data: { name: "Membro Portal", email, password: "senha-forte-portal-123" },
     headers: { ...ORIGIN_APP, "x-forwarded-for": `portal-test-${Date.now()}` },
   });
-  expect(memberSignup.status()).toBe(201);
+  expect(memberSignup.status()).toBe(410);
   expect((await ctx.cookies(ADMIN)).find((c) => c.name === "acb_admin_session")).toBeUndefined();
   expect((await ctx.request.get(`${ADMIN}/api/admin/plans`)).status()).toBe(401);
-  await db.user.deleteMany({ where: { email } });
   await ctx.close();
 });
 
@@ -100,11 +98,7 @@ test("portal tem menu próprio, links diretos e seção ativa; membro não vê m
   const nav = info.project.name === "mobile" ? page.locator(".portal-mobile-drawer") : page.locator(".portal-rail");
   if (info.project.name === "mobile") await page.getByLabel("Abrir navegação do portal").click();
   await expect(nav.getByRole("link", { name: "EBD", exact: true })).toHaveAttribute("aria-current", "page");
-  await page.goto(`${APP}/entrar`);
-  await page.getByLabel("E-mail").fill(creds.admin.email);
-  await page.getByLabel("Senha").fill(creds.admin.password);
-  await page.getByRole("button", { name: "Entrar", exact: true }).click();
-  await page.waitForURL(`${APP}/`);
+  await loginApi(ctx, "admin");
   await page.goto(`${APP}/perfil`);
   await expect(page.getByRole("link", { name: /Painel administrativo/ })).toHaveCount(0);
   await ctx.close();

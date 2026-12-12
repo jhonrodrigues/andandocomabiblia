@@ -34,12 +34,13 @@ export function proxy(req: NextRequest) {
   if (surface === "APP") {
     // Never serve the portal's internal routes or admin API on the member host.
     if (pathname === "/portal-entrar" || pathname.startsWith("/api/admin")) return hidden();
+    if (pathname === "/cadastro") return NextResponse.redirect(new URL(`/entrar${search}`, req.url));
     if (pathname === "/admin" || pathname.startsWith("/admin/")) {
       const cleanPath = pathname === "/admin" ? "/" : pathname.slice("/admin".length);
       const destination = adminTarget(req, cleanPath);
       return destination ? NextResponse.redirect(destination, 307) : hidden();
     }
-    if (!pathname.startsWith("/api/") && !["/boas-vindas", "/entrar", "/cadastro"].includes(pathname) && !req.cookies.has("acb_session")) {
+    if (!pathname.startsWith("/api/") && !["/boas-vindas", "/entrar", "/inpeace"].includes(pathname) && !req.cookies.has("acb_session")) {
       const login = new URL(pathname === "/" ? "/boas-vindas" : "/entrar", req.url);
       if (pathname !== "/") login.searchParams.set("next", `${pathname}${search}`);
       return NextResponse.redirect(login, 307);
