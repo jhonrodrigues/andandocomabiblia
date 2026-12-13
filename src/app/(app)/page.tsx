@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { LinkButton, ProgressCard, RoundLink, Tile } from "@/components/ui/primitives";
-import { PushPrompt } from "@/components/ui/PushPrompt";
+import { AppPrompt } from "@/components/ui/AppPrompt";
 import { campaignToday } from "@/lib/campaign";
 import { greeting } from "@/lib/greeting";
 import { requirePageUser } from "@/modules/accounts/guards";
@@ -26,7 +26,7 @@ export default async function HomePage() {
 
   return (
     <>
-      <PushPrompt />
+      <AppPrompt />
       <section className="welcome">
         <h1>
           {greeting()}, {user.name}!

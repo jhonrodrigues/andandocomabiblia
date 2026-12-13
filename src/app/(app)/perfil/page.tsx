@@ -18,6 +18,7 @@ export default async function ProfilePage() {
         <Tile href="/biblia/salvos" title="Versículos salvos" detail="Seus versículos e notas" icon="save" variant="row" />
         <Tile href="/video/salvos" title="Vídeos salvos" detail="Vídeos do dia que você guardou" icon="play" variant="row" />
         <Tile href="/perfil/lembretes" title="Lembrete diário" detail="Escolha seu horário" icon="bell" variant="row" />
+        <Tile href="/perfil/instalar" title="Instalar app" detail="Abra direto da tela inicial" icon="home" variant="row" />
       </div>
       <div className="actions space">
         <LogoutButton />
