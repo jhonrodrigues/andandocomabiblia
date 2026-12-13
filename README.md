@@ -69,6 +69,9 @@ Avisos avulsos e programados: painel **Notificações** (Administrador e Conteú
 
 ## API da Bíblia
 
+**Edições ativas: 17 versões em português (NVI é a padrão), com texto local em `data/bible/`** (`sourceId` `local:<versão>`), sem API externa nem
+variável de ambiente; a migração as cria. Direitos: ver `data/bible/LEIA-ME.md`. O que segue vale só para edições via API.
+
 Camada dedicada em `src/integrations/bible/`; regras em `src/modules/bible/`. O token só existe em variáveis do servidor
 (`BIBLE_API_*`, sem `NEXT_PUBLIC_`) e nunca vai ao navegador, aos logs ou ao painel. O adaptador `bolls-compatible` segue
 `/get-books/{ed}/` e `/get-chapter/{ed}/{livro}/{cap}/` e foi exercitado contra o Bolls (`https://bolls.life`, sem token) a partir do

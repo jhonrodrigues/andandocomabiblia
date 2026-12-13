@@ -1,6 +1,7 @@
 import "server-only";
 import { env } from "@/lib/env";
 import { BollsCompatibleProvider } from "./bolls-provider";
+import { LOCAL_PREFIX, localProvider } from "./local-provider";
 import { BibleProviderError, type BibleProvider, type ProviderStatus } from "./types";
 
 export * from "./types";
@@ -14,9 +15,10 @@ export function setBibleProviderForTests(provider: BibleProvider | null | undefi
   override = provider;
 }
 
-export function getBibleProvider(): BibleProvider {
+export function getBibleProvider(sourceId?: string): BibleProvider {
   if (override) return override;
   if (override === null) throw new BibleProviderError("not_configured", "A integração com a API bíblica não está configurada.");
+  if (sourceId?.startsWith(LOCAL_PREFIX)) return localProvider;
   const e = env();
   const providerId = e.BIBLE_API_PROVIDER?.trim();
   const baseUrl = e.BIBLE_API_BASE_URL?.trim();

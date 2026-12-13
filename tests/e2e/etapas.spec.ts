@@ -125,7 +125,7 @@ test("conteúdo diário: admin publica devocional, vídeo e versículo; membro v
   const verse = admin.locator("#daily-verse");
   await verse.getByLabel("Referência bíblica").fill("Salmos 119:105");
   await verse.getByLabel("Texto do versículo").fill("Lâmpada para os meus pés é tua palavra, e luz para o meu caminho.");
-  await verse.getByLabel("Edição do texto").selectOption("ARA");
+  await verse.getByLabel("Edição do texto").selectOption("NVI");
   await verse.getByRole("button", { name: "Publicar" }).click();
   await expect(admin.getByText("Conteúdo publicado.")).toBeVisible();
 
@@ -149,7 +149,7 @@ test("conteúdo diário: admin publica devocional, vídeo e versículo; membro v
   await expect(member.locator("iframe[title='Vídeo de teste']")).toHaveAttribute("src", /playsinline=1/);
   await expect(member.getByRole("link", { name: /Abrir direto no YouTube/ })).toHaveAttribute("href", /watch\?v=M7lc1UVf-VE/);
   await member.goto("/");
-  await expect(member.locator(".verse-mini")).toContainText("Salmos 119:105 (ARA)");
+  await expect(member.locator(".verse-mini")).toContainText("Salmos 119:105 (NVI)");
   await member.goto("/versiculo");
   const [download] = await Promise.all([member.waitForEvent("download"), member.getByRole("button", { name: "Baixar PNG" }).click()]);
   expect(download.suggestedFilename()).toBe("versiculo-do-dia.png");
@@ -201,10 +201,10 @@ test("acessos: admin redefine senha e gerencia perfis; conexão da Bíblia", asy
   await page.goto(`${adminBaseURL}/planos`);
   await expect(page).toHaveURL(`${adminBaseURL}/`); // coordenação não gerencia planos
 
-  // Teste de conexão da fonte bíblica (servidor de teste local).
+  // Teste de conexão da fonte bíblica (edição padrão, texto local).
   await admin.goto("/admin");
   await admin.getByRole("button", { name: "Testar conexão" }).click();
-  await expect(admin.locator("#bible-check")).toContainText("servidor de teste");
+  await expect(admin.locator("#bible-check")).toContainText("66 livros");
 
   await db.user.deleteMany({ where: { email } });
   await adminCtx.close();

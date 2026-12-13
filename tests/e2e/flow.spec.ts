@@ -49,7 +49,7 @@ test("fluxo completo: admin publica, membro lê, destaca, salva, conclui e recar
   await expect(member.getByRole("heading", { name: "Gênesis 5", level: 2 })).toBeVisible();
   const verseNums = await member.locator(".verse .vnum").allTextContents();
   expect(verseNums.slice(0, 3)).toEqual(["1", "2", "3"]);
-  await expect(member.getByText("Texto de teste local")).toBeVisible(); // aviso: texto simulado
+  await expect(member.locator(".reader-title small")).toContainText("NVI");
 
   // 4. Destaca o versículo 1 (rosa) e salva o 2 com nota.
   await member.locator(".verse").nth(0).click();
@@ -73,13 +73,13 @@ test("fluxo completo: admin publica, membro lê, destaca, salva, conclui e recar
   await expect(member.getByRole("button", { name: "Desmarcar capítulo" })).toBeVisible();
 
   // 6. Troca de edição, de fonte e retomada.
-  await member.getByLabel("Edição").selectOption("NAA");
-  await expect(member).toHaveURL(/ed=NAA/);
+  await member.getByLabel(/^Edição/).selectOption("ACF");
+  await expect(member).toHaveURL(/ed=ACF/);
   await member.waitForSelector(".verse");
-  await expect(member.locator(".reader-title small")).toContainText("NAA");
+  await expect(member.locator(".reader-title small")).toContainText("ACF");
   await member.getByRole("button", { name: "Aumentar fonte" }).click();
   const saved = member.waitForResponse((r) => r.url().includes("/api/reader/position") && r.request().method() === "PUT" && r.url().length > 0, { timeout: 15000 });
-  await member.getByLabel("Livro").selectOption({ label: "João" });
+  await member.getByLabel(/^Livro/).selectOption({ label: "João" });
   await member.waitForSelector(".verse");
   await saved;
   await member.goto("/biblia");
@@ -101,7 +101,7 @@ test("fluxo completo: admin publica, membro lê, destaca, salva, conclui e recar
 
   // 8. Salvos agrupados por livro, com a nota.
   await member.goto("/biblia/salvos");
-  await expect(member.getByText("Gênesis 5:2 (ARA)")).toBeVisible();
+  await expect(member.getByText("Gênesis 5:2 (NVI)")).toBeVisible();
   await expect(member.getByText("Nota do teste e2e")).toBeVisible();
 
   // 9. Administrador vê o progresso do membro.
@@ -127,14 +127,14 @@ test("outro membro e anônimo não acessam os dados do primeiro membro", async (
   const user = await resetMember();
   await db.verseHighlight.create({ data: { userId: user.id, bookId: 1, chapter: 5, verse: 1, color: "rose" } });
   const saved = await db.savedVerse.create({
-    data: { userId: user.id, bookId: 1, chapter: 5, verse: 2, editionCode: "ARA", reference: "Gênesis 5:2 (ARA)", verseText: "privado", note: "segredo" },
+    data: { userId: user.id, bookId: 1, chapter: 5, verse: 2, editionCode: "NVI", reference: "Gênesis 5:2 (NVI)", verseText: "privado", note: "segredo" },
   });
   const plan = await db.readingPlan.findFirstOrThrow({ where: { isCurrent: true } });
   await db.readingProgress.create({ data: { userId: user.id, planId: plan.id, date: new Date("2027-01-03T00:00:00Z"), bookId: 1, chapter: 5 } });
 
   // Anônimo: 401 nas APIs e redirecionamento nas páginas.
   const anon = await playwright.request.newContext({ baseURL });
-  for (const url of ["/api/progress", "/api/reader/saved", "/api/reader/highlights?bookId=1&chapter=5", "/api/reader/position", "/api/bible/chapter?edition=ARA&book=1&chapter=5"]) {
+  for (const url of ["/api/progress", "/api/reader/saved", "/api/reader/highlights?bookId=1&chapter=5", "/api/reader/position", "/api/bible/chapter?edition=NVI&book=1&chapter=5"]) {
     expect((await anon.get(url)).status(), url).toBe(401);
   }
   for (const url of ["/api/admin/members", `/api/admin/members/${user.id}`, "/api/admin/plans"]) {

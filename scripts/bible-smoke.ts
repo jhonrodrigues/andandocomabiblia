@@ -10,7 +10,7 @@ async function main() {
     process.exit(2);
   }
   const edition = process.argv[2] ?? "ARA";
-  const provider = getBibleProvider();
+  const provider = getBibleProvider(edition);
   console.log(`Provedor: ${provider.id} @ ${status.baseUrlHost} · token ${status.authConfigured ? "configurado" : "ausente"}`);
   try {
     const books = await provider.listBooks(edition);

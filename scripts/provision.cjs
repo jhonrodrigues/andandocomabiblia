@@ -1,5 +1,5 @@
 /* eslint-disable @typescript-eslint/no-require-imports -- script CommonJS para rodar com node puro dentro da imagem */
-// Provisionamento de produção (idempotente): cria/atualiza o administrador, a edição ARA e o plano em rascunho.
+// Provisionamento de produção (idempotente): cria/atualiza o administrador e o plano em rascunho.
 // Uso: ADMIN_EMAIL=... ADMIN_PASSWORD=... [ADMIN_NAME=...] node scripts/provision.cjs
 // Rodar de novo com outra ADMIN_PASSWORD troca a senha do mesmo e-mail. Não cria contas de desenvolvimento.
 const { PrismaClient } = require("@prisma/client");
@@ -18,11 +18,6 @@ const { promisify } = require("node:util");
     where: { email },
     create: { email, name, passwordHash, roles: ["MEMBER", "ADMIN"] },
     update: { name, passwordHash, roles: ["MEMBER", "ADMIN"], isActive: true },
-  });
-  await db.bibleEdition.upsert({
-    where: { code: "ARA" },
-    create: { code: "ARA", name: "Almeida Revista e Atualizada", sourceId: "ARA", isActive: true, isDefault: true, sourceNote: "Autorização de uso pendente de confirmação." },
-    update: {},
   });
   let plan = await db.readingPlan.findUnique({ where: { slug: "andando-com-a-biblia-2027" } });
   if (!plan) {

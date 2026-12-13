@@ -88,7 +88,7 @@ export async function testConnection(actorId: string): Promise<ConnectionCheck> 
   let result: ConnectionCheck;
   try {
     if (!edition) throw new BibleProviderError("not_found", "Nenhuma edição cadastrada para testar.");
-    const provider = getBibleProvider();
+    const provider = getBibleProvider(edition.sourceId);
     const t0 = Date.now();
     const books = await provider.listBooks(edition.sourceId);
     const verses = await provider.getChapter(edition.sourceId, 1, 1);

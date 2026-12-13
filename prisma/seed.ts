@@ -36,21 +36,7 @@ async function main() {
   const member2 = await upsertUser("SEED_MEMBER2", ["MEMBER"]);
   await upsertUser("SEED_COORDINATOR", ["MEMBER", "COORDINATOR"]);
 
-  // Edições de DESENVOLVIMENTO. A autorização de uso ainda precisa ser confirmada pelo responsável;
-  // o catálogo editorial definitivo é entregue na Etapa 3.
-  const sourceNote = "Edição de desenvolvimento. Autorização de uso pendente de confirmação.";
-  await db.bibleEdition.upsert({
-    where: { code: "ARA" },
-    create: { code: "ARA", name: "Almeida Revista e Atualizada", sourceId: "ARA", isActive: true, isDefault: true, sourceNote },
-    update: {},
-  });
-  // NAA no lugar da NVI: o Bolls bloqueia o texto da NVI, então ela não serve nem para desenvolvimento.
-  await db.bibleEdition.upsert({
-    where: { code: "NAA" },
-    create: { code: "NAA", name: "Nova Almeida Atualizada", sourceId: "NAA", isActive: true, isDefault: false, sourceNote },
-    update: {},
-  });
-
+  // As edições da Bíblia (texto local) vêm da migração 20261213200000_local_bible_editions.
   let plan = await db.readingPlan.findUnique({ where: { slug: "andando-com-a-biblia-2027" } });
   if (!plan) {
     plan = await createPlan({ title: "Andando com a Bíblia 2027", startDate: "2027-01-01" }, admin.id);

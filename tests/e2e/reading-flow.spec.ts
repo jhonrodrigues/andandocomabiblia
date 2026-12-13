@@ -32,7 +32,7 @@ test("fluxo do plano, exploração livre e retorno ao versículo salvo @mobile",
     await page.goto("/biblia");
     await expect(page.getByRole("link", { name: /Versículos salvos/ })).toBeVisible();
     await page.getByRole("link", { name: /Explorar a Bíblia/ }).click();
-    await page.getByLabel("Livro").selectOption({ label: "Gênesis" });
+    await page.getByLabel(/^Livro/).selectOption({ label: "Gênesis" });
     await page.getByLabel("Capítulo").selectOption("5");
     await page.getByRole("button", { name: "Abrir capítulo" }).click();
     await expect(page).toHaveURL(/modo=livre/);

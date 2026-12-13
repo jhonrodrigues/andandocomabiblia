@@ -45,8 +45,8 @@ test("leitor compacto, confirmação livre e ícone do atalho @mobile", async ({
     await page.getByLabel("Nota (opcional)").fill("Nota de teste");
     await page.getByRole("dialog").getByRole("button", { name: "Salvar", exact: true }).click();
     await expect(page.getByRole("region", { name: "Ações para os versículos selecionados" })).toHaveCount(0);
-    await expect(page.getByLabel("Edição")).toBeVisible();
-    await expect(page.getByLabel("Livro")).toBeVisible();
+    await expect(page.getByLabel(/^Edição/)).toBeVisible();
+    await expect(page.getByLabel(/^Livro/)).toBeVisible();
     await expect(page.getByLabel("Capítulo", { exact: true })).toBeVisible();
     await page.getByRole("button", { name: "Marcar como lido" }).click();
     await expect(page.getByRole("button", { name: "Desmarcar capítulo" })).toBeVisible();

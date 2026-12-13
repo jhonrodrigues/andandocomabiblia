@@ -91,7 +91,7 @@ export async function getChapter(editionCode: string, bookId: number, chapter: n
   const edition = await db.bibleEdition.findFirst({ where: { code: editionCode, isActive: true } });
   if (!edition) throw new EditionUnavailableError();
 
-  const provider = getBibleProvider(); // lança not_configured quando não houver integração
+  const provider = getBibleProvider(edition.sourceId); // lança not_configured quando não houver integração
 
   let verses: CachedVerses | null = null;
   let cached = false;

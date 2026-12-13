@@ -11,7 +11,9 @@ export function normalizeVerseText(raw: string): string {
     .replace(/<br\s*\/?>/gi, " ")
     .replace(/<[^>]+>/g, "")
     .replace(/&(?:amp|lt|gt|quot|apos|nbsp|#39);/g, (m) => ENTITIES[m] ?? m)
+    .replace(/&#x([0-9a-f]+);/gi, (_, n) => String.fromCodePoint(parseInt(n, 16)))
     .replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(Number(n)))
     .replace(/\s+/g, " ")
+    .replace(/ (?=[,;:!?]|\.(?!\.))/g, "") // sobra da coleta: "Senhor ."
     .trim();
 }
