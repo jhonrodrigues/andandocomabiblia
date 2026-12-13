@@ -297,7 +297,9 @@ body:has(.video-immersive) .toast{z-index:100;top:calc(68px + env(safe-area-inse
 .portal-logout{min-height:38px;padding:7px 12px;border:1px solid var(--line);border-radius:999px;background:var(--cream);font:inherit;font-size:13px;font-weight:700;cursor:pointer}
 .portal-logout:hover{background:var(--peach)}
 .portal-main{width:100%;max-width:none;margin:0;padding:29px 32px 38px;flex:1;outline:none!important}
-.portal-main>.admin-head,.portal-main>.admin-nav{max-width:1480px}
+.portal-main > *{max-width:1100px}
+.portal-main > .admin-head[data-section="conteudo"] ~ .stack > .admin-form{max-width:none;min-width:0}
+.portal-main > .admin-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr))}
 .portal-main{--admin-shadow:0 8px 24px #1125320a}
 .portal-main>.admin-head{padding:clamp(19px,3vw,34px);background:var(--cream);border:1px solid var(--line);border-radius:19px;box-shadow:var(--admin-shadow);margin-bottom:22px}
 .portal-main .admin-head h1{font-size:clamp(30px,4vw,46px);text-wrap:balance}
@@ -308,7 +310,6 @@ body:has(.video-immersive) .toast{z-index:100;top:calc(68px + env(safe-area-inse
 .portal-main .admin-table tr:last-child td{border-bottom:0}
 .portal-main .admin-table tbody tr:hover{background:#f6dbc445}
 .portal-main .admin-form label.field{margin-top:14px}
-.portal-main :is(.dashboard-metrics,.dashboard-section){max-width:1480px}
 .dashboard-today{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:700;flex:none;color:var(--slate)}
 .dashboard-today svg{width:17px;height:17px}
 .dashboard-metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin:0;background:var(--cream);border:1px solid var(--line);border-radius:17px;box-shadow:var(--admin-shadow)}
@@ -325,8 +326,8 @@ body:has(.video-immersive) .toast{z-index:100;top:calc(68px + env(safe-area-inse
 .dashboard-period a{display:grid;place-items:center;min-height:40px;padding:0 14px;border-radius:inherit;text-decoration:none;font-size:13px;font-weight:750}
 .dashboard-period a:hover{background:var(--peach)}
 .dashboard-period a[aria-current=true]{background:var(--navy);color:var(--cream)}
-.dashboard-charts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,325px),1fr));gap:14px;align-items:start}
-.dashboard-chart{min-width:0;padding:clamp(14px,2vw,22px);border:1px solid var(--line);border-radius:17px;background:var(--cream);box-shadow:var(--admin-shadow);--chart-bar:#bd5208;--chart-grid:#11253220}
+.dashboard-charts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,325px),1fr));gap:14px}
+.dashboard-chart{display:grid;grid-template-rows:subgrid;grid-row:span 4;row-gap:0;min-width:0;padding:clamp(14px,2vw,22px);border:1px solid var(--line);border-radius:17px;background:var(--cream);box-shadow:var(--admin-shadow);--chart-bar:#bd5208;--chart-grid:#11253220}
 .dashboard-chart--attendance{background:var(--navy);color:var(--cream);--chart-bar:var(--peach);--chart-grid:#fffdfb32}
 .dashboard-chart-head{display:flex;justify-content:space-between;gap:8px;align-items:start}
 .dashboard-chart-head h3{font-size:22px}
@@ -345,11 +346,11 @@ body:has(.video-immersive) .toast{z-index:100;top:calc(68px + env(safe-area-inse
 .dashboard-chart-data table{width:100%;border-collapse:collapse;margin-top:8px;font-variant-numeric:tabular-nums}
 .dashboard-chart-data :is(th,td){padding:6px 0;text-align:left;border-bottom:1px solid var(--chart-grid)}
 .dashboard-chart-data :is(th,td):last-child{text-align:right}
-.dashboard-shortcuts .admin-grid{margin-top:13px;grid-template-columns:repeat(3,minmax(0,1fr))}
+.dashboard-shortcuts .admin-grid{margin-top:13px;grid-template-columns:repeat(3,minmax(0,1fr));grid-auto-rows:1fr}
 .dashboard-shortcuts .tile:hover{border-color:var(--orange);background:#fcf0e5}
 @media(max-width:1100px){.dashboard-shortcuts .admin-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:600px){
- .dashboard-shortcuts .admin-grid{grid-template-columns:1fr}
+ .dashboard-shortcuts .admin-grid{grid-template-columns:1fr;grid-auto-rows:auto}
  .dashboard-metrics>div{display:flex;flex-direction:column;align-items:flex-start;gap:5px}
  .dashboard-metrics .box-icon{width:30px;height:30px;border-radius:8px}
  .dashboard-metrics .box-icon svg{width:17px;height:17px}
