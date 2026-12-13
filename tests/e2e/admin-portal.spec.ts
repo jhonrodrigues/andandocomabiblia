@@ -124,6 +124,8 @@ test("perfis de conteúdo, coordenação e equipe EBD mantêm capacidades no por
       expect((await ctx.request.get(`${ADMIN}${s.forbidden}`)).status(), s.role).toBe(403);
       const page = await ctx.newPage();
       await page.goto(ADMIN);
+      await expect(page.getByRole("heading", { name: "Capítulos lidos" })).toHaveCount(s.role === "COORDINATOR" ? 1 : 0);
+      await expect(page.getByRole("heading", { name: "Presenças na EBD" })).toHaveCount(s.role === "CONTENT" ? 0 : 1);
       await expect(page.locator(".portal-rail").getByRole("link", { name: s.visible, exact: true })).toBeVisible();
       await expect(page.locator(".portal-rail").getByRole("link", { name: s.hidden, exact: true })).toHaveCount(0);
       await ctx.request.post(`${ADMIN}/api/admin/auth/logout`, { headers: ORIGIN_ADMIN });
@@ -133,4 +135,29 @@ test("perfis de conteúdo, coordenação e equipe EBD mantêm capacidades no por
     await db.user.deleteMany({ where: { email: { endsWith: `-${suffix}@test.local` } } });
     await ctx.close();
   }
+});
+
+test("dashboard alterna período e abre dados diários @mobile", async ({ page }, info) => {
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  await loginAdminUi(page, "admin");
+  const reading = page.getByRole("region", { name: "Capítulos lidos" });
+  await expect(reading).toBeVisible();
+  await expect(page.getByRole("region", { name: "Presenças na EBD" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "7 dias" })).toHaveAttribute("aria-current", "true");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(info.project.use.viewport!.width);
+  if (process.env.ADMIN_QA_SCREENSHOTS) {
+    await page.screenshot({ path: `${process.env.ADMIN_QA_SCREENSHOTS}/dashboard-${info.project.name}.png`, fullPage: true });
+  }
+  await page.getByRole("link", { name: "30 dias" }).click();
+  await expect(page).toHaveURL(/\?dias=30$/);
+  await expect(page.getByRole("link", { name: "30 dias" })).toHaveAttribute("aria-current", "true");
+  await reading.getByText("Ver dados por dia").click();
+  await expect(reading.getByRole("row")).toHaveCount(31);
+  await page.goto(`${ADMIN}/membros`);
+  await expect(page.locator(".admin-head h1")).toBeVisible();
+  if (process.env.ADMIN_QA_SCREENSHOTS) {
+    await page.screenshot({ path: `${process.env.ADMIN_QA_SCREENSHOTS}/membros-${info.project.name}.png`, fullPage: true });
+  }
+  expect(errors).toEqual([]);
 });

@@ -6,21 +6,21 @@ export function AdminHead({
   section,
   title,
   detail,
+  children,
 }: {
   user: SessionUser;
   section: string;
   title: ReactNode;
   detail: string;
+  children?: ReactNode;
 }) {
   return (
-    <>
       <header className="admin-head" data-section={section} data-user-id={user.id}>
         <div>
-          <span className="label">Administração</span>
           <h1>{title}</h1>
           <p className="subtle">{detail}</p>
         </div>
+        {children}
       </header>
-    </>
   );
 }
