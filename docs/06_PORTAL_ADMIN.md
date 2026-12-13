@@ -44,3 +44,10 @@ Novo banco, novo serviço de aplicação, novas contas/credenciais, redefiniçã
 6. Links internos do portal, páginas diretas, navegação responsiva e estados ativos funcionam sem voltar ao shell do membro.
 7. QR administrativo gera link em `APP_URL`; membro já autenticado confirma no app sem novo login.
 8. App, migrações e Docker permanecem num serviço e banco existentes; configuração ausente/falha de host não abre painel administrativo no domínio público.
+# Migração para acesso pela carteirinha
+
+1. Aplique a migração aditiva do portal. Mantenha `ADMIN_INPEACE_ONLY` desativado durante a transição. Use a chave e o proxy confiável já configurados para o app.
+2. Cada integrante entra no portal com sua senha local, abre **Vincular cadastro da carteirinha** e confirma as duas credenciais. Em janela anônima, selecione **Cadastro da carteirinha**, entre e confira as permissões.
+3. Depois que toda a equipe necessária estiver validada, configure `ADMIN_INPEACE_ONLY=true` no servidor e reinicie o serviço. Sessões locais antigas deixam de autenticar; sessões de membro continuam separadas.
+
+Para novos vínculos ou substituições após a virada, um administrador com `users:manage` pode usar `PUT /api/admin/users/{id}/identity` no host do portal, com sua sessão administrativa e requisição de mesma origem. Envie `{ "adminInpeaceId": "<id_inpeace verificado pela Lagoinha>" }` ou `null` no campo para revogar. Nunca deduza o identificador pelo e-mail. Se ninguém conseguir acessar, o operador do banco deve restaurar o vínculo de um administrador ativo com o `id_inpeace` verificado pela Lagoinha, revogar as sessões administrativas dessa conta na mesma transação e validar a entrada. Não é necessário reabrir o login local.

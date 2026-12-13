@@ -3,7 +3,7 @@
 import { useRouter, useSearchParams } from "next/navigation";
 import { useState, type FormEvent } from "react";
 
-export function AdminLoginForm() {
+export function AdminLoginForm({ exclusive = false }: { exclusive?: boolean }) {
   const router = useRouter();
   const params = useSearchParams();
   const [error, setError] = useState(params.get("erro") === "sem-acesso" ? "Esta conta não tem acesso ao portal da equipe." : "");
@@ -17,7 +17,7 @@ export function AdminLoginForm() {
     const res = await fetch("/api/admin/auth/login", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(data),
+      body: JSON.stringify({ ...data, method: exclusive ? "inpeace" : data.method }),
     }).catch(() => null);
     const body = await res?.json().catch(() => null);
     setBusy(false);
@@ -34,7 +34,10 @@ export function AdminLoginForm() {
     <form className="panel form admin-login-form" onSubmit={onSubmit}>
       <span className="label">Portal da equipe</span>
       <h1>Entrar</h1>
-      <p className="subtle">Use a mesma conta do app. O acesso ao portal depende do seu perfil.</p>
+      <p className="subtle">{exclusive ? "Use o e-mail e a senha do cadastro da carteirinha." : "Use a conta do portal ou o cadastro da carteirinha já vinculado."}</p>
+      {!exclusive && <label className="field">Tipo de acesso
+        <select name="method" defaultValue="local"><option value="local">Conta do portal</option><option value="inpeace">Cadastro da carteirinha</option></select>
+      </label>}
       <label className="field">
         E-mail
         <input type="email" name="email" autoComplete="username" required maxLength={160} />

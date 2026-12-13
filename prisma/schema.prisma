@@ -33,6 +33,7 @@ model User {
   passwordHash String
   inpeaceId       String? @unique
   inpeacePessoaId String? @unique
+  adminInpeaceId  String? @unique
   roles        Role[]   @default([MEMBER])
   isActive     Boolean  @default(true)
   createdAt    DateTime @default(now())
@@ -75,6 +76,7 @@ model Session {
   lastUsedAt DateTime       @default(now())
   userAgent  String?
   surface    SessionSurface @default(MEMBER)
+  adminInpeaceId String?
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
