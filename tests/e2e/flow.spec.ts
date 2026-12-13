@@ -191,10 +191,7 @@ test("outro membro e anônimo não acessam os dados do primeiro membro", async (
   expect(status).not.toContain(process.env.BIBLE_API_TOKEN ?? "__sem_token__");
 });
 
-test("cadastro antigo direciona para InPeace e sessão de membro pode sair", async ({ page }) => {
-  await page.goto("/cadastro");
-  await expect(page).toHaveURL("http://localhost:3010/entrar");
-  await expect(page.getByRole("button", { name: "Entrar", exact: true })).toBeVisible();
+test("sessão de membro não abre o portal e pode sair", async ({ page }) => {
   await loginApi(page.context(), "member");
   await page.goto("/admin");
   await expect(page).toHaveURL(new RegExp(`${adminBaseURL.replaceAll(".", "\\.")}\/entrar\\?next=`));

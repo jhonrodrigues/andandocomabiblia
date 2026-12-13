@@ -9,6 +9,6 @@ export default async function InpeacePage({ searchParams }: { searchParams: Prom
   return <>
     <PageHead title="Entrar" detail="Use o e-mail e a senha do cadastro que você usa para acessar sua carteirinha de membro." back="/entrar" />
     <AuthForm mode="inpeace" next={next} />
-    <p className="subtle space">Ainda não tem cadastro de membro ou esqueceu sua senha? Fale com a equipe da igreja.</p>
+    <p className="subtle space"><a href="/cadastro">Ainda não tenho cadastro</a> · <a href="/esqueci-senha">Esqueci minha senha</a></p>
   </>;
 }
