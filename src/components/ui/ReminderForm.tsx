@@ -3,14 +3,9 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { Icon } from "@/components/ui/Icon";
 import { useToast } from "@/components/shell/Toast";
+import { pushSupported, subscribeDevice } from "@/lib/push-client";
 
 type Perm = "unsupported" | "default" | "granted" | "denied";
-
-function b64ToUint8(b64: string) {
-  const pad = "=".repeat((4 - (b64.length % 4)) % 4);
-  const raw = atob((b64 + pad).replace(/-/g, "+").replace(/_/g, "/"));
-  return Uint8Array.from(raw, (c) => c.charCodeAt(0));
-}
 
 export function ReminderForm({ initial }: { initial: { enabled: boolean; time: string; devices: number; configured: boolean } }) {
   const toast = useToast();
@@ -22,24 +17,9 @@ export function ReminderForm({ initial }: { initial: { enabled: boolean; time: s
 
   useEffect(() => {
     // Lê a capacidade real do navegador depois da montagem (não existe no servidor).
-    const ok = "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    setPerm(!ok ? "unsupported" : (Notification.permission as Perm));
+    setPerm(!pushSupported() ? "unsupported" : (Notification.permission as Perm));
   }, []);
-
-  async function subscribe() {
-    const keyRes = await fetch("/api/push/public-key");
-    const { publicKey } = await keyRes.json();
-    if (!publicKey) throw new Error("O envio de lembretes ainda não foi configurado no servidor.");
-    const result = await Notification.requestPermission();
-    setPerm(result as Perm);
-    if (result !== "granted") throw new Error("Permissão de notificações não concedida. Ative nas configurações do navegador para receber lembretes.");
-    const reg = await navigator.serviceWorker.register("/sw.js");
-    await navigator.serviceWorker.ready;
-    const sub = (await reg.pushManager.getSubscription()) ?? (await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64ToUint8(publicKey) }));
-    const res = await fetch("/api/push/subscribe", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(sub.toJSON()) });
-    if (!res.ok) throw new Error("Não foi possível registrar este aparelho. Tente novamente.");
-  }
 
   async function unsubscribe() {
     const reg = await navigator.serviceWorker.getRegistration("/sw.js");
@@ -55,7 +35,7 @@ export function ReminderForm({ initial }: { initial: { enabled: boolean; time: s
     setBusy(true);
     setError("");
     try {
-      if (enabled) await subscribe();
+      if (enabled) await subscribeDevice((p) => setPerm(p as Perm));
       else if (perm !== "unsupported") await unsubscribe();
       const res = await fetch("/api/push/preferences", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ enabled, time }) });
       if (!res.ok) throw new Error("Não foi possível salvar a preferência.");
