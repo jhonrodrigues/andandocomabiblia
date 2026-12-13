@@ -6,12 +6,13 @@ import { campaignToday } from "@/lib/campaign";
 import { longDate } from "@/lib/dates";
 import { requirePageUser } from "@/modules/accounts/guards";
 import { listMyAttendances, nextMeeting } from "@/modules/ebd/service";
+import { ebdCheckinStatus } from "@/modules/ebd/checkin-settings";
 
 export const metadata: Metadata = { title: "Escola Bíblica Dominical" };
 
 export default async function EbdPage() {
   const user = await requirePageUser();
-  const [mine, meeting] = await Promise.all([listMyAttendances(user.id), nextMeeting(campaignToday())]);
+  const [mine, meeting, checkin] = await Promise.all([listMyAttendances(user.id), nextMeeting(campaignToday()), ebdCheckinStatus()]);
   const done = meeting ? mine.some((a) => a.date === meeting.date) : false;
   return (
     <>
@@ -26,9 +27,9 @@ export default async function EbdPage() {
           <Icon name="clock" /> 9h–9h50 · 17h–17h50
         </p>
         <div className="actions">
-          <LinkButton href={done ? "/ebd/confirmado" : "/ebd/checkin"} icon="check">
+          {done || checkin.enabled ? <LinkButton href={done ? "/ebd/confirmado" : "/ebd/checkin"} icon="check">
             {done ? "Ver confirmação" : "Fazer check-in"}
-          </LinkButton>
+          </LinkButton> : <p>{checkin.message}</p>}
         </div>
       </section>
       <section className="panel space">

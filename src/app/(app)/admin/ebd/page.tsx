@@ -2,6 +2,9 @@ import Link from "next/link";
 import type { Metadata } from "next";
 import { AdminHead } from "@/components/admin/AdminHead";
 import { EbdAdmin } from "@/components/admin/EbdAdmin";
+import { EbdCheckinSettings } from "@/components/admin/EbdCheckinSettings";
+import { can } from "@/modules/accounts/permissions";
+import { ebdCheckinStatus } from "@/modules/ebd/checkin-settings";
 import { campaignToday } from "@/lib/campaign";
 import { addDays, fromDateOnly } from "@/lib/dates";
 import { longDate } from "@/lib/dates";
@@ -17,10 +20,11 @@ function nextSunday(today: string) {
 
 export default async function AdminEbd() {
   const user = await requirePageCapability("ebd:read");
-  const [rows, slots] = await Promise.all([listMeetingsForAdmin(user), operableSlots(user)]);
+  const [rows, slots, checkin] = await Promise.all([listMeetingsForAdmin(user), operableSlots(user), ebdCheckinStatus()]);
   return (
     <>
       <AdminHead user={user} section="ebd" title="Encontros da EBD" detail="Gere um QR para a data e o horário do encontro." />
+      <EbdCheckinSettings initial={checkin} canManage={can(user.roles, "users:manage")} />
       <EbdAdmin
         defaultDate={nextSunday(campaignToday())}
         slots={slots.map((s) => ({ value: s, label: SLOT_LABEL[s] }))}
