@@ -12,6 +12,7 @@ interface Plan {
   startDate: string;
   durationDays: number;
   hasDraft: boolean;
+  isCurrent: boolean;
 }
 interface Day {
   date: string;
@@ -270,6 +271,23 @@ export function PlanEditor({
             {error}
           </p>
           <div className="actions">
+            {plan.isCurrent ? null : (
+              <button
+                type="button"
+                className="btn secondary"
+                disabled={busy}
+                onClick={() =>
+                  window.confirm(`Apagar o plano "${plan.title}"? Os dias e as marcações de leitura dos membros neste plano serão apagados. Não dá para desfazer.`) &&
+                  run(async () => {
+                    await call(`/api/admin/plans/${plan.id}`, "DELETE");
+                    router.push("/planos");
+                    return "Plano apagado.";
+                  })
+                }
+              >
+                Apagar plano
+              </button>
+            )}
             <button className="btn secondary" type="submit" name="intent" value="draft" disabled={busy}>
               Salvar rascunho
             </button>

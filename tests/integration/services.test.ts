@@ -5,7 +5,7 @@ import { hashPassword } from "@/modules/accounts/password";
 import { setBibleProviderForTests } from "@/integrations/bible";
 import { BibleProviderError, type BibleProvider } from "@/integrations/bible/types";
 import { getChapter } from "@/modules/bible/service";
-import { getCurrentPublishedPlan } from "@/modules/plans/service";
+import { deletePlan, getCurrentPublishedPlan } from "@/modules/plans/service";
 import { getMemberProgress, markChapter, unmarkChapter } from "@/modules/reading/progress";
 import { listMemberProgress } from "@/modules/admin/members";
 import {
@@ -62,6 +62,20 @@ describe("plano publicado", () => {
     } finally {
       await db.planRevision.delete({ where: { id: draft.id } });
     }
+  });
+});
+
+describe("apagar plano", () => {
+  it("recusa o plano exibido aos membros e apaga outro com revisões e marcações", async () => {
+    const current = await db.readingPlan.findFirstOrThrow({ where: { isCurrent: true } });
+    await expect(deletePlan(current.id, userA)).rejects.toMatchObject({ code: "plan_current" });
+    const plan = await db.readingPlan.create({ data: { slug: `${TAG}-plano`, title: TAG, startDate: fromDateOnly(DATE) } });
+    await db.planRevision.create({ data: { planId: plan.id, number: 1, status: "DRAFT" } });
+    await db.readingProgress.create({ data: { userId: userA, planId: plan.id, date: fromDateOnly(DATE), bookId: 1, chapter: 1 } });
+    await deletePlan(plan.id, userA);
+    expect(await db.readingPlan.count({ where: { id: plan.id } })).toBe(0);
+    expect(await db.readingProgress.count({ where: { planId: plan.id } })).toBe(0);
+    await db.auditLog.deleteMany({ where: { entityId: plan.id } });
   });
 });
 

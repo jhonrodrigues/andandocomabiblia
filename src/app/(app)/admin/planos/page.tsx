@@ -28,8 +28,8 @@ export default async function AdminPlans({ searchParams }: { searchParams: Promi
         <>
         <PlanEditor
           key={`${chosen.id}:${detail.days.map((d) => d.date + d.chapters.length).join(",")}`}
-          plans={plans.map((p) => ({ id: p.id, title: p.title, status: p.status, startDate: p.startDate, durationDays: p.durationDays, hasDraft: p.hasDraft }))}
-          plan={{ id: chosen.id, title: chosen.title, status: chosen.status, startDate: chosen.startDate, durationDays: chosen.durationDays, hasDraft: chosen.hasDraft }}
+          plans={plans.map((p) => ({ id: p.id, title: p.title, status: p.status, startDate: p.startDate, durationDays: p.durationDays, hasDraft: p.hasDraft, isCurrent: p.isCurrent }))}
+          plan={{ id: chosen.id, title: chosen.title, status: chosen.status, startDate: chosen.startDate, durationDays: chosen.durationDays, hasDraft: chosen.hasDraft, isCurrent: chosen.isCurrent }}
           days={detail.days.map((d) => ({
             date: d.date,
             label: longDate(d.date),

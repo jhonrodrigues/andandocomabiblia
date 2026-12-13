@@ -259,6 +259,19 @@ export async function publishDraft(planId: string, actorId: string) {
   });
 }
 
+/** Apaga o plano com revisões e marcações dos membros (cascade). O plano exibido aos membros não pode ser apagado. */
+export async function deletePlan(planId: string, actorId: string) {
+  return db.$transaction(async (tx) => {
+    const plan = await lockPlan(tx, planId);
+    if (plan.isCurrent) throw badRequest("Este é o plano exibido aos membros. Publique outro plano antes de apagá-lo.", "plan_current");
+    const progress = await tx.readingProgress.count({ where: { planId } });
+    await tx.readingPlan.delete({ where: { id: planId } });
+    await tx.auditLog.create({
+      data: { actorId, action: "plan.delete", entity: "ReadingPlan", entityId: planId, meta: { title: plan.title, progress } },
+    });
+  });
+}
+
 export interface AdminPlanDay extends PlanDayView {
   state: "draft" | "published";
 }
