@@ -8,9 +8,9 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
   const { next } = await searchParams;
   return (
     <>
-      <PageHead title="Entrar com InPeace" detail="Use o e-mail e a senha da sua conta InPeace." back="/boas-vindas" />
+      <PageHead title="Entrar" detail="Use o e-mail e a senha do cadastro que você usa para acessar sua carteirinha de membro." back="/boas-vindas" />
       <AuthForm mode="inpeace" next={next} />
-      <p className="subtle space">Cadastro e recuperação de senha são realizados no InPeace.</p>
+      <p className="subtle space">Ainda não tem cadastro de membro ou esqueceu sua senha? Fale com a equipe da igreja.</p>
     </>
   );
 }

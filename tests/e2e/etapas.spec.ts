@@ -38,7 +38,7 @@ test("EBD: admin gera QR, membro entra pelo link, confirma; repetir, renovar e e
   const member = await memberCtx.newPage();
   await member.goto(path);
   await expect(member).toHaveURL(/\/entrar\?next=%2Febd%2Fpresenca%2F/);
-  await expect(member.getByRole("button", { name: "Entrar com InPeace" })).toBeVisible();
+  await expect(member.getByRole("button", { name: "Entrar", exact: true })).toBeVisible();
   await loginApi(memberCtx, "member");
   await member.goto(path);
   await expect(member).toHaveURL(new RegExp(`${path}$`));

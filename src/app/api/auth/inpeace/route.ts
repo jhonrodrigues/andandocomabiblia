@@ -12,7 +12,7 @@ export const POST = route(async (req: NextRequest) => {
   const key = process.env.LAGOINHA_API_KEY;
   // Apenas proxy configurado para substituir X-Real-IP é confiável.
   const ip = process.env.INPEACE_TRUST_REAL_IP === "true" ? req.headers.get("x-real-ip")?.trim() : undefined;
-  if (!key || !ip || !isIP(ip)) throw new HttpError(503, "inpeace_not_configured", "Entrada com InPeace indisponível. Tente novamente mais tarde.");
+  if (!key || !ip || !isIP(ip)) throw new HttpError(503, "inpeace_not_configured", "Entrada indisponível. Tente novamente mais tarde.");
   const limitKey = `inpeace:${ip}:${input.email}`;
   const limit = await hit(limitKey, 8, 15 * 60_000);
   if (!limit.allowed) return errorResponse(429, "too_many_attempts", "Muitas tentativas. Aguarde e tente novamente.", { "Retry-After": String(limit.retryAfterSec) });

@@ -13,7 +13,7 @@ export default function WelcomePage() {
       <p className="space">Acompanhe a leitura da igreja, assista à reflexão do dia e estude com a gente na EBD.</p>
       <div className="actions">
         <LinkButton href="/entrar" icon="arrow">
-          Entrar com InPeace
+          Entrar com cadastro de membro
         </LinkButton>
       </div>
     </section>

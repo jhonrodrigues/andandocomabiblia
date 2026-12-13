@@ -34,7 +34,7 @@ export async function loginInpeace(email: string, password: string, ip: string, 
     });
     if (login.status === 401) throw new HttpError(401, "invalid_credentials", "Não foi possível entrar. Confira seus dados e tente novamente.");
     if (login.status === 429) throw new InpeaceRateLimitError(login);
-    if (!login.ok) throw new HttpError(503, "inpeace_unavailable", "InPeace indisponível. Tente novamente em instantes.");
+    if (!login.ok) throw new HttpError(503, "inpeace_unavailable", "Entrada indisponível. Tente novamente em instantes.");
     const token = tokenSchema.parse(await login.json()).access_token;
     const me = await fetch(`${base}/me`, {
       headers: { "X-API-KEY": apiKey, Authorization: `Bearer ${token}` },
@@ -43,10 +43,10 @@ export async function loginInpeace(email: string, password: string, ip: string, 
       signal: AbortSignal.timeout(30_000),
     });
     if (me.status === 429) throw new InpeaceRateLimitError(me);
-    if (!me.ok) throw new HttpError(503, "inpeace_unavailable", "InPeace indisponível. Tente novamente em instantes.");
+    if (!me.ok) throw new HttpError(503, "inpeace_unavailable", "Entrada indisponível. Tente novamente em instantes.");
     return identitySchema.parse(await me.json());
   } catch (error) {
     if (error instanceof HttpError) throw error;
-    throw new HttpError(503, "inpeace_unavailable", "InPeace indisponível. Tente novamente em instantes.");
+    throw new HttpError(503, "inpeace_unavailable", "Entrada indisponível. Tente novamente em instantes.");
   }
 }

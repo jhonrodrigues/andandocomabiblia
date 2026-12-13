@@ -64,7 +64,7 @@ export function AuthForm({ mode, next }: { mode: "login" | "register" | "inpeace
         </p>
       ) : null}
       <button className="btn primary" type="submit" disabled={busy}>
-        {busy ? "Aguarde…" : create ? "Começar" : mode === "inpeace" ? "Entrar com InPeace" : "Entrar"}
+        {busy ? "Aguarde…" : create ? "Começar" : "Entrar"}
       </button>
     </form>
   );

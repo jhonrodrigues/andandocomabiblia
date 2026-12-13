@@ -194,7 +194,7 @@ test("outro membro e anônimo não acessam os dados do primeiro membro", async (
 test("cadastro antigo direciona para InPeace e sessão de membro pode sair", async ({ page }) => {
   await page.goto("/cadastro");
   await expect(page).toHaveURL("http://localhost:3010/entrar");
-  await expect(page.getByRole("button", { name: "Entrar com InPeace" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Entrar", exact: true })).toBeVisible();
   await loginApi(page.context(), "member");
   await page.goto("/admin");
   await expect(page).toHaveURL(new RegExp(`${adminBaseURL.replaceAll(".", "\\.")}\/entrar\\?next=`));

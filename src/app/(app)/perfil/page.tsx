@@ -12,7 +12,7 @@ export default async function ProfilePage() {
     <>
       <PageHead title="Meu perfil" detail="Gerencie suas preferências e seu acesso." back="/" />
       <ProfileForm name={user.name} />
-      <p className="subtle space">Para alterar sua senha, acesse o InPeace.</p>
+      <p className="subtle space">Para alterar a senha do seu cadastro de membro, fale com a equipe da igreja.</p>
       <div className="stack space">
         <Tile href="/jornada" title="Minha jornada" detail="Leitura, presenças e conquistas" icon="chart" variant="row" />
         <Tile href="/biblia/salvos" title="Versículos salvos" detail="Seus versículos e notas" icon="save" variant="row" />
