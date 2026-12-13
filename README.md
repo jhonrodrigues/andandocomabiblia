@@ -170,7 +170,9 @@ continuar apontando para os mesmos dados em todos os containers; instalações c
 O check-in da EBD abre a câmera dentro do app, usando a sessão atual. Se a câmera não estiver disponível ou for bloqueada,
 o membro pode informar o link ou código exibido no painel. O uso da câmera exige permissão do navegador e uma origem segura (HTTPS).
 
-Painel: visão geral com teste da API bíblica, planos (rascunho, geração da 1ª semana, publicação, importação em lote com prévia),
+Painel: visão geral com totais da campanha, gráficos diários de capítulos lidos e presenças na EBD (7 ou 30 dias, conforme as permissões do perfil), atalhos e teste da API bíblica. A leitura é agrupada pelo dia do registro no fuso da campanha; a presença, pelo dia do encontro.
+
+Gestão: planos (rascunho, geração da 1ª semana, publicação, importação em lote com prévia),
 conteúdo diário (rascunho, prévia, agendamento, publicação), comunidade, versões da Bíblia, EBD (QR, encerrar/renovar, relatório por
 data/horário/turma), membros (filtros de período, plano e turma), acessos (perfis, horários da equipe EBD, senha temporária, cadastro aberto/fechado).
 
