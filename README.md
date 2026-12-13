@@ -169,8 +169,9 @@ continuar apontando para os mesmos dados em todos os containers; instalações c
 
 O check-in da EBD abre a câmera dentro do app, usando a sessão atual. Se a câmera não estiver disponível ou for bloqueada,
 o membro pode informar o link ou código exibido no painel. O uso da câmera exige permissão do navegador e uma origem segura (HTTPS).
+Em **Admin → EBD → Disponibilidade do check-in**, administradores podem manter o início agendado para 3 de janeiro de 2027 (horário de Brasília), liberar imediatamente ou bloquear novos registros. Após a liberação, ainda é necessário um QR válido da sessão.
 
-Painel: visão geral com totais da campanha, gráficos diários de capítulos lidos e presenças na EBD (7 ou 30 dias, conforme as permissões do perfil), atalhos e teste da API bíblica. A leitura é agrupada pelo dia do registro no fuso da campanha; a presença, pelo dia do encontro.
+Painel: visão geral com totais da campanha, gráficos diários de capítulos lidos e presenças na EBD (7 ou 30 dias, conforme as permissões do perfil) e atalhos de gestão. A leitura é agrupada pelo dia do registro no fuso da campanha; a presença, pelo dia do encontro.
 
 Gestão: planos (rascunho, geração da 1ª semana, publicação, importação em lote com prévia),
 conteúdo diário (rascunho, prévia, agendamento, publicação), comunidade, versões da Bíblia, EBD (QR, encerrar/renovar, relatório por

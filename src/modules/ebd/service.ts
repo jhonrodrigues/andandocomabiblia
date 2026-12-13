@@ -4,6 +4,7 @@ import { z } from "zod";
 import { Prisma, type EbdSlot, type Role } from "@prisma/client";
 import { db } from "@/lib/db";
 import { HttpError, forbidden, notFound } from "@/lib/http";
+import { ebdCheckinStatus } from "./checkin-settings";
 import { fromDateOnly, isDateOnly, toDateOnly } from "@/lib/dates";
 
 export const SLOT_LABEL: Record<EbdSlot, string> = { MORNING: "9h às 9h50", EVENING: "17h às 17h50" };
@@ -180,6 +181,9 @@ export async function confirmAttendance(userId: string, token: string): Promise<
 
   const existing = await db.ebdAttendance.findUnique({ where: { userId_meetingId: { userId, meetingId: session.meetingId } }, include });
   if (existing) return { attendance: toAttendance(existing), alreadyRegistered: true };
+
+  const availability = await ebdCheckinStatus();
+  if (!availability.enabled) throw new HttpError(403, "ebd_checkin_unavailable", availability.message);
 
   if (found.status === "closed") throw new HttpError(410, "qr_closed", "Este QR foi encerrado ou renovado. Peça o QR atual à equipe.");
   if (found.status === "expired") throw new HttpError(410, "qr_expired", "Este QR expirou. Peça à equipe para exibir um novo.");

@@ -2,10 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ActivityChart } from "@/components/admin/ActivityChart";
 import { AdminHead } from "@/components/admin/AdminHead";
-import { BibleStatus } from "@/components/admin/BibleStatus";
-import { lastConnectionCheck } from "@/modules/bible/editions-admin";
 import { Tile } from "@/components/ui/primitives";
-import { getBibleProviderStatus } from "@/integrations/bible";
 import { requirePageCapability } from "@/modules/accounts/guards";
 import { can } from "@/modules/accounts/permissions";
 import { adminOverview } from "@/modules/admin/members";
@@ -21,8 +18,7 @@ export default async function AdminHome({ searchParams }: { searchParams: Promis
   const user = await requirePageCapability("admin:access");
   const period = dashboardPeriod((await searchParams).dias);
   const today = campaignToday();
-  const [o, last, activity] = await Promise.all([adminOverview(), lastConnectionCheck(), dashboardActivity(user.roles, today, period)]);
-  const bible = getBibleProviderStatus();
+  const [o, activity] = await Promise.all([adminOverview(), dashboardActivity(user.roles, today, period)]);
   const tiles = [
     { href: "/planos", title: "Planos de leitura", detail: "Datas, capítulos e publicação", icon: "cal" as const, cap: "plan:manage" as const },
     { href: "/conteudo", title: "Conteúdo diário", detail: "Devocional, vídeo e versículo", icon: "leaf" as const, cap: "plan:manage" as const },
@@ -68,7 +64,6 @@ export default async function AdminHome({ searchParams }: { searchParams: Promis
           {tiles.map((t) => <Tile key={t.href} href={t.href} title={t.title} detail={t.detail} icon={t.icon} />)}
         </div>
       </section>}
-      <BibleStatus status={bible} last={last as never} canTest={can(user.roles, "versions:manage")} />
     </>
   );
 }

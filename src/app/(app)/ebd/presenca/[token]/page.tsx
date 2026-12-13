@@ -5,6 +5,7 @@ import { longDate } from "@/lib/dates";
 import { requirePageUser } from "@/modules/accounts/guards";
 import { db } from "@/lib/db";
 import { lookupToken, SLOT_LABEL } from "@/modules/ebd/service";
+import { ebdCheckinStatus } from "@/modules/ebd/checkin-settings";
 
 export const metadata: Metadata = { title: "Check-in da EBD" };
 
@@ -12,7 +13,7 @@ export default async function PresencePage({ params }: { params: Promise<{ token
   const { token } = await params;
   // Sem sessão, o login devolve o membro a este mesmo link (parâmetro next).
   const user = await requirePageUser(`/ebd/presenca/${token}`);
-  const found = await lookupToken(token);
+  const [found, checkin] = await Promise.all([lookupToken(token), ebdCheckinStatus()]);
   const existing = found.status === "unknown" ? null : await db.ebdAttendance.findUnique({ where: { userId_meetingId: { userId: user.id, meetingId: found.session.meetingId } }, include: { session: true } });
 
   return (
@@ -40,7 +41,7 @@ export default async function PresencePage({ params }: { params: Promise<{ token
                   </LinkButton>
                 </div>
               </>
-            ) : found.status === "ok" ? (
+            ) : !checkin.enabled ? <p className="status">{checkin.message}</p> : found.status === "ok" ? (
               <CheckinConfirm token={token} />
             ) : (
               <p className="status error" role="alert">

@@ -75,6 +75,18 @@ describe("EBD por QR", () => {
     expect(await db.ebdAttendance.count({ where: { userId: u.m1.id } })).toBe(1);
   });
 
+  it("bloqueia novos registros com QR válido quando o check-in está pausado", async () => {
+    const saved = await db.setting.findUnique({ where: { key: "ebd_checkin_mode" } });
+    try {
+      await setSetting("ebd_checkin_mode", "disabled");
+      await expect(confirmAttendance(u.m2.id, s1.token)).rejects.toMatchObject({ code: "ebd_checkin_unavailable" });
+      expect(await db.ebdAttendance.count({ where: { userId: u.m2.id } })).toBe(0);
+    } finally {
+      if (saved) await setSetting(saved.key, saved.value);
+      else await db.setting.deleteMany({ where: { key: "ebd_checkin_mode" } });
+    }
+  });
+
   it("QR de outro horário do mesmo encontro não cria segunda presença", async () => {
     const evening = await openSession(u.admin, { date: D, title: "Estudo", slot: "EVENING", ttlMinutes: 15 });
     const r = await confirmAttendance(u.m1.id, evening.token);

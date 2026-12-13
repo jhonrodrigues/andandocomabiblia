@@ -303,6 +303,8 @@ body:has(.video-immersive) .toast{z-index:100;top:calc(68px + env(safe-area-inse
 .portal-main .admin-head h1{font-size:clamp(30px,4vw,46px);text-wrap:balance}
 .portal-main .admin-head p{max-width:65ch}
 .portal-main .admin-table th{background:var(--paper);font-weight:750}
+.portal-main .admin-table-wrap:focus-visible{outline:3px solid #a64500;outline-offset:3px}
+.portal-main .panel + .admin-grid{margin-top:14px}
 .portal-main .admin-table tr:last-child td{border-bottom:0}
 .portal-main .admin-table tbody tr:hover{background:#f6dbc445}
 .portal-main .admin-form label.field{margin-top:14px}
