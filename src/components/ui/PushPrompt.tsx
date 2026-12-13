@@ -40,8 +40,8 @@ export function PushPrompt() {
     setError("");
     try {
       await subscribeDevice();
-      const res = await fetch("/api/push/preferences", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ enabled: true, time }) });
-      if (!res.ok) throw new Error("Não foi possível salvar a preferência.");
+      const res = await fetch("/api/push/preferences", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ enabled: true, time }) }).catch(() => null);
+      if (!res?.ok) throw new Error("Não foi possível salvar a preferência.");
       toast("Notificações ativadas.");
       ref.current?.close();
     } catch (err) {

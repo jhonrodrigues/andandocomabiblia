@@ -35,10 +35,13 @@ export function ReminderForm({ initial }: { initial: { enabled: boolean; time: s
     setBusy(true);
     setError("");
     try {
-      if (enabled) await subscribeDevice((p) => setPerm(p as Perm));
-      else if (perm !== "unsupported") await unsubscribe();
-      const res = await fetch("/api/push/preferences", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ enabled, time }) });
-      if (!res.ok) throw new Error("Não foi possível salvar a preferência.");
+      // Sem suporte a push a preferência ainda é salva; a limpeza do aparelho nunca impede desligar.
+      if (pushSupported()) {
+        if (enabled) await subscribeDevice((p) => setPerm(p as Perm));
+        else await unsubscribe().catch(() => {});
+      }
+      const res = await fetch("/api/push/preferences", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ enabled, time }) }).catch(() => null);
+      if (!res?.ok) throw new Error("Não foi possível salvar a preferência.");
       toast("Preferência salva.");
     } catch (err) {
       setError((err as Error).message);
@@ -62,7 +65,7 @@ export function ReminderForm({ initial }: { initial: { enabled: boolean; time: s
       </label>
       {blocked ? <p className="status" role="note">{blocked}</p> : null}
       {!initial.configured ? <p className="status" role="note">O servidor ainda não tem as chaves de notificação configuradas; o aviso só começa a chegar depois disso.</p> : null}
-      <p className="subtle space">Aparelhos com lembrete ativo: {initial.devices}. O lembrete não é enviado se você já concluiu a leitura do dia.</p>
+      <p className="subtle space">O lembrete não é enviado se você já concluiu a leitura do dia.</p>
       {error ? <p className="form-error" role="alert">{error}</p> : null}
       <button className="btn primary" type="submit" disabled={busy}>
         <Icon name="bell" />
