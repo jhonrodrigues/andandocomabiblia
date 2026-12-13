@@ -22,10 +22,15 @@ export function MemberOnboardingForm({ recovery = false }: { recovery?: boolean 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (busy) return;
-    setBusy(true);
     setError("");
     setInvalid([]);
-    const data = Object.fromEntries(new FormData(event.currentTarget));
+    const { confirmar_senha, ...data } = Object.fromEntries(new FormData(event.currentTarget));
+    if (!recovery && data.senha !== confirmar_senha) {
+      setError("As senhas não coincidem. Confira a confirmação de senha.");
+      setInvalid(["confirmar_senha"]);
+      return;
+    }
+    setBusy(true);
     try {
       const res = await fetch(`/api/auth/inpeace/${action}`, {
         method: "POST", headers: { "Content-Type": "application/json" },
@@ -61,16 +66,19 @@ export function MemberOnboardingForm({ recovery = false }: { recovery?: boolean 
     </label>)}
     {!recovery && <>
       <p className="subtle" id="member-password-hint">Use ao menos 8 caracteres, com maiúscula, minúscula, número e um destes símbolos: @ $ ! % * ? &amp; # / .</p>
+      <label className="field">Confirmar senha
+        <input name="confirmar_senha" type="password" autoComplete="new-password" required maxLength={200} aria-invalid={invalid.includes("confirmar_senha") || undefined} />
+      </label>
       <label className="field">Sexo
         <select name="sexo" defaultValue="" required aria-invalid={invalid.includes("sexo") || undefined}>
           <option value="" disabled>Selecione</option><option value="F">Feminino</option><option value="M">Masculino</option>
         </select>
       </label>
       <details>
-        <summary>Termos provisórios do cadastro</summary>
+        <summary>Termos de uso</summary>
         <p>Informe seus próprios dados e mantenha a senha em sigilo. Os dados do formulário serão enviados ao serviço de cadastro da Lagoinha Alphaville para verificar cadastros existentes, criar a conta e enviar confirmação por e-mail. O Andando com a Bíblia não guarda CPF nem senha do cadastro no seu banco. Em caso de dúvida sobre o uso dos dados, fale com a equipe da igreja.</p>
       </details>
-      <label className="radio-row"><input name="aceite_termos" type="checkbox" required /> Li e aceito os termos provisórios do cadastro.</label>
+      <label className="radio-row"><input name="aceite_termos" type="checkbox" required /> Li e aceito os termos de uso.</label>
     </>}
     {error && <p className="form-error" role="alert">{error}{invalidLabels.length > 0 && ` Campos a corrigir: ${invalidLabels.join(", ")}.`}</p>}
     {busy && <p className="subtle" role="status">{recovery ? "Enviando pedido…" : "Enviando cadastro. Isso pode levar até 90 segundos."}</p>}
