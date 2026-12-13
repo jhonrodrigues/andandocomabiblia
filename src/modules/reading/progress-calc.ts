@@ -1,5 +1,5 @@
 // Regras puras de progresso (sem banco): facilita testar conclusão de dia e sequência.
-import { addDays } from "@/lib/dates";
+import { addDays, todayInCampaignTz } from "@/lib/dates";
 
 export interface PlanDayChapters {
   date: string;
@@ -48,4 +48,18 @@ export function computeBestStreak(completeDates: ReadonlySet<string>): number {
     best = Math.max(best, n);
   }
   return best;
+}
+
+/**
+ * Datas que valem para assiduidade: todos os capítulos marcados no próprio dia ou no seguinte.
+ * Marcar adiantado ou depois soma na leitura, mas não na sequência.
+ */
+export function computeOnTimeDates(days: PlanDayChapters[], rows: { date: Date; bookId: number; chapter: number; readAt: Date }[]): Set<string> {
+  const onTime = new Set<string>();
+  for (const r of rows) {
+    const date = r.date.toISOString().slice(0, 10);
+    const read = todayInCampaignTz(r.readAt);
+    if (read === date || read === addDays(date, 1)) onTime.add(chapterKey(date, r.bookId, r.chapter));
+  }
+  return new Set(computeDays(days, onTime).filter((d) => d.complete).map((d) => d.date));
 }

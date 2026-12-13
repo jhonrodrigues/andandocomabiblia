@@ -182,3 +182,5 @@ não foi selecionado aparece como enviado, sem ser tratado como publicado.
 - A importação do calendário valida e aplica no rascunho, mas o calendário oficial de 365 dias depende da arte final (revisar os meses de cada bloco).
 - `npm audit --omit=dev` aponta vulnerabilidades de severidade alta em `deepmerge-ts` e `effect`, dependências transitivas da CLI do Prisma 6; a correção sugerida pelo npm envolve atualizar para Prisma 7, mudança ainda não aplicada.
 - A validação do QR com a câmera nativa e com dois celulares em rede real não foi feita (só fluxo web em navegador).
+
+**Medalhas:** trilhas em `src/modules/medals/catalog.ts`. Sequência só conta marcação no dia do plano ou no seguinte; medalha conquistada não é retirada.

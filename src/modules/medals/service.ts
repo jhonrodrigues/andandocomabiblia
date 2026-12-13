@@ -1,0 +1,56 @@
+import "server-only";
+import { db } from "@/lib/db";
+import { campaignNow, campaignToday } from "@/lib/campaign";
+import { fromDateOnly } from "@/lib/dates";
+import { badRequest } from "@/lib/http";
+import { getPublished } from "@/modules/content/service";
+import { deliver, pushConfigured, realSender } from "@/modules/push/service";
+import { getMemberProgress } from "@/modules/reading/progress";
+import { earnedMedals, type Counts } from "./catalog";
+
+export async function getCounts(userId: string): Promise<Counts> {
+  const [progress, ebd, devotional] = await Promise.all([
+    getMemberProgress(userId, campaignToday()),
+    db.ebdAttendance.count({ where: { userId } }),
+    db.devotionalCompletion.count({ where: { userId } }),
+  ]);
+  return { streak: progress?.stats.bestStreak ?? 0, days: progress?.stats.daysComplete ?? 0, ebd, devotional };
+}
+
+/** Grava as medalhas novas e devolve só elas. Idempotente. */
+export async function syncMedals(userId: string) {
+  const counts = await getCounts(userId);
+  const earned = earnedMedals(counts);
+  const created = earned.length
+    ? await db.userMedal.createManyAndReturn({ data: earned.map(({ key }) => ({ userId, key })), skipDuplicates: true, select: { key: true } })
+    : [];
+  const fresh = new Set(created.map((m) => m.key));
+  return { counts, fresh: earned.filter((m) => fresh.has(m.key)) };
+}
+
+async function notify(userId: string, names: string[]) {
+  if (!pushConfigured()) return;
+  const subs = await db.pushSubscription.findMany({ where: { userId, expiredAt: null, user: { pushPreference: { enabled: true } } } });
+  const title = names.length > 1 ? "Novas medalhas! 🏅" : "Nova medalha! 🏅";
+  await deliver(subs, JSON.stringify({ title, body: names.join(", "), url: "/conquistas" }), realSender);
+}
+
+/** Após marcar leitura, check-in ou devocional. Uma falha aqui nunca desfaz a ação da pessoa. */
+export async function awardMedals(userId: string) {
+  try {
+    const { fresh } = await syncMedals(userId);
+    if (fresh.length) void notify(userId, fresh.map((m) => m.name)).catch(() => console.error("[medals] falha ao avisar"));
+  } catch {
+    console.error("[medals] falha ao registrar medalhas");
+  }
+}
+
+/** Conclui o devocional de hoje; só vale se houver conteúdo publicado. Idempotente. */
+export async function completeDevotional(userId: string) {
+  const today = campaignToday();
+  const published = await Promise.all((["VERSE", "VIDEO", "DEVOTIONAL"] as const).map((kind) => getPublished(today, kind)));
+  if (!published.some(Boolean)) throw badRequest("Não há devocional publicado hoje.", "no_devotional");
+  const date = fromDateOnly(today);
+  await db.devotionalCompletion.upsert({ where: { userId_date: { userId, date } }, create: { userId, date, completedAt: campaignNow() }, update: {} });
+  await awardMedals(userId);
+}

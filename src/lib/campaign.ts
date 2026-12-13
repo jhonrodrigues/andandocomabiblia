@@ -10,3 +10,6 @@ export function campaignToday(): string {
 }
 
 export const isDateOverridden = () => !!env().CAMPAIGN_TODAY_OVERRIDE && !isProduction();
+
+/** Instante de uma ação do membro; acompanha a data simulada fora de produção. */
+export const campaignNow = () => (isDateOverridden() ? new Date(`${campaignToday()}T12:00:00-03:00`) : new Date());

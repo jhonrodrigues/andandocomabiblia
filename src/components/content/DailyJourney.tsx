@@ -1,6 +1,8 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useToast } from "@/components/shell/Toast";
 import { useRef, useState, type TouchEvent } from "react";
 import { VideoPlayer, type VideoSocial } from "@/components/ui/VideoPlayer";
 import { dailyJourneyKinds } from "@/modules/content/daily-journey";
@@ -18,7 +20,17 @@ export function DailyJourney({ verse, video, devotional, date, dateLabel }: {
   const [dragging, setDragging] = useState(false);
   const start = useRef<{ x: number; y: number; scrollTop: number; time: number } | null>(null);
   const textScroll = useRef<HTMLDivElement>(null);
+  const router = useRouter();
+  const toast = useToast();
   const kind = kinds[index];
+
+  async function finish() {
+    const res = await fetch("/api/devotional/complete", { method: "POST" }).catch(() => null);
+    // Sem registro não sai calado: a pessoa perderia o dia sem saber.
+    if (!res?.ok) return toast("Não foi possível registrar. Tente novamente.");
+    toast("Devocional concluído.");
+    router.push("/");
+  }
 
   function touchStart(event: TouchEvent<HTMLElement>) {
     if (event.touches.length !== 1) { start.current = null; setDragging(false); setDrag(0); return; }
@@ -90,7 +102,7 @@ export function DailyJourney({ verse, video, devotional, date, dateLabel }: {
         <nav className="daily-controls" aria-label="Etapas do devocional">
           {index > 0 ? <button type="button" onClick={() => setIndex(index - 1)} aria-label={`Etapa anterior: ${names[kinds[index - 1]]}`}>↑ <span>Anterior</span></button> : <span />}
           {kinds.length > 1 ? <span className="daily-hint" aria-hidden="true">Deslize</span> : null}
-          {index < kinds.length - 1 ? <button type="button" onClick={() => setIndex(index + 1)} aria-label={`Próxima etapa: ${names[kinds[index + 1]]}`}><span>{names[kinds[index + 1]]}</span> ↓</button> : <Link href="/">Concluir</Link>}
+          {index < kinds.length - 1 ? <button type="button" onClick={() => setIndex(index + 1)} aria-label={`Próxima etapa: ${names[kinds[index + 1]]}`}><span>{names[kinds[index + 1]]}</span> ↓</button> : <button type="button" onClick={() => void finish()}>Concluir</button>}
         </nav>
       </div>
     </section>

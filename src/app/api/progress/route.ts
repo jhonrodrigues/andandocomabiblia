@@ -4,6 +4,7 @@ import { json, readJson, route } from "@/lib/http";
 import { campaignToday } from "@/lib/campaign";
 import { isDateOnly } from "@/lib/dates";
 import { requireApiUser } from "@/modules/accounts/guards";
+import { awardMedals } from "@/modules/medals/service";
 import { getMemberProgress, markChapter, unmarkChapter } from "@/modules/reading/progress";
 
 const body = z.object({
@@ -26,7 +27,9 @@ export const GET = route(async () => {
 export const PUT = route(async (req: NextRequest) => {
   const user = await requireApiUser();
   const b = body.parse(await readJson(req));
-  return json({ day: await markChapter(user.id, b.date, b.bookId, b.chapter) });
+  const day = await markChapter(user.id, b.date, b.bookId, b.chapter);
+  if (day.complete) await awardMedals(user.id);
+  return json({ day });
 });
 
 export const DELETE = route(async (req: NextRequest) => {

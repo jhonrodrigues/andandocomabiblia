@@ -4,7 +4,7 @@ import { db } from "@/lib/db";
 import { notFound } from "@/lib/http";
 import { fromDateOnly, isDateOnly, toDateOnly } from "@/lib/dates";
 import { getCurrentPublishedPlan, type MemberPlan } from "@/modules/plans/service";
-import { chapterKey, computeDays, computeStreak } from "@/modules/reading/progress-calc";
+import { chapterKey, computeBestStreak, computeDays, computeOnTimeDates, computeStreak } from "@/modules/reading/progress-calc";
 
 // Estas funções expõem dados privados de leitura e presença. O chamador DEVE ter validado a
 // capacidade `progress:read` no servidor (ver guards.requireApiCapability / requirePageCapability).
@@ -24,7 +24,10 @@ export interface MemberRow {
   chapters: number;
   days: number;
   streak: number;
+  bestStreak: number;
   presences: number;
+  devotionals: number;
+  medals: number;
 }
 
 /** Plano do filtro (publicado) ou o plano atual. */
@@ -54,32 +57,35 @@ export async function listMemberProgress(filter: MemberFilter | string, today: s
   const ids = users.map((u) => u.id);
   const dateRange = { ...(f.from ? { gte: fromDateOnly(f.from) } : {}), ...(f.to ? { lte: fromDateOnly(f.to) } : {}) };
 
-  const [plan, attendance] = await Promise.all([
+  const [plan, attendance, devotional, medal] = await Promise.all([
     planFor(f.planId),
     db.ebdAttendance.groupBy({
       by: ["userId"],
       where: { userId: { in: ids }, meeting: { date: dateRange }, ...(f.slot ? { session: { slot: f.slot } } : {}) },
       _count: { _all: true },
     }),
+    db.devotionalCompletion.groupBy({ by: ["userId"], where: { userId: { in: ids }, date: dateRange }, _count: { _all: true } }),
+    db.userMedal.groupBy({ by: ["userId"], where: { userId: { in: ids } }, _count: { _all: true } }),
   ]);
+  const devotionals = new Map(devotional.map((a) => [a.userId, a._count._all]));
+  const medals = new Map(medal.map((a) => [a.userId, a._count._all]));
+  const extras = (id: string) => ({ devotionals: devotionals.get(id) ?? 0, medals: medals.get(id) ?? 0 });
   const presences = new Map(attendance.map((a) => [a.userId, a._count._all]));
-  if (!plan) return users.map((u) => ({ id: u.id, name: u.name, chapters: 0, days: 0, streak: 0, presences: presences.get(u.id) ?? 0 }));
+  if (!plan) return users.map((u) => ({ id: u.id, name: u.name, chapters: 0, days: 0, streak: 0, bestStreak: 0, presences: presences.get(u.id) ?? 0, ...extras(u.id) }));
 
   const rows = await db.readingProgress.findMany({
     where: { planId: plan.id, userId: { in: ids }, date: dateRange },
-    select: { userId: true, date: true, bookId: true, chapter: true },
+    select: { userId: true, date: true, bookId: true, chapter: true, readAt: true },
   });
-  const byUser = new Map<string, Set<string>>();
-  for (const r of rows) {
-    const set = byUser.get(r.userId) ?? new Set<string>();
-    set.add(chapterKey(toDateOnly(r.date), r.bookId, r.chapter));
-    byUser.set(r.userId, set);
-  }
+  const byUser = new Map<string, typeof rows>();
+  for (const r of rows) byUser.set(r.userId, [...(byUser.get(r.userId) ?? []), r]);
   const days = plan.days.filter((d) => (!f.from || d.date >= f.from) && (!f.to || d.date <= f.to));
   return users.map((u) => {
-    const keys = byUser.get(u.id) ?? new Set<string>();
+    const mine = byUser.get(u.id) ?? [];
+    const keys = new Set(mine.map((r) => chapterKey(toDateOnly(r.date), r.bookId, r.chapter)));
+    const onTime = computeOnTimeDates(days, mine);
     const complete = new Set(computeDays(days, keys).filter((d) => d.complete).map((d) => d.date));
-    return { id: u.id, name: u.name, chapters: keys.size, days: complete.size, streak: computeStreak(complete, today), presences: presences.get(u.id) ?? 0 };
+    return { id: u.id, name: u.name, chapters: keys.size, days: complete.size, streak: computeStreak(onTime, today), bestStreak: computeBestStreak(onTime), presences: presences.get(u.id) ?? 0, ...extras(u.id) };
   });
 }
 
@@ -98,7 +104,7 @@ export async function getMemberDetail(memberId: string, today: string, actorId: 
   return {
     id: user.id,
     name: user.name,
-    stats: { chapters: rows.length, days: complete.size, streak: computeStreak(complete, today), presences: attendances.length },
+    stats: { chapters: rows.length, days: complete.size, streak: computeStreak(computeOnTimeDates(plan?.days ?? [], rows), today), presences: attendances.length },
     days: (plan?.days ?? []).map((d, i) => ({
       date: d.date,
       title: d.chapters.map((c) => c.reference).join(" · "),

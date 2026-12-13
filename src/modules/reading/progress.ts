@@ -1,9 +1,10 @@
 import "server-only";
 import { db } from "@/lib/db";
 import { badRequest, notFound } from "@/lib/http";
+import { campaignNow } from "@/lib/campaign";
 import { fromDateOnly, isDateOnly, toDateOnly } from "@/lib/dates";
 import { getCurrentPublishedPlan, type MemberPlan } from "@/modules/plans/service";
-import { chapterKey, computeBestStreak, computeDays, computeStreak, type DayProgress } from "./progress-calc";
+import { chapterKey, computeBestStreak, computeDays, computeOnTimeDates, computeStreak, type DayProgress } from "./progress-calc";
 
 export interface MemberProgress {
   plan: MemberPlan;
@@ -20,6 +21,7 @@ export async function getMemberProgress(userId: string, today: string): Promise<
   const doneKeys = new Set(rows.map((r) => chapterKey(toDateOnly(r.date), r.bookId, r.chapter)));
   const calc = computeDays(plan.days, doneKeys);
   const completeDates = new Set(calc.filter((d) => d.complete).map((d) => d.date));
+  const onTime = computeOnTimeDates(plan.days, rows);
   const days = plan.days.map((d, i) => ({
     ...calc[i],
     chapters: d.chapters.map((c) => ({
@@ -33,7 +35,7 @@ export async function getMemberProgress(userId: string, today: string): Promise<
     plan,
     days,
     doneKeys,
-    stats: { chaptersRead: rows.length, daysComplete: completeDates.size, streak: computeStreak(completeDates, today), bestStreak: computeBestStreak(completeDates) },
+    stats: { chaptersRead: rows.length, daysComplete: completeDates.size, streak: computeStreak(onTime, today), bestStreak: computeBestStreak(onTime) },
   };
 }
 
@@ -75,7 +77,7 @@ export async function markChapter(userId: string, date: string, bookId: number, 
   const plan = await assertPlanChapter(date, bookId, chapter);
   await db.readingProgress.upsert({
     where: { userId_planId_date_bookId_chapter: { userId, planId: plan.id, date: fromDateOnly(date), bookId, chapter } },
-    create: { userId, planId: plan.id, date: fromDateOnly(date), bookId, chapter },
+    create: { userId, planId: plan.id, date: fromDateOnly(date), bookId, chapter, readAt: campaignNow() },
     update: {},
   });
   return getDayState(userId, plan.id, date);

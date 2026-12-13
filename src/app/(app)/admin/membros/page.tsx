@@ -71,8 +71,11 @@ export default async function AdminMembers({ searchParams }: { searchParams: Pro
                   <th>Membro</th>
                   <th>Capítulos</th>
                   <th>Dias concluídos</th>
-                  <th>Sequência</th>
+                  <th>Sequência atual</th>
+                  <th>Melhor sequência</th>
                   <th>EBD</th>
+                  <th>Devocionais</th>
+                  <th>Medalhas</th>
                 </tr>
               </thead>
               <tbody>
@@ -86,7 +89,10 @@ export default async function AdminMembers({ searchParams }: { searchParams: Pro
                     <td>{p.chapters}</td>
                     <td>{p.days}</td>
                     <td>{p.streak} dias</td>
+                    <td>{p.bestStreak} dias</td>
                     <td>{p.presences}</td>
+                    <td>{p.devotionals}</td>
+                    <td>{p.medals}</td>
                   </tr>
                 ))}
               </tbody>

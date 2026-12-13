@@ -55,6 +55,8 @@ model User {
   pushPreference    PushPreference?
   pushSubscriptions PushSubscription[]
   pushDeliveries    PushDelivery[]
+  devotionals       DevotionalCompletion[]
+  medals            UserMedal[]
 
   videoLikes          VideoLike[]
   videoSaves          VideoSave[]
@@ -570,4 +572,30 @@ model PushBroadcast {
 
   @@index([sentAt, scheduledAt])
   @@map("push_broadcasts")
+}
+
+// Devocional concluído no próprio dia (um por pessoa e data).
+model DevotionalCompletion {
+  id          String   @id @default(uuid())
+  userId      String
+  date        DateTime @db.Date
+  completedAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, date])
+  @@map("devotional_completions")
+}
+
+// Medalha conquistada: permanente, mesmo que a pessoa desmarque depois.
+model UserMedal {
+  id       String   @id @default(uuid())
+  userId   String
+  key      String
+  earnedAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, key])
+  @@map("user_medals")
 }
