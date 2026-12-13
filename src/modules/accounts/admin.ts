@@ -1,12 +1,12 @@
 import "server-only";
 import { randomBytes } from "node:crypto";
 import { z } from "zod";
-import { Role } from "@prisma/client";
+import { Prisma, Role } from "@prisma/client";
 import { db } from "@/lib/db";
 import { HttpError, notFound } from "@/lib/http";
 import { passwordSchema } from "./service";
 import { hashPassword, verifyPassword } from "./password";
-import { ASSIGNABLE_ROLES } from "./permissions";
+import { ASSIGNABLE_ROLES, can } from "./permissions";
 
 export const rolesSchema = z.object({
   roles: z.array(z.nativeEnum(Role)).max(5),
@@ -38,16 +38,31 @@ export async function setUserRoles(actorId: string, userId: string, input: z.inf
   if (target.roles.includes("ADMIN") && !roles.includes("ADMIN") && (await activeAdminCount(userId)) === 0) {
     throw new HttpError(409, "last_admin", "Este é o único administrador ativo. Promova outra pessoa antes de remover o perfil.");
   }
-  await db.$transaction(async (tx) => {
-    await tx.user.update({ where: { id: userId }, data: { roles } });
-    if (input.slots) {
-      await tx.ebdAssignment.deleteMany({ where: { userId } });
-      if (roles.includes("EBD_TEAM") && input.slots.length) {
-        await tx.ebdAssignment.createMany({ data: input.slots.map((slot) => ({ userId, slot })) });
+  try {
+    await db.$transaction(async (tx) => {
+      const saved = await tx.user.update({ where: { id: userId }, data: { roles } });
+      if (!can(target.roles, "admin:access") && can(roles, "admin:access") && !saved.adminInpeaceId) {
+        if (saved.inpeaceId) {
+          await tx.user.update({ where: { id: userId }, data: { adminInpeaceId: saved.inpeaceId } });
+        } else if (process.env.ADMIN_INPEACE_ONLY === "true") {
+          throw new HttpError(409, "membership_login_required", "Peça à pessoa para entrar no app com o cadastro da carteirinha antes de habilitar o portal.");
+        }
       }
+      if (input.slots) {
+        await tx.ebdAssignment.deleteMany({ where: { userId } });
+        if (roles.includes("EBD_TEAM") && input.slots.length) {
+          await tx.ebdAssignment.createMany({ data: input.slots.map((slot) => ({ userId, slot })) });
+        }
+      }
+      await tx.auditLog.create({ data: { actorId, action: "user.roles", entity: "User", entityId: userId, meta: { roles, slots: input.slots ?? null } } });
+    });
+  } catch (error) {
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002" &&
+      Array.isArray(error.meta?.target) && error.meta.target.includes("adminInpeaceId")) {
+      throw new HttpError(409, "link_conflict", "Esta carteirinha já está vinculada a outra conta do portal.");
     }
-    await tx.auditLog.create({ data: { actorId, action: "user.roles", entity: "User", entityId: userId, meta: { roles, slots: input.slots ?? null } } });
-  });
+    throw error;
+  }
 }
 
 export async function setUserActive(actorId: string, userId: string, isActive: boolean) {
