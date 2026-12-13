@@ -4,7 +4,11 @@ export async function register() {
   if (process.env.NEXT_RUNTIME !== "nodejs") return;
   if (process.env.PUSH_SCHEDULER === "true") {
     const { sendDueReminders } = await import("@/modules/push/service");
-    const tick = () => sendDueReminders().catch(() => console.error("[push] falha ao processar lembretes"));
+    const { sendDueBroadcasts } = await import("@/modules/push/broadcast");
+    const tick = () => {
+      sendDueReminders().catch(() => console.error("[push] falha ao processar lembretes"));
+      sendDueBroadcasts().catch(() => console.error("[push] falha ao processar avisos agendados"));
+    };
     setInterval(tick, 60_000).unref?.();
   }
   if (process.env.VIDEO_WORKER_ENABLED !== "false") {

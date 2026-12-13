@@ -63,11 +63,33 @@ const minutes = (hhmm: string) => Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.sl
 
 export type Sender = (sub: { endpoint: string; keys: { p256dh: string; auth: string } }, payload: string) => Promise<void>;
 
-const realSender: Sender = async (sub, payload) => {
+export const realSender: Sender = async (sub, payload) => {
   const e = env();
   webpush.setVapidDetails(e.VAPID_SUBJECT!, e.VAPID_PUBLIC_KEY!, e.VAPID_PRIVATE_KEY!);
   await webpush.sendNotification(sub, payload, { TTL: 6 * 3600 });
 };
+
+const BATCH = 20;
+
+/** Envia o mesmo payload a vários aparelhos, em lotes, e marca as inscrições expiradas (404/410). */
+export async function deliver(subs: { id: string; endpoint: string; p256dh: string; auth: string }[], payload: string, sender: Sender) {
+  const result = { ok: 0, expired: 0, failed: 0 };
+  for (let i = 0; i < subs.length; i += BATCH) {
+    await Promise.all(subs.slice(i, i + BATCH).map(async (s) => {
+      try {
+        await sender({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, payload);
+        result.ok++;
+      } catch (e) {
+        const status = (e as { statusCode?: number }).statusCode;
+        if (status === 404 || status === 410) {
+          await db.pushSubscription.update({ where: { id: s.id }, data: { expiredAt: new Date() } });
+          result.expired++;
+        } else result.failed++;
+      }
+    }));
+  }
+  return result;
+}
 
 const WINDOW_MIN = 180; // só envia até 3h depois do horário escolhido (evita lembrete "atrasado" após falha)
 
@@ -105,20 +127,10 @@ export async function sendDueReminders(now = new Date(), sender: Sender = realSe
     if (claim.count === 0) { result.skipped++; continue; }
 
     const payload = JSON.stringify({ title: "Hora da leitura", body: `Hoje: ${title}`, url: `/leitura/${today}` });
-    let okCount = 0;
-    for (const s of subs) {
-      try {
-        await sender({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, payload);
-        okCount++;
-      } catch (e) {
-        const status = (e as { statusCode?: number }).statusCode;
-        if (status === 404 || status === 410) {
-          await db.pushSubscription.update({ where: { id: s.id }, data: { expiredAt: new Date() } });
-          result.expired++;
-        } else result.failed++;
-      }
-    }
-    if (okCount > 0) result.sent++;
+    const delivery = await deliver(subs, payload, sender);
+    result.expired += delivery.expired;
+    result.failed += delivery.failed;
+    if (delivery.ok > 0) result.sent++;
     else await db.pushDelivery.deleteMany({ where: { userId: pref.userId, date } }); // nada chegou: tenta de novo na próxima execução
   }
   return result;

@@ -555,3 +555,19 @@ model PushDelivery {
   @@unique([userId, date])
   @@map("push_deliveries")
 }
+
+// Aviso avulso do painel: enviado na hora ou agendado. sentAt marca a reserva (nunca envia duas vezes).
+model PushBroadcast {
+  id          String    @id @default(uuid())
+  title       String
+  body        String
+  url         String    @default("/")
+  scheduledAt DateTime
+  sentAt      DateTime?
+  sent        Int       @default(0) // aparelhos que receberam
+  failed      Int       @default(0)
+  createdAt   DateTime  @default(now())
+
+  @@index([sentAt, scheduledAt])
+  @@map("push_broadcasts")
+}

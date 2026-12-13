@@ -63,6 +63,7 @@ automático do Postgres pelo EasyPanel e guarde as cópias fora do servidor.
 **Lembretes por push:** gere as chaves com `npm run push:keys`, configure `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` e
 `CRON_SECRET`, e agende `POST /api/cron/push` a cada minuto com `Authorization: Bearer <CRON_SECRET>`. Alternativa com **uma** réplica:
 `PUSH_SCHEDULER=true`. A entrega usa uma reserva por pessoa e dia, então não repete. Só funciona em HTTPS.
+Avisos avulsos e programados: painel **Notificações** (Administrador e Conteúdo); o mesmo agendador envia os programados.
 
 **Uma ou mais réplicas:** o limitador de tentativas fica no PostgreSQL (compartilhado). Use o agendador externo do push se escalar.
 
