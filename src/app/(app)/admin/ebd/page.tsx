@@ -8,6 +8,7 @@ import { ebdCheckinStatus } from "@/modules/ebd/checkin-settings";
 import { campaignToday } from "@/lib/campaign";
 import { addDays, fromDateOnly } from "@/lib/dates";
 import { longDate } from "@/lib/dates";
+import { db } from "@/lib/db";
 import { requirePageCapability } from "@/modules/accounts/guards";
 import { listMeetingsForAdmin, operableSlots, SLOT_LABEL } from "@/modules/ebd/service";
 
@@ -20,13 +21,20 @@ function nextSunday(today: string) {
 
 export default async function AdminEbd() {
   const user = await requirePageCapability("ebd:read");
-  const [rows, slots, checkin] = await Promise.all([listMeetingsForAdmin(user), operableSlots(user), ebdCheckinStatus()]);
+  const sunday = nextSunday(campaignToday());
+  const [rows, slots, checkin, meeting] = await Promise.all([
+    listMeetingsForAdmin(user),
+    operableSlots(user),
+    ebdCheckinStatus(),
+    db.ebdMeeting.findUnique({ where: { date: fromDateOnly(sunday) }, select: { title: true } }),
+  ]);
   return (
     <>
       <AdminHead user={user} section="ebd" title="Encontros da EBD" detail="Gere um QR para a data e o horário do encontro." />
       <EbdCheckinSettings initial={checkin} canManage={can(user.roles, "users:manage")} />
       <EbdAdmin
-        defaultDate={nextSunday(campaignToday())}
+        defaultDate={sunday}
+        defaultTitle={meeting?.title ?? "Estudo da semana"}
         slots={slots.map((s) => ({ value: s, label: SLOT_LABEL[s] }))}
         canOperate={slots.length > 0}
         rows={rows.map((r) => ({ id: r.id, title: r.title, dateLabel: longDate(r.date), slotLabel: SLOT_LABEL[r.slot], state: r.state, attendances: r.attendances }))}

@@ -42,6 +42,13 @@ describe("permissões", () => {
     expect(can(["COORDINATOR"], "progress:read")).toBe(true);
     expect(can(["COORDINATOR"], "plan:manage")).toBe(false);
   });
+  it("professor prepara aulas, mas não lê relatórios nem avaliações", () => {
+    expect(can(["TEACHER"], "ebd:teach") && can(["TEACHER"], "ebd:lessons")).toBe(true);
+    expect(can(["TEACHER"], "ebd:read") || can(["TEACHER"], "ebd:ratings") || can(["TEACHER"], "ebd:schedule")).toBe(false);
+    expect(can(["COORDINATOR"], "ebd:schedule")).toBe(true);
+    expect(can(["COORDINATOR"], "ebd:ratings") || can(["EBD_TEAM"], "ebd:ratings")).toBe(false);
+    expect(can(["ADMIN"], "ebd:ratings")).toBe(true);
+  });
 });
 
 describe("senha", () => {

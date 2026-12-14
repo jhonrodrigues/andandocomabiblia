@@ -10,10 +10,11 @@ Separar a área de trabalho da equipe da experiência de leitura dos membros. Me
 - **Domínios no mesmo site registrável** (por exemplo `app.exemplo.org` e `admin.exemplo.org`), com HTTPS nos dois. O encaminhamento do proxy deve preservar o cabeçalho `Host` original. Não confiar em `X-Forwarded-Host` vindo de cliente.
 - **Roteamento por host no `src/proxy.ts`:** as URLs limpas do portal são reescritas internamente às páginas administrativas existentes. As rotas e URLs do app continuam como estão. `APP_URL/admin/...` redireciona para a seção correspondente no host admin; `ADMIN_URL/entrar` é login do portal. O host admin não serve páginas de membro, e o host do app não serve APIs administrativas.
 - **Layouts separados:** o layout do membro continua com a navegação Início/Bíblia/Planos/EBD/Perfil. No host admin, usar shell próprio: logo, identificação do portal, dashboard como página inicial, navegação persistente à esquerda no desktop e recolhível no celular.
-- **Navegação real por seção:** Visão geral, Planos, Conteúdo diário, Comunidade, Versões, EBD, Membros e Acessos são destinos navegáveis com URL direta e estado ativo; itens aparecem conforme capacidades do perfil.
+- **Navegação real por seção:** Visão geral, Planos, Conteúdo diário, Comunidade, Versões, EBD, Aulas, Membros e Acessos são destinos navegáveis com URL direta e estado ativo; itens aparecem conforme capacidades do perfil.
 - **Quadros alinhados:** cabeçalhos e painéis principais compartilham a mesma largura útil (até 1100 px). Os quadros da EBD ficam lado a lado quando há espaço para ambos; em telas estreitas, ficam empilhados.
 - **Membros e Acessos:** as listas exibem 50 registros por página e mantêm a busca e os filtros ao navegar. Membros permite ordenar por nome ou data de cadastro antes de paginar. As APIs aceitam `pagina`; a de membros também aceita `ordem` (`name-asc`, `name-desc`, `recent`, `oldest`).
 - **Visão geral:** apresenta totais, gráficos e ranking por dias ativos (com posições compartilhadas em caso de empate). O filtro começa em 30 dias e também oferece 7 dias e todo o histórico disponível até hoje. Faixas de conclusão e sequência mostram o estado atual do plano. O ranking nominal exige acesso ao progresso; as presenças exigem acesso à EBD.
+- **Aulas:** professor (só as próprias aulas; sem dados de avaliação), equipe EBD (fila de aprovação dos horários atribuídos), coordenação e admin (escala). Professor sem outros perfis abre o portal direto em Aulas. Materiais ficam no volume persistente de `VIDEO_STORAGE_DIR`, em `ebd/` (o `npm run backup` cobre só o banco: copie esse volume à parte), e o upload (`/api/admin/ebd/materials/upload`) fica fora do proxy, como o de vídeo.
 - **Engajamento por conteúdo:** agrupa pela data da publicação. Mostra título e conclusões do devocional, além de curtidas, salvamentos, pessoas distintas que comentaram e total de comentários visíveis do vídeo. Datas que reutilizam o mesmo vídeo exibem os mesmos totais de interação.
 - **Mesma identidade visual:** ativos, Funnel Display e paleta existentes. A arquitetura separa hierarquia e navegação, sem criar um tema de marca diferente.
 - **Mesmas credenciais, sessões independentes:** senha/hash e registro de usuário são compartilhados. O app usa cookie host-only `acb_session`; o portal usa cookie host-only `acb_admin_session`. Não definir `Domain=.exemplo.org`, não compartilhar cookie entre subdomínios. Login do portal verifica `admin:access`; logout invalida somente sessão do portal.
@@ -27,8 +28,8 @@ Separar a área de trabalho da equipe da experiência de leitura dos membros. Me
 |---|---|
 | `/` | `/` — dashboard |
 | `/biblia`, `/plano`, `/ebd`, `/perfil` | `/entrar` — login separado |
-| `/ebd/presenca/:token` — QR e confirmação | `/planos`, `/conteudo`, `/comunidade`, `/versoes` |
-| `/admin` legado → redireciona ao portal | `/ebd`, `/ebd/:id`, `/ebd/relatorio`, `/membros`, `/membros/:id`, `/acessos` |
+| `/ebd/presenca/:token` — QR e confirmação; `/ebd/aula/:id`, `/ebd/aulas` | `/planos`, `/conteudo`, `/comunidade`, `/versoes` |
+| `/admin` legado → redireciona ao portal | `/ebd`, `/ebd/:id`, `/ebd/relatorio`, `/aulas`, `/aulas/:id`, `/aulas/avaliacoes`, `/membros`, `/membros/:id`, `/acessos` |
 
 ## Configuração
 

@@ -5,7 +5,9 @@ import { ActivityChart } from "@/components/admin/ActivityChart";
 import { ContentEngagement } from "@/components/admin/ContentEngagement";
 import { campaignToday } from "@/lib/campaign";
 import { longDate } from "@/lib/dates";
+import { redirect } from "next/navigation";
 import { requirePageCapability } from "@/modules/accounts/guards";
+import { can } from "@/modules/accounts/permissions";
 import { adminOverview } from "@/modules/admin/members";
 import { dashboardActivity, dashboardNumber as number } from "@/modules/admin/dashboard";
 import { dashboardPeriod } from "@/modules/admin/dashboard-series";
@@ -27,6 +29,8 @@ function Breakdown({ title, rows }: { title: string; rows: readonly (readonly [s
 
 export default async function AdminHome({ searchParams }: { searchParams: Promise<{ dias?: string | string[] }> }) {
   const user = await requirePageCapability("admin:access");
+  // Professor sem outros perfis não tem o que ver no painel geral: vai direto para as aulas.
+  if (!can(user.roles, "progress:read") && !can(user.roles, "ebd:read") && !can(user.roles, "plan:manage") && can(user.roles, "ebd:teach")) redirect("/aulas");
   const period = dashboardPeriod((await searchParams).dias);
   const today = campaignToday();
   const [overview, activity] = await Promise.all([adminOverview(), dashboardActivity(user.roles, today, period)]);

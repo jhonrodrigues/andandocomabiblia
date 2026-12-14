@@ -155,14 +155,16 @@ export async function lookupToken(token: string): Promise<CheckinLookup> {
 
 export interface AttendanceDTO {
   id: string;
+  meetingId: string;
   title: string;
   date: string;
   slot: EbdSlot;
   checkedInAt: string;
 }
 
-const toAttendance = (a: { id: string; checkedInAt: Date; meeting: { title: string; date: Date }; session: { slot: EbdSlot } }): AttendanceDTO => ({
+const toAttendance = (a: { id: string; meetingId: string; checkedInAt: Date; meeting: { title: string; date: Date }; session: { slot: EbdSlot } }): AttendanceDTO => ({
   id: a.id,
+  meetingId: a.meetingId,
   title: a.meeting.title,
   date: toDateOnly(a.meeting.date),
   slot: a.session.slot,

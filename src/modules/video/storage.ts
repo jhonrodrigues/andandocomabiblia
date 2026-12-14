@@ -17,35 +17,48 @@ export function videoPaths(id: string) {
   return { input: path.join(root, `${id}.input`), temporary: path.join(root, `${id}.uploading`), output: path.join(root, `${id}.mp4`), converting: path.join(root, `${id}.converting.mp4`) };
 }
 
-/** Recebe bytes com backpressure, limite efetivo e nome aleatório controlado pelo servidor. */
-export async function receiveVideo(id: string, stream: ReadableStream<Uint8Array> | null, declared: string | null) {
-  if (!stream) throw new HttpError(400, "video_empty", "Selecione um arquivo de vídeo.");
-  if (declared && (!/^\d+$/.test(declared) || Number(declared) > MAX_VIDEO_BYTES)) throw new HttpError(413, "video_too_large", "O vídeo deve ter no máximo 250 MB.");
-  const paths = videoPaths(id);
-  await mkdir(storageRoot(), { recursive: true, mode: 0o700 });
-  const file = await open(/*turbopackIgnore: true*/ paths.temporary, "wx", 0o600);
+export interface ReceiveLimits {
+  maxBytes: number;
+  tooLarge: HttpError;
+  empty: HttpError;
+}
+
+/** Recebe bytes com backpressure e limite efetivo em `temporary`, e só no fim renomeia para `target`. */
+export async function receiveToFile(stream: ReadableStream<Uint8Array>, declared: string | null, temporary: string, target: string, limits: ReceiveLimits) {
+  if (declared && (!/^\d+$/.test(declared) || Number(declared) > limits.maxBytes)) throw limits.tooLarge;
+  await mkdir(path.dirname(temporary), { recursive: true, mode: 0o700 });
+  const file = await open(/*turbopackIgnore: true*/ temporary, "wx", 0o600);
   let bytes = 0;
   const reader = stream.getReader();
   const timeout = AbortSignal.timeout(5 * 60_000);
-  const timedOut = new Promise<never>((_, reject) => timeout.addEventListener("abort", () => reject(new HttpError(408, "video_upload_timeout", "O envio demorou demais. Tente novamente.")), { once: true }));
+  const timedOut = new Promise<never>((_, reject) => timeout.addEventListener("abort", () => reject(new HttpError(408, "upload_timeout", "O envio demorou demais. Tente novamente.")), { once: true }));
   try {
     for (;;) {
       const { done, value } = await Promise.race([reader.read(), timedOut]);
       if (done) break;
       bytes += value.byteLength;
-      if (bytes > MAX_VIDEO_BYTES) throw new HttpError(413, "video_too_large", "O vídeo deve ter no máximo 250 MB.");
+      if (bytes > limits.maxBytes) throw limits.tooLarge;
       await file.writeFile(value);
     }
-    if (!bytes) throw new HttpError(400, "video_empty", "O arquivo está vazio.");
+    if (!bytes) throw limits.empty;
     await file.close();
-    await rename(paths.temporary, paths.input);
-    return { id, bytes };
+    await rename(temporary, target);
+    return bytes;
   } catch (error) {
     await file.close().catch(() => undefined);
     await reader.cancel().catch(() => undefined);
-    await rm(paths.temporary, { force: true });
+    await rm(temporary, { force: true });
     throw error;
   } finally {
     reader.releaseLock();
   }
+}
+
+/** Recebe o vídeo com nome aleatório controlado pelo servidor. */
+export async function receiveVideo(id: string, stream: ReadableStream<Uint8Array> | null, declared: string | null) {
+  if (!stream) throw new HttpError(400, "video_empty", "Selecione um arquivo de vídeo.");
+  const paths = videoPaths(id);
+  const tooLarge = new HttpError(413, "video_too_large", "O vídeo deve ter no máximo 250 MB.");
+  const bytes = await receiveToFile(stream, declared, paths.temporary, paths.input, { maxBytes: MAX_VIDEO_BYTES, tooLarge, empty: new HttpError(400, "video_empty", "O arquivo está vazio.") });
+  return { id, bytes };
 }

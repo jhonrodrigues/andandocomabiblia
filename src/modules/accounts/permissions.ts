@@ -7,15 +7,20 @@ export type Capability =
   | "versions:manage" // catálogo de edições da Bíblia
   | "users:manage" // contas, perfis e senhas
   | "ebd:manage" // operar sessões e QR da EBD
-  | "ebd:read"; // relatórios de presença
+  | "ebd:read" // relatórios de presença
+  | "ebd:lessons" // entrar na seção Aulas do portal
+  | "ebd:teach" // preparar as próprias aulas e ver a presença das próprias turmas
+  | "ebd:schedule" // montar a escala de aulas e professores
+  | "ebd:ratings"; // ler as avaliações dos professores
 
 // Mapa único de permissões por perfil. Toda checagem no servidor passa por `can`.
 const ROLE_CAPABILITIES: Record<Role, readonly Capability[]> = {
   MEMBER: [],
-  ADMIN: ["admin:access", "plan:manage", "progress:read", "versions:manage", "users:manage", "ebd:manage", "ebd:read"],
+  ADMIN: ["admin:access", "plan:manage", "progress:read", "versions:manage", "users:manage", "ebd:manage", "ebd:read", "ebd:lessons", "ebd:schedule", "ebd:ratings"],
   CONTENT: ["admin:access", "plan:manage"],
-  COORDINATOR: ["admin:access", "progress:read", "ebd:read"],
-  EBD_TEAM: ["admin:access", "ebd:manage", "ebd:read"],
+  COORDINATOR: ["admin:access", "progress:read", "ebd:read", "ebd:lessons", "ebd:schedule"],
+  EBD_TEAM: ["admin:access", "ebd:manage", "ebd:read", "ebd:lessons"],
+  TEACHER: ["admin:access", "ebd:lessons", "ebd:teach"],
 };
 
 export function can(roles: readonly Role[], capability: Capability): boolean {
@@ -28,6 +33,7 @@ export const ROLE_LABELS: Record<Role, string> = {
   CONTENT: "Conteúdo",
   EBD_TEAM: "Equipe EBD",
   COORDINATOR: "Coordenação",
+  TEACHER: "Professor",
 };
 
 export const ROLE_DESCRIPTIONS: Record<Role, string> = {
@@ -35,7 +41,8 @@ export const ROLE_DESCRIPTIONS: Record<Role, string> = {
   ADMIN: "Gerenciar a operação, usuários, perfis, versões da Bíblia, planos e EBD",
   CONTENT: "Gerenciar planos, devocionais, vídeos, versículos e comunidade",
   EBD_TEAM: "Gerenciar encontros, QRs e presenças dos horários atribuídos",
-  COORDINATOR: "Consultar o progresso de leitura e a participação na EBD",
+  COORDINATOR: "Consultar o progresso de leitura e a participação na EBD, montar a escala de aulas",
+  TEACHER: "Preparar as próprias aulas da EBD e acompanhar a presença das suas turmas",
 };
 
-export const ASSIGNABLE_ROLES: Role[] = ["ADMIN", "CONTENT", "EBD_TEAM", "COORDINATOR"];
+export const ASSIGNABLE_ROLES: Role[] = ["ADMIN", "CONTENT", "EBD_TEAM", "COORDINATOR", "TEACHER"];

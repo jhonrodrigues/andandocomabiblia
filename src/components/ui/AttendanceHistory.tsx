@@ -2,7 +2,7 @@ import { Icon } from "@/components/ui/Icon";
 import { longDate } from "@/lib/dates";
 import { SLOT_LABEL, type AttendanceDTO } from "@/modules/ebd/service";
 
-export function AttendanceHistory({ rows }: { rows: AttendanceDTO[] }) {
+export function AttendanceHistory({ rows }: { rows: Omit<AttendanceDTO, "meetingId">[] }) {
   if (!rows.length) return <p className="empty">Seu primeiro check-in aparece aqui depois que você confirmar a presença.</p>;
   return (
     <div>

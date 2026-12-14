@@ -16,7 +16,7 @@ interface Row {
 
 const STATE: Record<Row["state"], string> = { active: "Ativo", expired: "Expirado", closed: "Encerrado" };
 
-export function EbdAdmin({ defaultDate, slots, rows, canOperate }: { defaultDate: string; slots: { value: string; label: string }[]; rows: Row[]; canOperate: boolean }) {
+export function EbdAdmin({ defaultDate, defaultTitle, slots, rows, canOperate }: { defaultDate: string; defaultTitle: string; slots: { value: string; label: string }[]; rows: Row[]; canOperate: boolean }) {
   const router = useRouter();
   const toast = useToast();
   const [error, setError] = useState("");
@@ -49,7 +49,7 @@ export function EbdAdmin({ defaultDate, slots, rows, canOperate }: { defaultDate
           <h2 className="heading">Gerar QR de presença</h2>
           <label className="field">
             Título da aula
-            <input name="title" required maxLength={90} defaultValue="Estudo da semana" />
+            <input name="title" required maxLength={90} defaultValue={defaultTitle} />
           </label>
           <label className="field">
             Data da aula

@@ -78,5 +78,5 @@ export function proxy(req: NextRequest) {
 
 export const config = {
   // Upload bruto é validado na rota para evitar buffering/truncamento do corpo no Proxy.
-  matcher: ["/((?!api/admin/video/upload$).*)"],
+  matcher: ["/((?!api/admin/video/upload$|api/admin/ebd/materials/upload$).*)"],
 };

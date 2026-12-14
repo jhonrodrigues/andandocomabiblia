@@ -15,6 +15,7 @@ const SECTIONS: { key: string; label: string; href: string; icon: IconName; cap:
   { key: "notifications", label: "Notificações", href: "/notificacoes", icon: "bell", cap: "plan:manage" },
   { key: "versions", label: "Versões", href: "/versoes", icon: "book", cap: "versions:manage" },
   { key: "ebd", label: "EBD", href: "/ebd", icon: "ebd", cap: "ebd:read" },
+  { key: "lessons", label: "Aulas", href: "/aulas", icon: "book", cap: "ebd:lessons" },
   { key: "members", label: "Membros", href: "/membros", icon: "chart", cap: "progress:read" },
   { key: "access", label: "Acessos", href: "/acessos", icon: "gear", cap: "users:manage" },
 ];
@@ -28,6 +29,7 @@ function keyFor(path: string) {
   if (path === "/notificacoes" || path.startsWith("/admin/notificacoes")) return "notifications";
   if (path === "/versoes" || path.startsWith("/admin/versoes")) return "versions";
   if (path === "/ebd" || path.startsWith("/ebd/") || path.startsWith("/admin/ebd")) return "ebd";
+  if (path === "/aulas" || path.startsWith("/aulas/") || path.startsWith("/admin/aulas")) return "lessons";
   if (path === "/membros" || path.startsWith("/membros/") || path.startsWith("/admin/membros")) return "members";
   if (path === "/acessos" || path.startsWith("/admin/acessos")) return "access";
   return "";

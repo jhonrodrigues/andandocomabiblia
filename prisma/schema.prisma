@@ -19,6 +19,7 @@ enum Role {
   CONTENT
   EBD_TEAM
   COORDINATOR
+  TEACHER
 }
 
 enum SessionSurface {
@@ -53,6 +54,11 @@ model User {
   ebdAttendances    EbdAttendance[]
   ebdAssignments    EbdAssignment[]
   ebdSessionsOpened EbdSession[]       @relation("SessionOpener")
+  ebdLessonsTaught  EbdLesson[]        @relation("LessonTeacher")
+  ebdLessonsPublished EbdLesson[]      @relation("LessonPublisher")
+  ebdRatings        EbdLessonRating[]
+  ebdNotes          EbdLessonNote[]
+  ebdChallenges     EbdChallengeDone[]
   pushPreference    PushPreference?
   pushSubscriptions PushSubscription[]
   pushDeliveries    PushDelivery[]
@@ -346,6 +352,9 @@ model EbdMeeting {
 
   sessions    EbdSession[]
   attendances EbdAttendance[]
+  lessons     EbdLesson[]
+  // Lembrete de sábado já enviado para este encontro (no máximo um).
+  reminderSentAt DateTime?
 
   @@unique([date])
   @@map("ebd_meetings")
@@ -387,6 +396,120 @@ model EbdAttendance {
   @@unique([userId, meetingId])
   @@index([sessionId])
   @@map("ebd_attendances")
+}
+
+enum EbdLessonStatus {
+  DRAFT
+  IN_REVIEW
+  PUBLISHED
+}
+
+enum EbdMaterialKind {
+  FILE
+  LINK
+}
+
+// Aula de um horário num encontro, preparada pelo professor e aprovada pela equipe EBD do horário.
+// Liga-se às sessões de QR por (meetingId, slot), sem FK direta.
+model EbdLesson {
+  id            String          @id @default(uuid())
+  meetingId     String
+  slot          EbdSlot
+  teacherId     String?
+  status        EbdLessonStatus @default(DRAFT)
+  title         String
+  baseText      String?
+  summary       String?
+  questions     String[]        @default([])
+  keyVerses     String[]        @default([]) // referências, ex.: "Romanos 8.28"
+  challenge     String?         // desafio prático da semana
+  memoryVerse   String?         // versículo para memorizar
+  reviewNote    String?
+  submittedAt   DateTime?
+  publishedAt   DateTime? // a partir de quando o aluno vê (aprovação imediata ou agendada)
+  publishedById String?
+  createdAt     DateTime        @default(now())
+  updatedAt     DateTime        @updatedAt
+
+  meeting     EbdMeeting          @relation(fields: [meetingId], references: [id], onDelete: Cascade)
+  teacher     User?               @relation("LessonTeacher", fields: [teacherId], references: [id], onDelete: SetNull)
+  publishedBy User?               @relation("LessonPublisher", fields: [publishedById], references: [id], onDelete: SetNull)
+  materials   EbdLessonMaterial[]
+  ratings     EbdLessonRating[]
+  notes       EbdLessonNote[]
+  challenges  EbdChallengeDone[]
+
+  @@unique([meetingId, slot])
+  @@index([teacherId])
+  @@index([status])
+  @@map("ebd_lessons")
+}
+
+// Material da aula: arquivo guardado em <storage>/ebd/<id> ou link externo (https).
+model EbdLessonMaterial {
+  id        String          @id @default(uuid())
+  lessonId  String
+  kind      EbdMaterialKind
+  label     String
+  url       String?
+  fileName  String?
+  mime      String?
+  bytes     Int?
+  position  Int             @default(0)
+  createdAt DateTime        @default(now())
+
+  lesson EbdLesson @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+
+  @@index([lessonId])
+  @@map("ebd_lesson_materials")
+}
+
+// Avaliação do professor pelo aluno que esteve na aula. Identificada; só a administração lê.
+model EbdLessonRating {
+  id        String   @id @default(uuid())
+  lessonId  String
+  userId    String
+  score     Int
+  comment   String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  lesson EbdLesson @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+  user   User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([lessonId, userId])
+  @@map("ebd_lesson_ratings")
+}
+
+// Anotação privada do aluno numa aula. Só o próprio aluno lê.
+model EbdLessonNote {
+  id        String   @id @default(uuid())
+  lessonId  String
+  userId    String
+  body      String
+  updatedAt DateTime @updatedAt
+
+  lesson EbdLesson @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+  user   User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([lessonId, userId])
+  @@index([userId])
+  @@map("ebd_lesson_notes")
+}
+
+// Desafio da aula marcado como cumprido pelo aluno.
+model EbdChallengeDone {
+  id        String   @id @default(uuid())
+  lessonId  String
+  userId    String
+  createdAt DateTime @default(now())
+
+  lesson EbdLesson @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+  user   User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([lessonId, userId])
+  @@index([userId])
+  @@map("ebd_challenges_done")
 }
 
 // Horários que cada integrante da equipe EBD pode operar (ADMIN opera todos).

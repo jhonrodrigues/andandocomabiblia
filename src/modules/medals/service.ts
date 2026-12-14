@@ -1,20 +1,23 @@
 import "server-only";
 import { db } from "@/lib/db";
 import { campaignNow, campaignToday } from "@/lib/campaign";
-import { fromDateOnly } from "@/lib/dates";
+import { fromDateOnly, toDateOnly } from "@/lib/dates";
 import { badRequest } from "@/lib/http";
 import { getPublished } from "@/modules/content/service";
 import { deliver, pushConfigured, realSender } from "@/modules/push/service";
 import { getMemberProgress } from "@/modules/reading/progress";
-import { earnedMedals, type Counts } from "./catalog";
+import { countPreparedLessons, earnedMedals, type Counts } from "./catalog";
 
 export async function getCounts(userId: string): Promise<Counts> {
-  const [progress, ebd, devotional] = await Promise.all([
+  const [progress, attendances, devotional, study, challenge] = await Promise.all([
     getMemberProgress(userId, campaignToday()),
-    db.ebdAttendance.count({ where: { userId } }),
+    db.ebdAttendance.findMany({ where: { userId }, select: { meeting: { select: { date: true } } } }),
     db.devotionalCompletion.count({ where: { userId } }),
+    db.ebdLessonNote.count({ where: { userId } }),
+    db.ebdChallengeDone.count({ where: { userId } }),
   ]);
-  return { streak: progress?.stats.bestStreak ?? 0, days: progress?.stats.daysComplete ?? 0, ebd, devotional };
+  const prepared = progress ? countPreparedLessons(attendances.map((a) => toDateOnly(a.meeting.date)), progress.days) : 0;
+  return { streak: progress?.stats.bestStreak ?? 0, days: progress?.stats.daysComplete ?? 0, ebd: attendances.length, devotional, study, prepared, challenge };
 }
 
 /** Grava as medalhas novas e devolve só elas. Idempotente. */

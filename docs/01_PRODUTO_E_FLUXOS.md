@@ -7,8 +7,9 @@
 | Membro | Ler, trocar a edição ativa, marcar capítulos, destacar ou salvar versículos, guardar notas, acompanhar a própria jornada, confirmar presença na EBD, compartilhar a arte diária e ajustar lembretes |
 | Administração | Gerir acessos, permissões, conteúdo, planos de leitura, catálogo de versões e operação da campanha |
 | Conteúdo | Preparar e publicar planos, devocionais, vídeos, versículos e links da comunidade |
-| Equipe EBD | Operar sessões e presenças das turmas atribuídas |
-| Coordenação | Consultar relatórios autorizados de progresso e de presença, com filtro por período, plano e turma |
+| Equipe EBD | Operar sessões e presenças das turmas atribuídas; aprovar ou devolver o material das aulas desses horários |
+| Professor | Preparar as próprias aulas (tema, texto-base, esboço, perguntas, arquivos e links), enviar para aprovação e ver a presença das próprias turmas |
+| Coordenação | Consultar relatórios autorizados de progresso e de presença, com filtro por período, plano e turma; montar a escala de aulas |
 
 ## Leitura
 
@@ -23,6 +24,10 @@
 - A equipe cria ou seleciona a aula, abre a sessão da turma e exibe o QR na sala. O membro abre o link com a câmera do celular, entra se necessário e confirma a presença.
 - Um mesmo encontro pode ter várias sessões. A presença vale uma vez por membro e encontro, guardando a sessão real. Exibir confirmação, horário, histórico pessoal e totais por turma para a equipe.
 - O padrão sugerido é **15 minutos** de validade, ajustável. A equipe pode encerrar ou regenerar. A nova emissão invalida o QR anterior. O servidor valida a sessão e registra hora, presença e ator de operação conforme o fluxo.
+- **A EBD é uma aula.** Cada domingo e horário tem uma aula com professor. A coordenação ou o admin monta a escala (data, horário, professor, tema). O professor preenche texto-base, versículos-chave (abrem no leitor, no versículo), esboço, perguntas, versículo para memorizar, desafio prático da semana e materiais (PDF, PowerPoint, Word, PNG ou JPEG até 25 MB, até 10 por aula, além de links https) e envia para revisão. A equipe EBD do horário aprova, publicando na hora ou numa data e hora agendadas (Brasília), ou devolve com observação. A revisão mostra a prévia exata da tela do aluno. Os materiais podem ser reordenados. O professor pode retirar a aula da revisão. A escala só muda em rascunho e até a data da aula.
+- O membro vê a aula do domingo em **EBD** antes da aula (tema e horário; material quando publicado), abre a aula depois do check-in e encontra as aulas anteriores em **Aulas anteriores**, inclusive as que perdeu. Material de aula não publicada nunca é servido ao membro.
+- Na aula publicada, o membro vê as **leituras da semana** (segunda ao domingo da aula) com o próprio progresso no plano escreve **anotações privadas**, que só ele lê e que ficam reunidas em **Meu caderno**, e marca o **desafio** como cumprido. Trilhas de medalhas: **Estudo** (aulas anotadas), **Preparo** (presenças com todas as leituras da semana concluídas) e **Desafios** (desafios cumpridos). No sábado, a partir das 18h, quem tem notificações ligadas recebe um aviso único com o tema da aula publicada de domingo.
+- Quem fez check-in no horário da aula pode avaliá-la (nota de 1 a 5 e comentário opcional) até 7 dias depois. Ela também aparece na confirmação do check-in. A avaliação é identificada e só o admin a lê (média por professor e por aula, e comentários), em **Aulas › Avaliações dos professores**; o professor não vê.
 - Começar os marcos com primeira leitura concluída, sete dias consecutivos e primeira presença na EBD. O texto incentiva a constância e reconhece a evolução pessoal.
 
 ## Conteúdo, catálogo e lembretes
