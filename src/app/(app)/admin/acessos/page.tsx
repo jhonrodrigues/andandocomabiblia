@@ -1,17 +1,19 @@
 import type { Metadata } from "next";
 import { AdminHead } from "@/components/admin/AdminHead";
+import { AdminPagination } from "@/components/admin/AdminPagination";
 import { UsersAdmin } from "@/components/admin/UsersAdmin";
 import { requirePageCapability } from "@/modules/accounts/guards";
-import { listUsers } from "@/modules/accounts/admin";
+import { listUsersPage } from "@/modules/accounts/admin";
 import { ASSIGNABLE_ROLES, ROLE_DESCRIPTIONS, ROLE_LABELS } from "@/modules/accounts/permissions";
 import { registrationOpen } from "@/modules/settings";
 
 export const metadata: Metadata = { title: "Perfis de acesso" };
 
-export default async function AdminAccess({ searchParams }: { searchParams: Promise<{ q?: string }> }) {
+export default async function AdminAccess({ searchParams }: { searchParams: Promise<{ q?: string | string[]; pagina?: string | string[] }> }) {
   const user = await requirePageCapability("users:manage");
-  const { q = "" } = await searchParams;
-  const [users, open] = await Promise.all([listUsers(q), registrationOpen()]);
+  const { q: query, pagina } = await searchParams;
+  const q = typeof query === "string" ? query.trim().slice(0, 60) : "";
+  const [{ rows: users, pagination }, open] = await Promise.all([listUsersPage(q, pagina), registrationOpen()]);
   return (
     <>
       <AdminHead user={user} section="acessos" title="Perfis de acesso" detail="Contas, perfis e senhas. Permissões aplicadas no servidor." />
@@ -36,7 +38,9 @@ export default async function AdminAccess({ searchParams }: { searchParams: Prom
         </table>
       </section>
       <div className="space">
-        <UsersAdmin users={users} registrationOpen={open} selfId={user.id} />
+        <UsersAdmin key={`${q}:${pagination.page}`} users={users} registrationOpen={open} selfId={user.id} query={q}>
+          <AdminPagination path="/acessos" filters={{ q }} pagination={pagination} />
+        </UsersAdmin>
       </div>
     </>
   );

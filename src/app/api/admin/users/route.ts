@@ -1,9 +1,11 @@
 import { NextRequest } from "next/server";
 import { json, route } from "@/lib/http";
 import { requireApiCapability } from "@/modules/accounts/guards";
-import { listUsers } from "@/modules/accounts/admin";
+import { listUsersPage } from "@/modules/accounts/admin";
 
 export const GET = route(async (req: NextRequest) => {
   await requireApiCapability("users:manage");
-  return json({ users: await listUsers(req.nextUrl.searchParams.get("q") ?? "") });
+  const params = req.nextUrl.searchParams;
+  const { rows: users, pagination } = await listUsersPage(params.get("q") ?? "", params.get("pagina"));
+  return json({ users, pagination });
 });

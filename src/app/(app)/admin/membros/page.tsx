@@ -1,10 +1,11 @@
 import Link from "next/link";
 import type { Metadata } from "next";
 import { AdminHead } from "@/components/admin/AdminHead";
+import { AdminPagination } from "@/components/admin/AdminPagination";
 import { campaignToday } from "@/lib/campaign";
 import { requirePageCapability } from "@/modules/accounts/guards";
 import { db } from "@/lib/db";
-import { listMemberProgress, memberFilterSchema } from "@/modules/admin/members";
+import { listMemberProgressPage, memberFilterSchema } from "@/modules/admin/members";
 import { SLOT_LABEL } from "@/modules/ebd/service";
 
 export const metadata: Metadata = { title: "Progresso dos membros" };
@@ -14,7 +15,8 @@ export default async function AdminMembers({ searchParams }: { searchParams: Pro
   const sp = await searchParams;
   const parsed = memberFilterSchema.safeParse({ q: sp.q || undefined, from: sp.from || undefined, to: sp.to || undefined, planId: sp.planId || undefined, slot: sp.slot || undefined });
   const filter = parsed.success ? parsed.data : {};
-  const [rows, plans] = await Promise.all([listMemberProgress(filter, campaignToday()), db.readingPlan.findMany({ where: { publishedRevisionId: { not: null } }, select: { id: true, title: true } })]);
+  const sort = sp.ordem === "name-desc" || sp.ordem === "recent" || sp.ordem === "oldest" ? sp.ordem : "name-asc";
+  const [{ rows, pagination }, plans] = await Promise.all([listMemberProgressPage(filter, campaignToday(), sp.pagina, sort), db.readingPlan.findMany({ where: { publishedRevisionId: { not: null } }, select: { id: true, title: true } })]);
   return (
     <>
       <AdminHead
@@ -55,6 +57,15 @@ export default async function AdminMembers({ searchParams }: { searchParams: Pro
                 <option value="">Todas</option>
                 <option value="MORNING">{SLOT_LABEL.MORNING}</option>
                 <option value="EVENING">{SLOT_LABEL.EVENING}</option>
+              </select>
+            </label>
+            <label className="field" style={{ marginTop: 0 }}>
+              Ordenar por
+              <select name="ordem" defaultValue={sort}>
+                <option value="name-asc">Nome: A–Z</option>
+                <option value="name-desc">Nome: Z–A</option>
+                <option value="recent">Cadastros mais recentes</option>
+                <option value="oldest">Cadastros mais antigos</option>
               </select>
             </label>
             <button className="btn primary" type="submit" style={{ alignSelf: "end" }}>
@@ -101,6 +112,7 @@ export default async function AdminMembers({ searchParams }: { searchParams: Pro
         ) : (
           <p className="empty space">Nenhum membro encontrado.</p>
         )}
+        <AdminPagination path="/membros" filters={{ ...filter, ordem: sort }} pagination={pagination} />
       </section>
     </>
   );

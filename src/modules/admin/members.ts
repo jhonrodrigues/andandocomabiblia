@@ -1,6 +1,7 @@
 import "server-only";
 import { z } from "zod";
 import { db } from "@/lib/db";
+import { adminPagination } from "./pagination";
 import { notFound } from "@/lib/http";
 import { fromDateOnly, isDateOnly, toDateOnly } from "@/lib/dates";
 import { getCurrentPublishedPlan, type MemberPlan } from "@/modules/plans/service";
@@ -46,14 +47,26 @@ async function planFor(planId?: string): Promise<MemberPlan | null> {
   return { id: plan.id, title: plan.title, startDate: toDateOnly(plan.startDate), durationDays: plan.durationDays, days: [...byDate.values()] };
 }
 
-export async function listMemberProgress(filter: MemberFilter | string, today: string): Promise<MemberRow[]> {
+export async function listMemberProgressPage(filter: MemberFilter | string, today: string, page: unknown, sort: unknown = undefined) {
   const f: MemberFilter = typeof filter === "string" ? { q: filter } : filter;
+  const where = { isActive: true, roles: { has: "MEMBER" as const }, ...(f.q ? { name: { contains: f.q, mode: "insensitive" as const } } : {}) };
+  const pagination = adminPagination(await db.user.count({ where }), page);
+  const order = sort === "name-desc" ? { name: "desc" as const } : sort === "recent" ? { createdAt: "desc" as const } : sort === "oldest" ? { createdAt: "asc" as const } : { name: "asc" as const };
   const users = await db.user.findMany({
-    where: { isActive: true, roles: { has: "MEMBER" }, ...(f.q ? { name: { contains: f.q, mode: "insensitive" } } : {}) },
-    orderBy: { name: "asc" },
-    take: 100,
+    where,
+    orderBy: [order, { id: "asc" }],
+    skip: pagination.skip,
+    take: pagination.pageSize,
     select: { id: true, name: true },
   });
+  return { pagination, rows: users.length ? await memberProgressRows(users, f, today) : [] };
+}
+
+export async function listMemberProgress(filter: MemberFilter | string, today: string): Promise<MemberRow[]> {
+  return (await listMemberProgressPage(filter, today, "1")).rows;
+}
+
+async function memberProgressRows(users: { id: string; name: string }[], f: MemberFilter, today: string): Promise<MemberRow[]> {
   const ids = users.map((u) => u.id);
   const dateRange = { ...(f.from ? { gte: fromDateOnly(f.from) } : {}), ...(f.to ? { lte: fromDateOnly(f.to) } : {}) };
 

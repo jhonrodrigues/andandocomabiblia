@@ -15,15 +15,20 @@ export const rolesSchema = z.object({
 export const activeSchema = z.object({ isActive: z.boolean() });
 export const changePasswordSchema = z.object({ current: z.string().min(1).max(200), next: passwordSchema });
 
-export async function listUsers(query: string) {
+import { adminPagination } from "@/modules/admin/pagination";
+
+export async function listUsersPage(query: string, page: unknown) {
   const q = query.trim().slice(0, 60);
+  const where = q ? { OR: [{ name: { contains: q, mode: "insensitive" as const } }, { email: { contains: q, mode: "insensitive" as const } }] } : {};
+  const pagination = adminPagination(await db.user.count({ where }), page);
   const users = await db.user.findMany({
-    where: q ? { OR: [{ name: { contains: q, mode: "insensitive" } }, { email: { contains: q, mode: "insensitive" } }] } : {},
-    orderBy: [{ isActive: "desc" }, { name: "asc" }],
-    take: 200,
+    where,
+    orderBy: [{ isActive: "desc" }, { name: "asc" }, { id: "asc" }],
+    skip: pagination.skip,
+    take: pagination.pageSize,
     select: { id: true, name: true, email: true, roles: true, isActive: true, createdAt: true, ebdAssignments: { select: { slot: true } } },
   });
-  return users.map((u) => ({ ...u, slots: u.ebdAssignments.map((a) => a.slot), createdAt: u.createdAt.toISOString() }));
+  return { pagination, rows: users.map((u) => ({ ...u, slots: u.ebdAssignments.map((a) => a.slot), createdAt: u.createdAt.toISOString() })) };
 }
 
 async function activeAdminCount(excludingId?: string) {

@@ -28,7 +28,7 @@ async function call(url: string, method: string, body?: unknown) {
   return data;
 }
 
-export function UsersAdmin({ users, registrationOpen, selfId }: { users: U[]; registrationOpen: boolean; selfId: string }) {
+export function UsersAdmin({ users, registrationOpen, selfId, query, children }: { users: U[]; registrationOpen: boolean; selfId: string; query: string; children: React.ReactNode }) {
   const router = useRouter();
   const toast = useToast();
   const [open, setOpen] = useState(registrationOpen);
@@ -105,7 +105,7 @@ export function UsersAdmin({ users, registrationOpen, selfId }: { users: U[]; re
           <div className="actions">
             <label className="field" style={{ marginTop: 0 }}>
               Buscar por nome ou e-mail
-              <input name="q" type="search" maxLength={60} />
+              <input name="q" type="search" maxLength={60} defaultValue={query} />
             </label>
             <button className="btn primary" type="submit" style={{ alignSelf: "end" }}>
               Buscar
@@ -216,6 +216,7 @@ export function UsersAdmin({ users, registrationOpen, selfId }: { users: U[]; re
             </li>
           ))}
         </ul>
+        {children}
       </section>
     </>
   );
