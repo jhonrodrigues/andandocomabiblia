@@ -19,7 +19,7 @@ export function ActivityChart({ id, title, detail, points, monthly = false, show
     <section className={`dashboard-chart dashboard-chart--${id}`} aria-labelledby={`${id}-title`}>
       <header className="dashboard-chart-head">
         <div><h3 id={`${id}-title`}>{title}</h3><p>{detail}</p></div>
-        {showTotal && <strong aria-label={`${number.format(total)} no período`}>{number.format(total)}</strong>}
+        {showTotal && <div className="dashboard-chart-total"><strong>{number.format(total)}</strong><span>Total no período</span></div>}
       </header>
       <div className="dashboard-plot" aria-hidden="true">
         <div className="dashboard-scale">{[step * 3, step * 2, step, 0].map((n) => <span key={n}>{number.format(n)}</span>)}</div>

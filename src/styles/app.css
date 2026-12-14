@@ -344,7 +344,9 @@ body:has(.video-immersive) .toast{z-index:100;top:calc(68px + env(safe-area-inse
 .dashboard-chart-head h3{font-size:22px}
 .dashboard-chart-head p{margin-top:5px;color:var(--slate);font-size:13px}
 .dashboard-chart--evening .dashboard-chart-head p{color:var(--peach)}
-.dashboard-chart-head strong{font-size:clamp(24px,3vw,38px);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.dashboard-chart-head strong{font-size:clamp(24px,3vw,38px);font-variant-numeric:tabular-nums;letter-spacing:.025em;line-height:1.15;overflow-wrap:anywhere}
+.dashboard-chart-total{display:grid;justify-items:end;gap:4px;max-width:45%;min-width:0;text-align:right}
+.dashboard-chart-total span{font-size:11px;line-height:1.2}
 .dashboard-plot{position:relative;display:grid;grid-template-columns:max-content 1fr;gap:9px;height:144px;margin-top:22px}
 .dashboard-scale{display:flex;flex-direction:column;justify-content:space-between;text-align:right;font-size:11px;font-variant-numeric:tabular-nums}
 .dashboard-bars{display:flex;align-items:end;justify-content:space-around;gap:2px;padding-inline:2px;margin-block:7px;background:repeating-linear-gradient(to top,var(--chart-grid) 0 1px,transparent 1px calc(100% / 3));border-top:1px solid var(--chart-grid)}
