@@ -171,7 +171,7 @@ O check-in da EBD abre a câmera dentro do app, usando a sessão atual. Se a câ
 o membro pode informar o link ou código exibido no painel. O uso da câmera exige permissão do navegador e uma origem segura (HTTPS).
 Em **Admin → EBD → Disponibilidade do check-in**, administradores podem manter o início agendado para 3 de janeiro de 2027 (horário de Brasília), liberar imediatamente ou bloquear novos registros. Após a liberação, ainda é necessário um QR válido da sessão.
 
-Painel: resumo da participação, leitura, devocionais, medalhas, comunidade e EBD. Filtros de 7 dias, 30 dias (padrão) ou desde o início da campanha; períodos longos são agrupados por mês. O ranking de engajamento ordena membros ativos por dias distintos com leitura, devocional, comentário ou presença. Empates compartilham posição. Gráficos e ranking respeitam permissões de progresso e EBD.
+Painel: resumo da participação, leitura, devocionais, medalhas, comunidade e EBD. Filtros de 7 dias, 30 dias (padrão) ou todo o histórico disponível até hoje; a série de atividade do histórico é agrupada por mês quando cobre 30 dias ou mais entre as datas inicial e final. O ranking de engajamento ordena membros ativos por dias distintos com leitura, devocional, comentário ou presença. Empates compartilham posição. Gráficos e ranking respeitam permissões de progresso e EBD.
 
 Gestão: planos (rascunho, geração da 1ª semana, publicação, importação em lote com prévia),
 conteúdo diário (rascunho, prévia, agendamento, publicação), comunidade, versões da Bíblia, EBD (QR, encerrar/renovar, relatório por

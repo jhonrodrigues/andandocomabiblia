@@ -5,11 +5,10 @@ import { can } from "@/modules/accounts/permissions";
 import { youtubeId } from "@/modules/content/youtube";
 import { parseLocalVideoRef } from "@/modules/video/contracts";
 
-export async function dashboardContent(roles: Parameters<typeof can>[0], start: string, end: string) {
+export async function dashboardContent(roles: Parameters<typeof can>[0], start: string | null, end: string) {
   if (!can(roles, "progress:read")) return null;
-  if (start > end) return [];
   const published = await db.dailyContent.findMany({
-    where: { date: { gte: fromDateOnly(start), lte: fromDateOnly(end) }, kind: { in: ["VIDEO", "DEVOTIONAL"] }, publishedAt: { not: null } },
+    where: { date: { ...(start ? { gte: fromDateOnly(start) } : {}), lte: fromDateOnly(end) }, kind: { in: ["VIDEO", "DEVOTIONAL"] }, publishedAt: { not: null } },
     select: { date: true, kind: true, publishedTitle: true, publishedBody: true }, orderBy: { date: "asc" },
   });
   const days = new Map<string, { devotional: string | null; video: string | null; key: string | null }>();

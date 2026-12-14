@@ -43,9 +43,9 @@ export default async function AdminHome({ searchParams }: { searchParams: Promis
     <AdminHead user={user} section="admin" title="Painel administrativo" detail="Resumo da participação e do progresso na campanha Andando com a Bíblia." />
     {(progress || ebd) && <section className="dashboard-section" aria-labelledby="activity-title">
       <header className="dashboard-section-head">
-        <div><h2 id="activity-title">Resumo da campanha</h2><p className="subtle">{activity.start <= today ? `${longDate(activity.start)} a ${longDate(today)}` : `A campanha começa em ${longDate(activity.start)}.`}</p></div>
+        <div><h2 id="activity-title">Resumo da campanha</h2><p className="subtle">{activity.start ? `${longDate(activity.start)} a ${longDate(today)}` : `Todos os registros até ${longDate(today)}.`}</p></div>
         <nav className="dashboard-period" aria-label="Período dos gráficos">
-          {([[7, "7 dias"], [30, "30 dias"], ["all", "Desde o início"]] as const).map(([days, label]) => <Link key={days} href={`/?dias=${days}`} scroll={false} aria-current={days === period ? "true" : undefined}>{label}</Link>)}
+          {([[7, "7 dias"], [30, "30 dias"], ["all", "Todo o histórico"]] as const).map(([days, label]) => <Link key={days} href={`/?dias=${days}`} scroll={false} aria-current={days === period ? "true" : undefined}>{label}</Link>)}
         </nav>
       </header>
       <dl className="dashboard-metrics dashboard-summary">

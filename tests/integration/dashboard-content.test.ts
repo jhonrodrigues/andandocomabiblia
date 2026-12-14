@@ -1,6 +1,18 @@
 import { expect, it } from "vitest";
 import { db } from "@/lib/db";
 import { dashboardContent } from "@/modules/admin/dashboard-content";
+import { dashboardActivity } from "@/modules/admin/dashboard";
+
+it("inclui atividade anterior à estreia da EBD no histórico completo", async () => {
+  const user = await db.user.create({ data: { email: `${crypto.randomUUID()}@test.local`, name: "Histórico teste", roles: ["MEMBER"], passwordHash: "unused" } });
+  try {
+    await db.videoComment.create({ data: { userId: user.id, videoKey: "test", body: "Teste", createdAt: new Date("2026-12-10T15:00:00Z") } });
+    const result = await dashboardActivity(["ADMIN"], "2026-12-14", "all");
+    expect(result.rank).toContainEqual(expect.objectContaining({ id: user.id, days: 1 }));
+  } finally {
+    await db.user.delete({ where: { id: user.id } });
+  }
+});
 
 it("agrupa pela data publicada e distingue pessoas de comentários", async () => {
   const day = "2091-04-13";

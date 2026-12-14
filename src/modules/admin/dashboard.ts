@@ -13,12 +13,12 @@ const number = new Intl.NumberFormat("pt-BR");
 export async function dashboardActivity(roles: Parameters<typeof can>[0], today: string, period: DashboardPeriod) {
   const progress = can(roles, "progress:read");
   const ebd = can(roles, "ebd:read");
-  const start = period === "all" ? "2027-01-03" : addDays(today, 1 - period);
+  const start = period === "all" ? null : addDays(today, 1 - period);
   const end = addDays(today, 1);
   const [events, plan] = await Promise.all([
-    (progress || ebd) && start < end ? db.$queryRaw<Event[]>`
+    (progress || ebd) ? db.$queryRaw<Event[]>`
       WITH bounds AS (
-        SELECT ((${start}::date::timestamp AT TIME ZONE ${CAMPAIGN_TZ}) AT TIME ZONE 'UTC') AS lo,
+        SELECT COALESCE(((${start}::date::timestamp AT TIME ZONE ${CAMPAIGN_TZ}) AT TIME ZONE 'UTC'), '-infinity'::timestamp) AS lo,
                ((${end}::date::timestamp AT TIME ZONE ${CAMPAIGN_TZ}) AT TIME ZONE 'UTC') AS hi
       ), activity AS (
         SELECT "userId", (("readAt" AT TIME ZONE 'UTC') AT TIME ZONE ${CAMPAIGN_TZ})::date AS day, 'reading' AS metric, null::text AS label
@@ -35,7 +35,7 @@ export async function dashboardActivity(roles: Parameters<typeof can>[0], today:
         FROM video_saves, bounds WHERE ${progress} AND "createdAt" >= lo AND "createdAt" < hi
         UNION ALL SELECT a."userId", m.date, CASE WHEN s.slot = 'MORNING' THEN 'morning' ELSE 'evening' END, null
         FROM ebd_attendances a JOIN ebd_meetings m ON m.id = a."meetingId" JOIN ebd_sessions s ON s.id = a."sessionId"
-        WHERE ${ebd} AND m.date >= ${start}::date AND m.date < ${end}::date
+        WHERE ${ebd} AND m.date >= COALESCE(${start}::date, '-infinity'::date) AND m.date < ${end}::date
       )
       SELECT u.id, to_char(a.day, 'YYYY-MM-DD') AS day, a.metric, a.label, count(*) AS count
       FROM activity a JOIN users u ON u.id = a."userId"
@@ -63,8 +63,13 @@ export async function dashboardActivity(roles: Parameters<typeof can>[0], today:
   const totals: Record<Metric, number> = { reading: 0, devotionals: 0, medals: 0, comments: 0, likes: 0, saves: 0, morning: 0, evening: 0 };
   const medalCounts = new Map<string, number>();
   const bins = new Map<string, Partial<Record<Metric | "complete", number>>>();
-  const monthly = period === "all" && diffDays(start, today) >= 30;
-  for (let day = start; day <= today; day = addDays(day, 1)) bins.set(monthly ? `${day.slice(0, 7)}-01` : day, {});
+  let firstDay = start ?? today;
+  if (start === null) {
+    for (const { day } of events) if (day < firstDay) firstDay = day;
+    for (const day of plan?.completed ?? []) if (day < firstDay) firstDay = day;
+  }
+  const monthly = period === "all" && diffDays(firstDay, today) >= 30;
+  for (let day = firstDay; day <= today; day = addDays(day, 1)) bins.set(monthly ? `${day.slice(0, 7)}-01` : day, {});
   for (const { day, metric, count, label } of events) {
     const n = Number(count);
     totals[metric] += n;
@@ -73,7 +78,7 @@ export async function dashboardActivity(roles: Parameters<typeof can>[0], today:
     if (metric === "medals" && label) medalCounts.set(label, (medalCounts.get(label) ?? 0) + n);
   }
   for (const day of plan?.completed ?? []) {
-    const bin = day >= start && bins.get(monthly ? `${day.slice(0, 7)}-01` : day);
+    const bin = day >= firstDay && bins.get(monthly ? `${day.slice(0, 7)}-01` : day);
     if (bin) bin.complete = (bin.complete ?? 0) + 1;
   }
   return {
