@@ -144,16 +144,16 @@ test("dashboard alterna período e abre dados diários @mobile", async ({ page }
   const reading = page.getByRole("region", { name: "Capítulos lidos" });
   await expect(reading).toBeVisible();
   await expect(page.getByRole("region", { name: "Presenças na EBD" })).toBeVisible();
-  await expect(page.getByRole("link", { name: "7 dias" })).toHaveAttribute("aria-current", "true");
+  await expect(page.getByRole("link", { name: "30 dias" })).toHaveAttribute("aria-current", "true");
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(info.project.use.viewport!.width);
   if (process.env.ADMIN_QA_SCREENSHOTS) {
     await page.screenshot({ path: `${process.env.ADMIN_QA_SCREENSHOTS}/dashboard-${info.project.name}.png`, fullPage: true });
   }
-  await page.getByRole("link", { name: "30 dias" }).click();
-  await expect(page).toHaveURL(/\?dias=30$/);
-  await expect(page.getByRole("link", { name: "30 dias" })).toHaveAttribute("aria-current", "true");
+  await page.getByRole("link", { name: "7 dias" }).click();
+  await expect(page).toHaveURL(/\?dias=7$/);
+  await expect(page.getByRole("link", { name: "7 dias" })).toHaveAttribute("aria-current", "true");
   await reading.getByText("Ver dados por dia").click();
-  await expect(reading.getByRole("row")).toHaveCount(31);
+  await expect(reading.getByRole("row")).toHaveCount(8);
   await page.goto(`${ADMIN}/membros`);
   await expect(page.locator(".admin-head h1")).toBeVisible();
   if (process.env.ADMIN_QA_SCREENSHOTS) {

@@ -3,8 +3,10 @@ import { dashboardPeriod, dailySeries } from "@/modules/admin/dashboard-series";
 
 it("aceita 30 dias e usa 7 para filtros inválidos ou repetidos", () => {
   expect(dashboardPeriod("30")).toBe(30);
-  expect(dashboardPeriod("300")).toBe(7);
-  expect(dashboardPeriod(["30", "7"])).toBe(7);
+  expect(dashboardPeriod("7")).toBe(7);
+  expect(dashboardPeriod("all")).toBe("all");
+  expect(dashboardPeriod("300")).toBe(30);
+  expect(dashboardPeriod(["30", "7"])).toBe(30);
 });
 
 it("preenche dias sem registros e exclui datas fora da janela", () => {
