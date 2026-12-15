@@ -7,6 +7,7 @@ const KINDS = [
   { key: "VIDEO", label: "Vídeo", short: "VÍ" },
   { key: "VERSE", label: "Versículo", short: "VS" },
   { key: "DEVOTIONAL", label: "Devocional", short: "DV" },
+  { key: "PRAYER", label: "Oração", short: "OR" },
 ] as const;
 
 function state(item: CalendarItem | undefined) {
@@ -37,7 +38,7 @@ export function ContentCalendar({ days, selected }: { days: CalendarDay[]; selec
       <div className="editorial-calendar-head">
         <div>
           <h2 id="calendar-title">Calendário de conteúdo</h2>
-          <p className="subtle">Selecione uma data para organizar vídeo, versículo e devocional.</p>
+          <p className="subtle">Selecione uma data para organizar vídeo, versículo, devocional e oração.</p>
         </div>
         <span className="editorial-summary">{days.length - filled} dias sem conteúdo</span>
       </div>
@@ -61,7 +62,7 @@ export function ContentCalendar({ days, selected }: { days: CalendarDay[]; selec
       </div>
       <div className="editorial-legend" aria-label="Legenda do calendário">
         <span><i data-state="published" /> Publicado</span><span><i data-state="scheduled" /> Agendado</span><span><i data-state="draft" /> Rascunho</span><span><i data-state="upload" /> Vídeo enviado</span><span><i data-state="empty" /> Sem conteúdo</span>
-        <span className="editorial-key">VÍ vídeo · VS versículo · DV devocional</span>
+        <span className="editorial-key">VÍ vídeo · VS versículo · DV devocional · OR oração</span>
       </div>
       <div className="editorial-selected" id="conteudo-do-dia">
         <div className="editorial-selected-head"><div><span className="label">DATA SELECIONADA</span><h3>{longDate(selected)}</h3></div><span className="subtle">Selecione para editar</span></div>

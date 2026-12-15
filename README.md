@@ -107,9 +107,10 @@ Membro: cadastro/entrada/saída, perfil (nome e senha), plano anual, capítulos 
 capítulo, fonte, seleção, cópia, destaques, salvos com nota, retomada), vídeo, devocional, versículo com arte (feed 1080×1350 e Stories
 1080×1920, PNG), comunidade, EBD (check-in por QR, confirmação, histórico), jornada, conquistas, lembretes push.
 
-No topo do Início, o versículo publicado abre o **devocional de hoje**: versículo, vídeo e reflexão, nessa ordem. Etapas sem conteúdo
+No topo do Início, o versículo publicado abre o **devocional de hoje**: versículo, vídeo, reflexão e oração, nessa ordem. Etapas sem conteúdo
 publicado não aparecem; se não houver versículo, o convite começa pelo próximo conteúdo disponível. Sem nenhum conteúdo, o convite não
-aparece. A pessoa pode deslizar ou usar os botões para avançar e voltar; a reflexão longa rola normalmente. Os endereços anteriores de
+aparece. A pessoa pode deslizar ou usar os botões para avançar e voltar; textos longos rolam normalmente e só avançam
+quando o gesto começa no fim do texto. Na última etapa, **Concluir** ou deslizar para cima registra o dia e mostra a confirmação. Os endereços anteriores de
 vídeo, devocional e arte do versículo continuam acessíveis. O plano de leitura permanece no Início.
 Os quadros acompanham o gesto vertical; o vídeo próprio solicita o carregamento antecipado de metadados e só reproduz enquanto sua etapa está
 ativa. A transição respeita a preferência por movimento reduzido.
@@ -177,7 +178,7 @@ Gestão: planos (rascunho, geração da 1ª semana, publicação, importação e
 conteúdo diário (rascunho, prévia, agendamento, publicação), comunidade, versões da Bíblia, EBD (QR, encerrar/renovar, relatório por
 data/horário/turma), membros (filtros de período, plano e turma), acessos (perfis, horários da equipe EBD, senha temporária, cadastro aberto/fechado).
 
-Em **Conteúdo diário**, o calendário mensal mostra vídeo, versículo e devocional, dias vazios e estados editorialmente distintos.
+Em **Conteúdo diário**, o calendário mensal mostra vídeo, versículo, devocional e oração, dias vazios e estados editorialmente distintos.
 Selecione uma data para editar. É possível excluir um rascunho (cancelando seu agendamento) ou despublicar uma versão, cada ação
 com confirmação; uma não apaga a outra. Despublicar um vídeo não exclui o arquivo do volume persistente. Vídeo convertido que ainda
 não foi selecionado aparece como enviado, sem ser tratado como publicado.

@@ -20,9 +20,11 @@ describe("calendário editorial", () => {
     await saveContent(actor, { date, kind: "VIDEO", title: "Vídeo", body: "https://youtu.be/M7lc1UVf-VE", intent: "publish" });
     await saveContent(actor, { date, kind: "DEVOTIONAL", title: "Texto", body: "Mensagem", intent: "draft" });
     await saveContent(actor, { date, kind: "VERSE", title: "Salmos", body: "Texto", intent: "schedule", scheduledAt: "2103-02-08T12:00:00.000Z" });
+    await saveContent(actor, { date, kind: "PRAYER", title: "Oração", body: "Senhor, guia-nos.", intent: "publish" });
+    expect(await getPublished(date, "PRAYER")).toMatchObject({ title: "Oração", body: "Senhor, guia-nos." });
     const calendar = await getAdminCalendar("2103-02");
     expect(calendar).toHaveLength(28);
-    expect(calendar.find((day) => day.date === date)?.items).toMatchObject({ VIDEO: { published: true }, DEVOTIONAL: { draft: true }, VERSE: { scheduled: true } });
+    expect(calendar.find((day) => day.date === date)?.items).toMatchObject({ VIDEO: { published: true }, DEVOTIONAL: { draft: true }, VERSE: { scheduled: true }, PRAYER: { published: true } });
     expect(calendar.find((day) => day.date === "2103-02-09")?.items).toEqual({});
   });
   it("exclui somente rascunho/agendamento sem apagar versão publicada", async () => {

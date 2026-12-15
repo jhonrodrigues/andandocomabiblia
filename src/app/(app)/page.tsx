@@ -16,7 +16,7 @@ import { getPosition } from "@/modules/reading/personal";
 export default async function HomePage() {
   const user = await requirePageUser();
   const today = campaignToday();
-  const [progress, mine, meeting, verse, video, devotional, position] = await Promise.all([getMemberProgress(user.id, today), listMyAttendances(user.id), nextMeeting(today), getPublished(today, "VERSE"), getPublished(today, "VIDEO"), getPublished(today, "DEVOTIONAL"), getPosition(user.id)]);
+  const [progress, mine, meeting, verse, video, devotional, prayer, position] = await Promise.all([getMemberProgress(user.id, today), listMyAttendances(user.id), nextMeeting(today), getPublished(today, "VERSE"), getPublished(today, "VIDEO"), getPublished(today, "DEVOTIONAL"), getPublished(today, "PRAYER"), getPosition(user.id)]);
   const hasVideo = !!(video?.videoId || video?.localVideoId);
   const presenceDone = !!meeting && mine.some((a) => a.date === meeting.date);
   const resolved = progress ? resolveReadingDay(progress.plan.days, today) : null;
@@ -33,10 +33,10 @@ export default async function HomePage() {
         </h1>
         <p>Que a Palavra de Deus guie os seus passos hoje.</p>
       </section>
-      {verse || hasVideo || devotional ? (
+      {verse || hasVideo || devotional || prayer ? (
         <Link href="/devocional/hoje" className={`daily-home${verse ? " verse-mini" : ""}`} style={verse?.image ? { backgroundImage: `linear-gradient(90deg,#112532ed,#112532b8), url('${verse.image}')` } : undefined}>
           <span className="daily-home-label">{verse ? "Versículo do dia" : "Devocional de hoje"}</span>
-          {verse ? <><span className="daily-home-verse">“{verse.body}”</span><span className="daily-home-reference">{verse.title}{verse.edition ? ` (${verse.edition})` : ""}</span></> : <span className="daily-home-verse">{hasVideo ? video?.title : devotional?.title}</span>}
+          {verse ? <><span className="daily-home-verse">“{verse.body}”</span><span className="daily-home-reference">{verse.title}{verse.edition ? ` (${verse.edition})` : ""}</span></> : <span className="daily-home-verse">{hasVideo ? video?.title : (devotional ?? prayer)?.title}</span>}
           <span className="daily-home-action">Abrir devocional <span aria-hidden="true">→</span></span>
         </Link>
       ) : null}

@@ -6,7 +6,7 @@ import { useToast } from "@/components/shell/Toast";
 import { VideoUpload } from "@/components/admin/VideoUpload";
 import { parseLocalVideoRef } from "@/modules/video/contracts";
 
-type Kind = "DEVOTIONAL" | "VIDEO" | "VERSE";
+type Kind = "DEVOTIONAL" | "VIDEO" | "VERSE" | "PRAYER";
 interface Entry {
   status: string;
   title: string;
@@ -22,6 +22,7 @@ const META: Record<Kind, { heading: string; titleLabel: string; bodyLabel: strin
   DEVOTIONAL: { heading: "Devocional", titleLabel: "Título", bodyLabel: "Reflexão do dia", max: 5000 },
   VIDEO: { heading: "Vídeo do dia", titleLabel: "Título", bodyLabel: "Link do YouTube", max: 400 },
   VERSE: { heading: "Versículo do dia", titleLabel: "Referência bíblica", bodyLabel: "Texto do versículo", max: 220 },
+  PRAYER: { heading: "Oração do dia", titleLabel: "Título", bodyLabel: "Texto da oração", max: 2000 },
 };
 
 const toIsoSp = (local: string) => new Date(`${local}:00-03:00`).toISOString();
@@ -217,7 +218,7 @@ export function ContentAdmin({ date, entries, editions }: { date: string; entrie
         </label>
       </div>
       <div className="stack space">
-        {(["DEVOTIONAL", "VIDEO", "VERSE"] as const).map((k) => (
+        {(["DEVOTIONAL", "VIDEO", "VERSE", "PRAYER"] as const).map((k) => (
           <Form key={`${date}:${k}:${entries[k].status}:${entries[k].title}:${entries[k].scheduledAt ?? ""}`} date={date} kind={k} entry={entries[k]} editions={editions} />
         ))}
       </div>

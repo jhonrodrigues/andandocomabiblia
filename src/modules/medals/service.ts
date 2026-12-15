@@ -51,9 +51,10 @@ export async function awardMedals(userId: string) {
 /** Conclui o devocional de hoje; só vale se houver conteúdo publicado. Idempotente. */
 export async function completeDevotional(userId: string) {
   const today = campaignToday();
-  const published = await Promise.all((["VERSE", "VIDEO", "DEVOTIONAL"] as const).map((kind) => getPublished(today, kind)));
+  const published = await Promise.all((["VERSE", "VIDEO", "DEVOTIONAL", "PRAYER"] as const).map((kind) => getPublished(today, kind)));
   if (!published.some(Boolean)) throw badRequest("Não há devocional publicado hoje.", "no_devotional");
   const date = fromDateOnly(today);
-  await db.devotionalCompletion.upsert({ where: { userId_date: { userId, date } }, create: { userId, date, completedAt: campaignNow() }, update: {} });
+  // Não usar upsert: em toques simultâneos ele pode falhar na chave única.
+  await db.devotionalCompletion.createMany({ data: [{ userId, date, completedAt: campaignNow() }], skipDuplicates: true });
   await awardMedals(userId);
 }

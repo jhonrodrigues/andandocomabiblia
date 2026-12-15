@@ -530,6 +530,7 @@ enum ContentKind {
   DEVOTIONAL
   VIDEO
   VERSE
+  PRAYER
 }
 
 enum VideoAssetStatus {

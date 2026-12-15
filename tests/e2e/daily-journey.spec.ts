@@ -17,6 +17,7 @@ test("jornada diária exibe somente conteúdos publicados e navega entre eles @m
       { kind: "VERSE", title: "Salmos 23:1", body: "O Senhor é o meu pastor." },
       { kind: "VIDEO", title: "Vídeo para hoje", body: "https://youtu.be/M7lc1UVf-VE" },
       { kind: "DEVOTIONAL", title: "Reflexão para hoje", body: Array(35).fill("Uma reflexão para hoje.").join("\n\n") },
+      { kind: "PRAYER", title: "Oração para hoje", body: "Senhor, guia os meus passos." },
     ]) {
       const response = await admin.request.put("/api/admin/content", { data: { ...content, date: today, intent: "publish" }, headers: { origin: adminBaseURL } });
       expect(response.ok()).toBeTruthy();
@@ -40,7 +41,7 @@ test("jornada diária exibe somente conteúdos publicados e navega entre eles @m
     await page.getByRole("link", { name: /O Senhor é o meu pastor/ }).click();
     await expect(page).toHaveURL(/\/devocional\/hoje$/);
     await expect(page.getByText("Salmos 23:1")).toBeVisible();
-    await expect(page.getByText("1 de 3", { exact: true })).toBeVisible();
+    await expect(page.getByText("1 de 4", { exact: true })).toBeVisible();
     await expect(page.locator(".daily-verse")).toHaveCSS("background-image", /data:image\/webp;base64/);
     expect((await new AxeBuilder({ page }).include(".daily-screen").analyze()).violations.filter((v) => v.impact === "serious" || v.impact === "critical")).toEqual([]);
     if (process.env.JOURNEY_SCREENSHOTS === "1") await page.screenshot({ path: `/tmp/jb-browser-qa/journey-verse-${info.project.name}.png` });
@@ -53,7 +54,7 @@ test("jornada diária exibe somente conteúdos publicados e navega entre eles @m
         el.dispatchEvent(new TouchEvent("touchstart", { bubbles: true, touches: [first, second], changedTouches: [second] }));
         el.dispatchEvent(new TouchEvent("touchend", { bubbles: true, touches: [second], changedTouches: [touch(1, 300)] }));
       });
-      await expect(page.getByText("1 de 3", { exact: true })).toBeVisible();
+      await expect(page.getByText("1 de 4", { exact: true })).toBeVisible();
       const client = await member.newCDPSession(page);
       await client.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: 195, y: 450 }] });
       await client.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: 195, y: 290 }] });
@@ -69,10 +70,9 @@ test("jornada diária exibe somente conteúdos publicados e navega entre eles @m
     if (process.env.JOURNEY_SCREENSHOTS === "1") await page.screenshot({ path: `/tmp/jb-browser-qa/journey-video-${info.project.name}.png` });
     await page.getByRole("button", { name: /Próxima etapa/ }).click();
     await expect(page.getByRole("heading", { name: "Reflexão para hoje" })).toBeVisible();
-    await expect(page.getByText("3 de 3", { exact: true })).toBeVisible();
+    await expect(page.getByText("3 de 4", { exact: true })).toBeVisible();
     expect((await new AxeBuilder({ page }).include(".daily-screen").analyze()).violations.filter((v) => v.impact === "serious" || v.impact === "critical")).toEqual([]);
     if (process.env.JOURNEY_SCREENSHOTS === "1") await page.screenshot({ path: `/tmp/jb-browser-qa/journey-text-${info.project.name}.png` });
-    await expect(page.getByRole("button", { name: /Próxima etapa/ })).toHaveCount(0);
     if (info.project.name === "mobile") {
       const client = await member.newCDPSession(page);
       const swipe = async (from: number, to: number) => {
@@ -84,10 +84,44 @@ test("jornada diária exibe somente conteúdos publicados e navega entre eles @m
       await expect(page.getByRole("heading", { name: "Vídeo para hoje" })).toBeVisible();
       await page.getByRole("button", { name: /Próxima etapa/ }).click();
       await swipe(600, 250);
-      await expect.poll(() => page.locator(".daily-text-scroll").evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
-      await expect(page.getByText("3 de 3", { exact: true })).toBeVisible();
+      await expect.poll(() => page.locator(".daily-text-scroll").first().evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
+      await expect(page.getByText("3 de 4", { exact: true })).toBeVisible();
+      await page.locator(".daily-text-scroll").first().evaluate((el) => { el.scrollTop = el.scrollHeight; });
+      await swipe(600, 250);
+      await expect(page.getByText("4 de 4", { exact: true })).toBeVisible();
       await client.detach();
+    } else {
+      await page.getByRole("button", { name: /Próxima etapa: Oração/ }).click();
     }
+    await expect(page.getByRole("heading", { name: "Oração para hoje" })).toBeVisible();
+    await expect(page.getByRole("button", { name: /Próxima etapa/ })).toHaveCount(0);
+    expect((await new AxeBuilder({ page }).include(".daily-screen").analyze()).violations.filter((v) => v.impact === "serious" || v.impact === "critical")).toEqual([]);
+    // Falha no registro: continua na oração, sem confirmação.
+    await page.route("**/api/devotional/complete", (route) => route.fulfill({ status: 500, json: {} }));
+    await page.getByRole("button", { name: "Concluir" }).click();
+    await expect(page.getByText("Não foi possível registrar. Tente novamente.")).toBeVisible();
+    await expect(page.getByText("4 de 4", { exact: true })).toBeVisible();
+    await page.unroute("**/api/devotional/complete");
+    if (info.project.name === "mobile") {
+      const client = await member.newCDPSession(page);
+      await client.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: 100, y: 600 }] });
+      await client.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: 100, y: 250 }] });
+      await client.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+      await client.detach();
+    } else {
+      await page.getByRole("button", { name: "Concluir" }).click();
+    }
+    await expect(page.getByRole("heading", { name: "Devocional de hoje concluído!" })).toBeFocused();
+    await page.waitForTimeout(300); // fim da transição
+    expect((await new AxeBuilder({ page }).include(".daily-screen").analyze()).violations.filter((v) => v.impact === "serious" || v.impact === "critical")).toEqual([]);
+    if (process.env.JOURNEY_SCREENSHOTS === "1") await page.screenshot({ path: `/tmp/jb-browser-qa/journey-done-${info.project.name}.png` });
+    await page.getByRole("link", { name: "Voltar ao início", exact: true }).click();
+    await expect(page).toHaveURL(/\/$/);
+    await admin.request.delete("/api/admin/content", { data: { date: today, kind: "PRAYER", version: "published" }, headers: { origin: adminBaseURL } });
+    await page.goto("/devocional/hoje");
+    await page.getByRole("button", { name: /Próxima etapa/ }).click();
+    await page.getByRole("button", { name: /Próxima etapa/ }).click();
+    await expect(page.getByText("3 de 3", { exact: true })).toBeVisible();
     await page.getByRole("button", { name: /Etapa anterior/ }).click();
     await expect(page.getByRole("heading", { name: "Vídeo para hoje" })).toBeVisible();
     await expect(page.locator(".video-stage iframe")).toHaveAttribute("src", /autoplay=1/);
@@ -114,7 +148,7 @@ test("jornada diária exibe somente conteúdos publicados e navega entre eles @m
     await page.goto("/");
     await expect(page.locator(".daily-home")).toHaveCount(0);
   } finally {
-    for (const kind of ["VERSE", "VIDEO", "DEVOTIONAL"] as const) {
+    for (const kind of ["VERSE", "VIDEO", "DEVOTIONAL", "PRAYER"] as const) {
       const before = original.find((entry) => entry.kind === kind);
       if (before) await db.dailyContent.upsert({ where: { date_kind: { date, kind } }, create: before, update: before });
       else await db.dailyContent.deleteMany({ where: { date, kind } });

@@ -11,7 +11,7 @@ import { normalizeVerseImage } from "./verse-image";
 
 export const saveContentSchema = z.object({
   date: z.string().refine(isDateOnly, "Data inválida"),
-  kind: z.enum(["DEVOTIONAL", "VIDEO", "VERSE"]),
+  kind: z.enum(["DEVOTIONAL", "VIDEO", "VERSE", "PRAYER"]),
   title: z.string().trim().min(1).max(90),
   body: z.string().trim().min(1).max(5000),
   edition: z.string().trim().max(20).optional().nullable(),
@@ -29,7 +29,7 @@ export interface PublishedContent {
   localVideoId?: string;
 }
 
-const LIMITS: Record<ContentKind, number> = { DEVOTIONAL: 5000, VIDEO: 400, VERSE: 220 };
+const LIMITS: Record<ContentKind, number> = { DEVOTIONAL: 5000, VIDEO: 400, VERSE: 220, PRAYER: 2000 };
 
 function validate(input: z.infer<typeof saveContentSchema>) {
   if (input.body.length > LIMITS[input.kind]) throw badRequest(`Texto longo demais (máximo ${LIMITS[input.kind]} caracteres).`, "too_long");
@@ -97,7 +97,7 @@ export async function getAdminEntries(date: string) {
   await promoteDue();
   const rows = await db.dailyContent.findMany({ where: { date: fromDateOnly(date) } });
   const out: Record<string, { status: "Rascunho" | "Agendado" | "Publicado" | "Sem conteúdo"; title: string; body: string; edition: string; image: string | null; scheduledAt: string | null; hasPublished: boolean; hasDraft: boolean }> = {};
-  for (const kind of ["DEVOTIONAL", "VIDEO", "VERSE"] as const) {
+  for (const kind of ["DEVOTIONAL", "VIDEO", "VERSE", "PRAYER"] as const) {
     const c = rows.find((r) => r.kind === kind);
     const hasDraft = !!c?.draftTitle;
     out[kind] = {
@@ -159,7 +159,7 @@ export async function getAdminCalendar(month: string): Promise<CalendarDay[]> {
 
 export const deleteContentSchema = z.object({
   date: z.string().refine(isDateOnly),
-  kind: z.enum(["DEVOTIONAL", "VIDEO", "VERSE"]),
+  kind: z.enum(["DEVOTIONAL", "VIDEO", "VERSE", "PRAYER"]),
   version: z.enum(["draft", "published"]),
 });
 

@@ -1,7 +1,9 @@
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { db } from "@/lib/db";
 import { fromDateOnly } from "@/lib/dates";
-import { syncMedals } from "@/modules/medals/service";
+import { completeDevotional, syncMedals } from "@/modules/medals/service";
+
+vi.mock("@/modules/content/service", () => ({ getPublished: async () => ({ title: "t", body: "b", edition: null }) }));
 
 const TAG = `itest-medal-${Date.now()}`;
 let userId = "";
@@ -23,5 +25,10 @@ describe("medalhas", () => {
     await db.devotionalCompletion.deleteMany({ where: { userId } });
     await syncMedals(userId);
     expect(await db.userMedal.count({ where: { userId } })).toBe(1);
+  });
+  it("aceita conclusões simultâneas do devocional e grava uma só", async () => {
+    await db.devotionalCompletion.deleteMany({ where: { userId } });
+    await Promise.all(Array.from({ length: 10 }, () => completeDevotional(userId)));
+    expect(await db.devotionalCompletion.count({ where: { userId } })).toBe(1);
   });
 });
