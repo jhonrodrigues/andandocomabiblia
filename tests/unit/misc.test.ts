@@ -42,6 +42,10 @@ describe("permissões", () => {
     expect(can(["COORDINATOR"], "progress:read")).toBe(true);
     expect(can(["COORDINATOR"], "plan:manage")).toBe(false);
   });
+  it("pastor escreve os próprios dias, mas não gerencia conteúdo", () => {
+    expect(can(["PASTOR"], "admin:access") && can(["PASTOR"], "content:write")).toBe(true);
+    expect(can(["PASTOR"], "plan:manage") || can(["PASTOR"], "users:manage") || can(["PASTOR"], "progress:read")).toBe(false);
+  });
   it("professor prepara aulas, mas não lê relatórios nem avaliações", () => {
     expect(can(["TEACHER"], "ebd:teach") && can(["TEACHER"], "ebd:lessons")).toBe(true);
     expect(can(["TEACHER"], "ebd:read") || can(["TEACHER"], "ebd:ratings") || can(["TEACHER"], "ebd:schedule")).toBe(false);

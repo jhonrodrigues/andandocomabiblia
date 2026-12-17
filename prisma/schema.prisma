@@ -20,6 +20,7 @@ enum Role {
   EBD_TEAM
   COORDINATOR
   TEACHER
+  PASTOR
 }
 
 enum SessionSurface {
@@ -56,6 +57,9 @@ model User {
   ebdSessionsOpened EbdSession[]       @relation("SessionOpener")
   ebdLessonsTaught  EbdLesson[]        @relation("LessonTeacher")
   ebdLessonsPublished EbdLesson[]      @relation("LessonPublisher")
+  pastorDays        PastorDay[]
+  contentDrafted    DailyContent[]     @relation("ContentDraftAuthor")
+  contentAuthored   DailyContent[]     @relation("ContentPublishedAuthor")
   ebdRatings        EbdLessonRating[]
   ebdNotes          EbdLessonNote[]
   ebdChallenges     EbdChallengeDone[]
@@ -637,9 +641,37 @@ model DailyContent {
   publishedAt      DateTime?
   updatedAt        DateTime    @updatedAt
   updatedById      String?
+  // Pastor que escreveu cada versão; vazio quando o texto é da equipe.
+  draftAuthorId     String?
+  publishedAuthorId String?
+
+  draftAuthor     User? @relation("ContentDraftAuthor", fields: [draftAuthorId], references: [id], onDelete: SetNull)
+  publishedAuthor User? @relation("ContentPublishedAuthor", fields: [publishedAuthorId], references: [id], onDelete: SetNull)
 
   @@unique([date, kind])
   @@map("daily_content")
+}
+
+enum PastorDayStatus {
+  DRAFT
+  IN_REVIEW
+  APPROVED
+}
+
+// Escala: um pastor responsável pelo conteúdo de cada data. Os textos ficam em DailyContent.
+model PastorDay {
+  date        DateTime        @id @db.Date
+  pastorId    String
+  status      PastorDayStatus @default(DRAFT)
+  reviewNote  String?
+  submittedAt DateTime?
+  updatedAt   DateTime        @updatedAt
+
+  pastor User @relation(fields: [pastorId], references: [id], onDelete: Cascade)
+
+  @@index([pastorId])
+  @@index([status])
+  @@map("pastor_days")
 }
 
 // ───────────────────────── Push (Etapa 4) ─────────────────────────

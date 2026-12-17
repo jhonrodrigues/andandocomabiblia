@@ -6,7 +6,7 @@ import { useEffect, useRef, useState, type TouchEvent } from "react";
 import { VideoPlayer, type VideoSocial } from "@/components/ui/VideoPlayer";
 import { dailyJourneyKinds } from "@/modules/content/daily-journey";
 
-type TextContent = { title: string; body: string; edition: string | null; image?: string | null };
+type TextContent = { title: string; body: string; edition: string | null; author?: string | null; image?: string | null };
 type VideoContent = { title: string; source: { kind: "youtube" | "local"; id: string }; social: VideoSocial };
 const names = { verse: "Versículo", video: "Vídeo", devotional: "Reflexão", prayer: "Oração" } as const;
 
@@ -109,6 +109,7 @@ export function DailyJourney({ verse, video, devotional, prayer, date, dateLabel
             <article className="daily-text">
               <p className="daily-label">{names[stage]} do dia</p>
               <h1>{texts[stage].title}</h1>
+              {texts[stage].author ? <p className="subtle">Por {texts[stage].author}</p> : null}
               {texts[stage].body.split(/\n{2,}/).map((p, i) => <p key={i}>{p}</p>)}
               <p className="daily-end">{i === kinds.length - 1 ? "Fim do devocional de hoje" : "Fim da reflexão"}</p>
             </article>

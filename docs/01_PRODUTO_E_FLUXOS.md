@@ -9,6 +9,7 @@
 | Conteúdo | Preparar e publicar planos, devocionais, vídeos, versículos e links da comunidade |
 | Equipe EBD | Operar sessões e presenças das turmas atribuídas; aprovar ou devolver o material das aulas desses horários |
 | Professor | Preparar as próprias aulas (tema, texto-base, esboço, perguntas, arquivos e links), enviar para aprovação e ver a presença das próprias turmas |
+| Pastor | Preparar devocional, vídeo, versículo e oração das datas atribuídas e enviar para aprovação da equipe de conteúdo |
 | Coordenação | Consultar relatórios autorizados de progresso e de presença, com filtro por período, plano e turma; montar a escala de aulas |
 
 ## Leitura

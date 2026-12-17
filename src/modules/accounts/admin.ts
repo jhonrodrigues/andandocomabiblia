@@ -9,7 +9,7 @@ import { hashPassword, verifyPassword } from "./password";
 import { ASSIGNABLE_ROLES, can } from "./permissions";
 
 export const rolesSchema = z.object({
-  roles: z.array(z.nativeEnum(Role)).max(6),
+  roles: z.array(z.nativeEnum(Role)).max(7),
   slots: z.array(z.enum(["MORNING", "EVENING"])).optional(),
 });
 export const activeSchema = z.object({ isActive: z.boolean() });

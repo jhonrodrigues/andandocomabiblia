@@ -19,6 +19,7 @@ export default async function DevotionalPage() {
       <PageHead title="Devocional do dia" detail={longDateWithWeekday(today)} back="/" />
       <article className="panel article">
         <h2>{d.title}</h2>
+        {d.author ? <p className="subtle">Por {d.author}</p> : null}
         {d.body.split(/\n{2,}/).map((p, i) => (
           <p key={i}>{p}</p>
         ))}

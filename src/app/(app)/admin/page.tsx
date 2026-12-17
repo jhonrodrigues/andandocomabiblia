@@ -29,8 +29,11 @@ function Breakdown({ title, rows }: { title: string; rows: readonly (readonly [s
 
 export default async function AdminHome({ searchParams }: { searchParams: Promise<{ dias?: string | string[] }> }) {
   const user = await requirePageCapability("admin:access");
-  // Professor sem outros perfis não tem o que ver no painel geral: vai direto para as aulas.
-  if (!can(user.roles, "progress:read") && !can(user.roles, "ebd:read") && !can(user.roles, "plan:manage") && can(user.roles, "ebd:teach")) redirect("/aulas");
+  // Professor e pastor sem outros perfis não têm o que ver no painel geral: vão direto para a própria seção.
+  if (!can(user.roles, "progress:read") && !can(user.roles, "ebd:read") && !can(user.roles, "plan:manage")) {
+    if (can(user.roles, "ebd:teach")) redirect("/aulas");
+    if (can(user.roles, "content:write")) redirect("/meus-dias");
+  }
   const period = dashboardPeriod((await searchParams).dias);
   const today = campaignToday();
   const [overview, activity] = await Promise.all([adminOverview(), dashboardActivity(user.roles, today, period)]);

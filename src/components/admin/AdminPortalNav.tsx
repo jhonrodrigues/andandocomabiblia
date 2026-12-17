@@ -10,6 +10,7 @@ const SECTIONS: { key: string; label: string; href: string; icon: IconName; cap:
   { key: "overview", label: "Visão geral", href: "/", icon: "home", cap: "admin:access" },
   { key: "plans", label: "Planos", href: "/planos", icon: "cal", cap: "plan:manage" },
   { key: "content", label: "Conteúdo diário", href: "/conteudo", icon: "leaf", cap: "plan:manage" },
+  { key: "pastor-days", label: "Meus dias", href: "/meus-dias", icon: "leaf", cap: "content:write" },
   { key: "community", label: "Comunidade", href: "/comunidade", icon: "people", cap: "plan:manage" },
   { key: "comments", label: "Comentários", href: "/comentarios", icon: "comment", cap: "plan:manage" },
   { key: "notifications", label: "Notificações", href: "/notificacoes", icon: "bell", cap: "plan:manage" },
@@ -24,6 +25,7 @@ function keyFor(path: string) {
   if (path === "/" || path === "/admin") return "overview";
   if (path === "/planos" || path.startsWith("/admin/planos")) return "plans";
   if (path === "/conteudo" || path.startsWith("/admin/conteudo")) return "content";
+  if (path === "/meus-dias" || path.startsWith("/meus-dias/") || path.startsWith("/admin/meus-dias")) return "pastor-days";
   if (path === "/comunidade" || path.startsWith("/admin/comunidade")) return "community";
   if (path === "/comentarios" || path.startsWith("/admin/comentarios")) return "comments";
   if (path === "/notificacoes" || path.startsWith("/admin/notificacoes")) return "notifications";

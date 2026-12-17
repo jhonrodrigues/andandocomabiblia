@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { useToast } from "@/components/shell/Toast";
 
-type Role = "MEMBER" | "ADMIN" | "CONTENT" | "EBD_TEAM" | "COORDINATOR" | "TEACHER";
+type Role = "MEMBER" | "ADMIN" | "CONTENT" | "EBD_TEAM" | "COORDINATOR" | "TEACHER" | "PASTOR";
 interface U {
   id: string;
   name: string;
@@ -20,6 +20,7 @@ const ROLES: { key: Role; label: string }[] = [
   { key: "EBD_TEAM", label: "Equipe EBD" },
   { key: "COORDINATOR", label: "Coordenação" },
   { key: "TEACHER", label: "Professor" },
+  { key: "PASTOR", label: "Pastor" },
 ];
 
 async function call(url: string, method: string, body?: unknown) {

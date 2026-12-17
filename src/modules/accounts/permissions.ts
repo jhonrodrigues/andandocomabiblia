@@ -3,6 +3,7 @@ import type { Role } from "@prisma/client";
 export type Capability =
   | "admin:access" // entrar no painel administrativo
   | "plan:manage" // plano de leitura, conteúdo diário e comunidade
+  | "content:write" // escrever o conteúdo dos próprios dias, sujeito a aprovação
   | "progress:read" // progresso de leitura dos membros
   | "versions:manage" // catálogo de edições da Bíblia
   | "users:manage" // contas, perfis e senhas
@@ -21,6 +22,7 @@ const ROLE_CAPABILITIES: Record<Role, readonly Capability[]> = {
   COORDINATOR: ["admin:access", "progress:read", "ebd:read", "ebd:lessons", "ebd:schedule"],
   EBD_TEAM: ["admin:access", "ebd:manage", "ebd:read", "ebd:lessons"],
   TEACHER: ["admin:access", "ebd:lessons", "ebd:teach"],
+  PASTOR: ["admin:access", "content:write"],
 };
 
 export function can(roles: readonly Role[], capability: Capability): boolean {
@@ -34,6 +36,7 @@ export const ROLE_LABELS: Record<Role, string> = {
   EBD_TEAM: "Equipe EBD",
   COORDINATOR: "Coordenação",
   TEACHER: "Professor",
+  PASTOR: "Pastor",
 };
 
 export const ROLE_DESCRIPTIONS: Record<Role, string> = {
@@ -43,6 +46,7 @@ export const ROLE_DESCRIPTIONS: Record<Role, string> = {
   EBD_TEAM: "Gerenciar encontros, QRs e presenças dos horários atribuídos",
   COORDINATOR: "Consultar o progresso de leitura e a participação na EBD, montar a escala de aulas",
   TEACHER: "Preparar as próprias aulas da EBD e acompanhar a presença das suas turmas",
+  PASTOR: "Preparar devocional, vídeo, versículo e oração dos dias atribuídos e enviar para aprovação",
 };
 
-export const ASSIGNABLE_ROLES: Role[] = ["ADMIN", "CONTENT", "EBD_TEAM", "COORDINATOR", "TEACHER"];
+export const ASSIGNABLE_ROLES: Role[] = ["ADMIN", "CONTENT", "EBD_TEAM", "COORDINATOR", "TEACHER", "PASTOR"];

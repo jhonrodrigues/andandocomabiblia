@@ -30,7 +30,12 @@ const toLocalSp = (iso: string | null) => iso
   ? new Intl.DateTimeFormat("sv-SE", { timeZone: "America/Sao_Paulo", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(new Date(iso)).replace(" ", "T")
   : "";
 
-function Form({ date, kind, entry, editions }: { date: string; kind: Kind; entry: Entry; editions: string[] }) {
+/** Modo do pastor: só salva rascunho, por rota própria; `locked` mostra o conteúdo sem edição. */
+interface PastorMode { locked: boolean }
+
+function Form({ date, kind, entry, editions, pastor }: { date: string; kind: Kind; entry: Entry; editions: string[]; pastor?: PastorMode }) {
+  const endpoint = pastor ? `/api/admin/pastor-days/${date}/content` : "/api/admin/content";
+  const locked = !!pastor?.locked;
   const router = useRouter();
   const toast = useToast();
   const m = META[kind];
@@ -43,7 +48,7 @@ function Form({ date, kind, entry, editions }: { date: string; kind: Kind; entry
   const [when, setWhen] = useState(() => toLocalSp(entry.scheduledAt));
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-  const [preview, setPreview] = useState(false);
+  const [preview, setPreview] = useState(locked);
 
   async function remove(version: "draft" | "published") {
     const description = version === "draft"
@@ -52,7 +57,7 @@ function Form({ date, kind, entry, editions }: { date: string; kind: Kind; entry
     if (!window.confirm(description)) return;
     setBusy(true);
     setError("");
-    const res = await fetch("/api/admin/content", {
+    const res = await fetch(endpoint, {
       method: "DELETE",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ date, kind, version }),
@@ -75,7 +80,7 @@ function Form({ date, kind, entry, editions }: { date: string; kind: Kind; entry
       setError("Informe a data e a hora do agendamento.");
       return;
     }
-    const res = await fetch("/api/admin/content", {
+    const res = await fetch(endpoint, {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ date, kind, title, body, edition: kind === "VERSE" ? edition || null : null, ...(kind === "VERSE" && imageDirty ? { image } : {}), intent, ...(intent === "schedule" ? { scheduledAt: toIsoSp(when) } : {}) }),
@@ -104,7 +109,7 @@ function Form({ date, kind, entry, editions }: { date: string; kind: Kind; entry
           {entry.scheduledAt ? ` · ${new Date(entry.scheduledAt).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", dateStyle: "short", timeStyle: "short" })}` : ""}
         </span>
       </div>
-      <form id={`daily-${kind.toLowerCase()}`} onSubmit={onSubmit}>
+      {locked ? null : <form id={`daily-${kind.toLowerCase()}`} onSubmit={onSubmit}>
         <label className="field">
           {m.titleLabel}
           <input value={title} onChange={(e) => setTitle(e.target.value)} required maxLength={90} />
@@ -160,10 +165,10 @@ function Form({ date, kind, entry, editions }: { date: string; kind: Kind; entry
           {image ? <button className="content-remove" type="button" onClick={() => { setImage(null); setImageDirty(true); }}>Remover imagem</button> : null}
           </>
         ) : null}
-        <label className="field">
+        {pastor ? null : <label className="field">
           Agendar para (horário de Brasília)
           <input type="datetime-local" value={when} onChange={(e) => setWhen(e.target.value)} />
-        </label>
+        </label>}
         <p className="subtle space" role="alert">
           {error}
         </p>
@@ -171,24 +176,24 @@ function Form({ date, kind, entry, editions }: { date: string; kind: Kind; entry
           <button type="button" className="btn secondary" disabled={busy || imageReading} onClick={() => send("draft")}>
             Salvar rascunho
           </button>
-          <button type="button" className="btn secondary" disabled={busy || imageReading} onClick={() => send("schedule")}>
+          {pastor ? null : <button type="button" className="btn secondary" disabled={busy || imageReading} onClick={() => send("schedule")}>
             Agendar
-          </button>
+          </button>}
           <button type="button" className="btn secondary" onClick={() => setPreview((v) => !v)} aria-expanded={preview}>
             Prévia
           </button>
-          <button type="button" className="btn primary" disabled={busy || imageReading} onClick={() => send("publish")}>
+          {pastor ? null : <button type="button" className="btn primary" disabled={busy || imageReading} onClick={() => send("publish")}>
             Publicar
-          </button>
+          </button>}
         </div>
-        {(entry.hasDraft || entry.hasPublished) ? (
+        {(entry.hasDraft || (entry.hasPublished && !pastor)) ? (
           <div className="content-remove-actions" aria-label={`Gerenciar versões de ${m.heading}`}>
             {entry.hasDraft ? <button type="button" className="content-remove" disabled={busy} onClick={() => remove("draft")}>{entry.scheduledAt ? "Excluir rascunho e cancelar agendamento" : "Excluir rascunho"}</button> : null}
-            {entry.hasPublished ? <button type="button" className="content-remove" disabled={busy} onClick={() => remove("published")}>Despublicar</button> : null}
+            {entry.hasPublished && !pastor ? <button type="button" className="content-remove" disabled={busy} onClick={() => remove("published")}>Despublicar</button> : null}
           </div>
         ) : null}
-      </form>
-      {preview ? (
+      </form>}
+      {preview && !(locked && !entry.title) ? (
         <div className="panel article space" role="region" aria-label={`Prévia de ${m.heading}`}>
           <span className="label">Prévia · como o membro verá</span>
           <h2>{title || "(sem título)"}</h2>
@@ -207,19 +212,19 @@ function Form({ date, kind, entry, editions }: { date: string; kind: Kind; entry
   );
 }
 
-export function ContentAdmin({ date, entries, editions }: { date: string; entries: Record<Kind, Entry>; editions: string[] }) {
+export function ContentAdmin({ date, entries, editions, pastor }: { date: string; entries: Record<Kind, Entry>; editions: string[]; pastor?: PastorMode }) {
   const router = useRouter();
   return (
     <>
-      <div className="panel admin-form space">
+      {pastor ? null : <div className="panel admin-form space">
         <label className="field">
           Data do conteúdo
           <input type="date" id="admin-content-date" value={date} required onChange={(e) => e.target.value && router.push(`/conteudo?data=${e.target.value}`)} />
         </label>
-      </div>
+      </div>}
       <div className="stack space">
         {(["DEVOTIONAL", "VIDEO", "VERSE", "PRAYER"] as const).map((k) => (
-          <Form key={`${date}:${k}:${entries[k].status}:${entries[k].title}:${entries[k].scheduledAt ?? ""}`} date={date} kind={k} entry={entries[k]} editions={editions} />
+          <Form key={`${date}:${k}:${entries[k].status}:${entries[k].title}:${entries[k].scheduledAt ?? ""}:${!!pastor?.locked}`} date={date} kind={k} entry={entries[k]} editions={editions} pastor={pastor} />
         ))}
       </div>
     </>

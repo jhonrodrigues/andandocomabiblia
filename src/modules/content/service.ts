@@ -1,6 +1,6 @@
 import "server-only";
 import { z } from "zod";
-import type { ContentKind, VideoAssetStatus } from "@prisma/client";
+import type { ContentKind, Prisma, VideoAssetStatus } from "@prisma/client";
 import { db } from "@/lib/db";
 import { badRequest } from "@/lib/http";
 import { fromDateOnly, isDateOnly, toDateOnly } from "@/lib/dates";
@@ -24,6 +24,7 @@ export interface PublishedContent {
   title: string;
   body: string;
   edition: string | null;
+  author: string | null;
   image?: string | null;
   videoId?: string;
   localVideoId?: string;
@@ -36,19 +37,19 @@ function validate(input: z.infer<typeof saveContentSchema>) {
   if (input.kind === "VIDEO" && !youtubeId(input.body) && !parseLocalVideoRef(input.body)) throw badRequest("Insira um link válido do YouTube ou envie um vídeo.", "invalid_video");
 }
 
-export async function saveContent(actorId: string, input: z.infer<typeof saveContentSchema>) {
+/** `authorId` é o pastor que escreveu; sem ele, a correção da equipe mantém o autor da versão em edição. */
+export async function saveContent(actorId: string, input: z.infer<typeof saveContentSchema>, authorId?: string, client: Prisma.TransactionClient = db) {
   validate(input);
   const localId = input.kind === "VIDEO" ? parseLocalVideoRef(input.body) : null;
   if (localId) {
-    const asset = await db.videoAsset.findFirst({ where: { id: localId, date: fromDateOnly(input.date), status: "READY" }, select: { id: true } });
+    const asset = await client.videoAsset.findFirst({ where: { id: localId, date: fromDateOnly(input.date), status: "READY" }, select: { id: true } });
     if (!asset) throw badRequest("O vídeo ainda não está pronto ou pertence a outra data.", "video_not_ready");
   }
   const date = fromDateOnly(input.date);
   const key = { date_kind: { date, kind: input.kind } };
   if (input.kind !== "VERSE" && input.image) throw badRequest("A imagem é permitida apenas para versículos.", "invalid_image");
-  const current = input.kind === "VERSE" && input.image === undefined
-    ? await db.dailyContent.findUnique({ where: key, select: { draftTitle: true, draftImage: true, publishedImage: true } })
-    : null;
+  const current = await client.dailyContent.findUnique({ where: key, select: { draftTitle: true, draftImage: true, publishedImage: true, draftAuthorId: true, publishedAuthorId: true } });
+  const author = authorId ?? (current?.draftTitle ? current.draftAuthorId : current?.publishedAuthorId) ?? null;
   const image = input.kind !== "VERSE" ? null : input.image === undefined
     ? (current?.draftTitle ? current.draftImage : current?.publishedImage) ?? null
     : input.image ? await normalizeVerseImage(input.image) : null;
@@ -57,18 +58,18 @@ export async function saveContent(actorId: string, input: z.infer<typeof saveCon
     if (!input.scheduledAt) throw badRequest("Informe a data e a hora do agendamento.", "missing_schedule");
     if (new Date(input.scheduledAt) <= now) throw badRequest("O agendamento precisa estar no futuro.", "schedule_past");
   }
-  const draft = { draftTitle: input.title, draftBody: input.body, draftEdition: input.edition || null, draftImage: image, updatedById: actorId };
+  const draft = { draftTitle: input.title, draftBody: input.body, draftEdition: input.edition || null, draftImage: image, draftAuthorId: author, updatedById: actorId };
   if (input.intent === "publish") {
-    await db.dailyContent.upsert({
+    await client.dailyContent.upsert({
       where: key,
-      create: { date, kind: input.kind, publishedTitle: input.title, publishedBody: input.body, publishedEdition: input.edition || null, publishedImage: image, publishedAt: now, updatedById: actorId },
-      update: { publishedTitle: input.title, publishedBody: input.body, publishedEdition: input.edition || null, publishedImage: image, publishedAt: now, draftTitle: null, draftBody: null, draftEdition: null, draftImage: null, scheduledAt: null, updatedById: actorId },
+      create: { date, kind: input.kind, publishedTitle: input.title, publishedBody: input.body, publishedEdition: input.edition || null, publishedImage: image, publishedAuthorId: author, publishedAt: now, updatedById: actorId },
+      update: { publishedTitle: input.title, publishedBody: input.body, publishedEdition: input.edition || null, publishedImage: image, publishedAuthorId: author, publishedAt: now, draftTitle: null, draftBody: null, draftEdition: null, draftImage: null, draftAuthorId: null, scheduledAt: null, updatedById: actorId },
     });
   } else {
     const scheduledAt = input.intent === "schedule" ? new Date(input.scheduledAt!) : null;
-    await db.dailyContent.upsert({ where: key, create: { date, kind: input.kind, ...draft, scheduledAt }, update: { ...draft, scheduledAt } });
+    await client.dailyContent.upsert({ where: key, create: { date, kind: input.kind, ...draft, scheduledAt }, update: { ...draft, scheduledAt } });
   }
-  await db.auditLog.create({ data: { actorId, action: `content.${input.intent}`, entity: "DailyContent", entityId: `${input.date}:${input.kind}` } });
+  await client.auditLog.create({ data: { actorId, action: `content.${input.intent}`, entity: "DailyContent", entityId: `${input.date}:${input.kind}` } });
 }
 
 /** Publica rascunhos agendados cujo horário já passou. Idempotente. */
@@ -77,7 +78,7 @@ export async function promoteDue(now = new Date()) {
   for (const c of due) {
     await db.dailyContent.updateMany({
       where: { id: c.id, scheduledAt: { lte: now } },
-      data: { publishedTitle: c.draftTitle, publishedBody: c.draftBody, publishedEdition: c.draftEdition, publishedImage: c.draftImage, publishedAt: now, draftTitle: null, draftBody: null, draftEdition: null, draftImage: null, scheduledAt: null },
+      data: { publishedTitle: c.draftTitle, publishedBody: c.draftBody, publishedEdition: c.draftEdition, publishedImage: c.draftImage, publishedAuthorId: c.draftAuthorId, publishedAt: now, draftTitle: null, draftBody: null, draftEdition: null, draftImage: null, draftAuthorId: null, scheduledAt: null },
     });
   }
 }
@@ -86,11 +87,11 @@ export async function getPublished(date: string, kind: ContentKind): Promise<Pub
   await promoteDue();
   const c = await db.dailyContent.findUnique({
     where: { date_kind: { date: fromDateOnly(date), kind } },
-    select: { publishedTitle: true, publishedBody: true, publishedEdition: true, publishedImage: true, publishedAt: true },
+    select: { publishedTitle: true, publishedBody: true, publishedEdition: true, publishedImage: true, publishedAt: true, publishedAuthor: { select: { name: true } } },
   });
   if (!c?.publishedTitle || !c.publishedBody || !c.publishedAt) return null;
   const localVideoId = kind === "VIDEO" ? parseLocalVideoRef(c.publishedBody) : null;
-  return { title: c.publishedTitle, body: c.publishedBody, edition: c.publishedEdition, ...(kind === "VERSE" ? { image: c.publishedImage } : {}), ...(kind === "VIDEO" ? { videoId: youtubeId(c.publishedBody), ...(localVideoId ? { localVideoId } : {}) } : {}) };
+  return { title: c.publishedTitle, body: c.publishedBody, edition: c.publishedEdition, author: c.publishedAuthor?.name ?? null, ...(kind === "VERSE" ? { image: c.publishedImage } : {}), ...(kind === "VIDEO" ? { videoId: youtubeId(c.publishedBody), ...(localVideoId ? { localVideoId } : {}) } : {}) };
 }
 
 export async function getAdminEntries(date: string) {
@@ -164,18 +165,19 @@ export const deleteContentSchema = z.object({
 });
 
 /** Remove apenas a versão escolhida; arquivos de vídeo ficam preservados no volume. */
-export async function deleteContentVersion(actorId: string, input: z.infer<typeof deleteContentSchema>) {
+export async function deleteContentVersion(actorId: string, input: z.infer<typeof deleteContentSchema>, client?: Prisma.TransactionClient) {
   const isDraft = input.version === "draft";
-  await db.$transaction(async (tx) => {
+  const run = async (tx: Prisma.TransactionClient) => {
     const changed = await tx.dailyContent.updateMany({
       where: { date: fromDateOnly(input.date), kind: input.kind, ...(isDraft ? { draftTitle: { not: null } } : { publishedAt: { not: null } }) },
       data: isDraft
-        ? { draftTitle: null, draftBody: null, draftEdition: null, draftImage: null, scheduledAt: null, updatedById: actorId }
-        : { publishedTitle: null, publishedBody: null, publishedEdition: null, publishedImage: null, publishedAt: null, updatedById: actorId },
+        ? { draftTitle: null, draftBody: null, draftEdition: null, draftImage: null, draftAuthorId: null, scheduledAt: null, updatedById: actorId }
+        : { publishedTitle: null, publishedBody: null, publishedEdition: null, publishedImage: null, publishedAuthorId: null, publishedAt: null, updatedById: actorId },
     });
     if (!changed.count) throw badRequest("Esta versão não está mais disponível. Atualize a página.", "content_missing");
     await tx.auditLog.create({ data: { actorId, action: isDraft ? "content.discard_draft" : "content.unpublish", entity: "DailyContent", entityId: `${input.date}:${input.kind}` } });
-  });
+  };
+  await (client ? run(client) : db.$transaction(run));
 }
 
 // ───────── Comunidade ─────────
