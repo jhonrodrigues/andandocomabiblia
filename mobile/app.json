@@ -27,7 +27,28 @@
           "imageWidth": 200,
           "backgroundColor": "#112532"
         }
-      ]
+      ],
+      "expo-video",
+      "@react-native-community/datetimepicker",
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "A câmera lê o QR de presença da EBD.",
+          "microphonePermission": false,
+          "recordAudioAndroid": false
+        }
+      ],
+      [
+        "expo-media-library",
+        {
+          "photosPermission": false,
+          "savePhotosPermission": "Salva a arte do versículo nas suas fotos.",
+          "granularPermissions": [
+            "photo"
+          ]
+        }
+      ],
+      "expo-notifications"
     ],
     "scheme": "andandocomabiblia",
     "platforms": [

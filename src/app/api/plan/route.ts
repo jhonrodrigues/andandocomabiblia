@@ -13,6 +13,8 @@ export const GET = route(async () => {
   const resolved = progress ? resolveReadingDay(progress.plan.days, today) : null;
   return json({
     user: { name: user.name },
+    today,
+    startDate: progress?.plan.startDate ?? null,
     durationDays: progress?.plan.durationDays ?? 365,
     stats: progress?.stats ?? { chaptersRead: 0, daysComplete: 0, streak: 0, bestStreak: 0 },
     current: resolved ? { date: resolved.day.date, isToday: resolved.isToday } : null,

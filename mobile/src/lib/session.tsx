@@ -1,6 +1,7 @@
 import * as SecureStore from "expo-secure-store";
 import { createContext, use, useEffect, useState, type ReactNode } from "react";
 import { api, setOnExpired, setToken } from "./api";
+import { setDeviceReminders } from "./reminders";
 
 const KEY = "acb_session";
 type Status = "loading" | "out" | "in";
@@ -30,7 +31,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   }, []);
 
   async function signIn(email: string, password: string) {
-    const { token } = await api<{ token: string }>("/api/auth/inpeace", { method: "POST", body: { email, password } });
+    const { token } = await api<{ token: string }>("/api/auth/inpeace", "POST", { email, password });
     await SecureStore.setItemAsync(KEY, token);
     setToken(token);
     setStatus("in");
@@ -38,8 +39,9 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 
   async function signOut() {
     // Só sai depois de o servidor revogar o token; sem rede, o erro aparece e a pessoa tenta de novo.
-    await api("/api/auth/logout", { method: "POST" });
+    await api("/api/auth/logout", "POST");
     await SecureStore.deleteItemAsync(KEY);
+    await setDeviceReminders(false).catch(() => undefined);
     setToken(null);
     setStatus("out");
   }

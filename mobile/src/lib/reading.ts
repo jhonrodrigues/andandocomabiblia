@@ -1,30 +1,83 @@
+import { addDays } from "./dates";
+
 export interface Chapter { bookId: number; chapter: number; reference: string; read: boolean }
 export interface Day { date: string; total: number; done: number; complete: boolean; title: string; chapters: Chapter[] }
 export interface Plan {
   user: { name: string };
+  today: string;
+  startDate: string | null;
   durationDays: number;
   stats: { chaptersRead: number; daysComplete: number; streak: number; bestStreak: number };
   current: { date: string; isToday: boolean } | null;
   days: Day[];
 }
+export interface Book { id: number; name: string; chapters: number }
 export interface Edition { code: string; name: string; isDefault: boolean }
+export interface Ref { bookId: number; chapter: number }
+export interface Position extends Ref { editionCode: string | null; planDate: string | null }
 
-const MONTHS = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
+/** Edição pedida, se ainda ativa; senão a próxima candidata, a padrão ou a primeira. */
+export const pickEdition = (editions: Edition[], ...wanted: (string | null | undefined)[]) =>
+  wanted.map((code) => editions.find((e) => e.code === code)).find(Boolean) ?? editions.find((e) => e.isDefault) ?? editions[0] ?? null;
 
-/** "3 de janeiro de 2027", a partir de YYYY-MM-DD e sem passar pelo fuso do aparelho. */
-export function longDate(date: string) {
-  const [y, m, d] = date.split("-").map(Number);
-  return `${d} de ${MONTHS[m - 1]} de ${y}`;
+export const currentDay = (plan: Plan) => plan.days.find((d) => d.date === plan.current?.date) ?? null;
+
+/** Dia do plano a que a leitura pertence. Sem data explícita, só quando o capítulo aparece em um único dia. */
+export function planDayFor(days: Day[], ref: Ref, opts: { date?: string; free?: boolean } = {}) {
+  if (opts.free) return null;
+  const matches = days.filter((d) => d.chapters.some((c) => c.bookId === ref.bookId && c.chapter === ref.chapter));
+  return (opts.date ? matches.find((d) => d.date === opts.date) : matches.length === 1 ? matches[0] : null) ?? null;
 }
 
-/** "janeiro de 2027", a partir de YYYY-MM. */
-export function monthTitle(month: string) {
-  const [y, m] = month.split("-").map(Number);
-  return `${MONTHS[m - 1]} de ${y}`;
+/** Capítulo vizinho, atravessando a fronteira entre livros. */
+export function neighbor(books: Book[], { bookId, chapter }: Ref, dir: -1 | 1): Ref | null {
+  const book = books.find((b) => b.id === bookId);
+  if (!book) return null;
+  const next = chapter + dir;
+  if (next >= 1 && next <= book.chapters) return { bookId, chapter: next };
+  const other = books.find((b) => b.id === bookId + dir);
+  return other ? { bookId: other.id, chapter: dir === 1 ? 1 : other.chapters } : null;
 }
 
-export const monthsOf = (days: Pick<Day, "date">[]) => [...new Set(days.map((d) => d.date.slice(0, 7)))];
+export function readerHref(o: Ref & { edition?: string | null; date?: string | null; free?: boolean; verse?: number | null }) {
+  const q = [o.edition && `ed=${encodeURIComponent(o.edition)}`, o.date && `dia=${o.date}`, o.free && "modo=livre", o.verse && `versiculo=${o.verse}`].filter(Boolean).join("&");
+  return `/biblia/ler/${o.bookId}/${o.chapter}${q ? `?${q}` : ""}`;
+}
 
-/** Edição preferida, se ainda ativa; senão a padrão; senão a primeira. */
-export const pickEdition = (editions: Edition[], preferred: string | null) =>
-  editions.find((e) => e.code === preferred) ?? editions.find((e) => e.isDefault) ?? editions[0] ?? null;
+/** [1,2,3,5] → "1-3,5" */
+export function formatVerseRanges(verses: number[]) {
+  const sorted = [...new Set(verses)].sort((a, b) => a - b);
+  const parts: string[] = [];
+  for (let i = 0; i < sorted.length; ) {
+    let j = i;
+    while (j + 1 < sorted.length && sorted[j + 1] === sorted[j] + 1) j++;
+    parts.push(j > i ? `${sorted[i]}-${sorted[j]}` : String(sorted[i]));
+    i = j + 1;
+  }
+  return parts.join(",");
+}
+
+/** Token de presença de um link (…/ebd/presenca/<token>) ou de um código colado. */
+export function extractCheckinToken(input: string) {
+  const text = input.trim();
+  return /\/ebd\/presenca\/([A-Za-z0-9_-]{16,64})(?:[/?#]|$)/.exec(text)?.[1] ?? (/^[A-Za-z0-9_-]{16,64}$/.test(text) ? text : null);
+}
+
+/** Próximos lembretes: dias do plano ainda não concluídos, no horário de Brasília. */
+export function upcomingReminders(days: Day[], time: string, now: Date, max: number) {
+  const until = addDays(now.toISOString().slice(0, 10), 120);
+  return days
+    .filter((d) => !d.complete && d.date <= until)
+    .map((d) => ({ at: new Date(`${d.date}T${time}:00-03:00`), date: d.date, title: d.title }))
+    .filter((r) => r.at > now)
+    .slice(0, max);
+}
+
+type Point = { dx: number; dy: number };
+
+/** Troca de capítulo: ignora rolagem vertical e toques curtos. */
+export const chapterSwipe = ({ dx, dy }: Point): -1 | 1 | null => (Math.abs(dx) < 70 || Math.abs(dx) < Math.abs(dy) * 1.5 ? null : dx < 0 ? 1 : -1);
+
+/** Troca de etapa do devocional: gesto vertical longo, ou curto e rápido (velocidade em px/ms). */
+export const stageSwipe = ({ dx, dy }: Point, velocity: number): -1 | 1 | null =>
+  Math.abs(dy) < Math.abs(dx) * 1.4 || (Math.abs(dy) < 70 && !(Math.abs(dy) >= 35 && Math.abs(velocity) > 0.45)) ? null : dy < 0 ? 1 : -1;

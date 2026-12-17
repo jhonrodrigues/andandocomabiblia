@@ -344,8 +344,13 @@ export async function listPublishedLessons(page: unknown) {
  * Link do leitor para uma referência: "Romanos 8.28" abre no versículo 28; "Romanos 8.1-17" no versículo 1;
  * "Romanos 8" no capítulo. Null se o livro/capítulo não for reconhecido.
  */
-export function verseHref(text: string | null): string | null {
+export function verseRef(text: string | null): { bookId: number; chapter: number; verse: number | null } | null {
   const m = text?.trim().match(/^(.+?\s+\d{1,3})(?:\s*[.:,]\s*(\d{1,3}).*)?$/);
   const ref = m ? parseChapterLine(m[1])?.[0] : null;
-  return ref ? readerHref({ ...ref, mode: "livre", verse: m?.[2] ? Number(m[2]) : null }) : null;
+  return ref ? { bookId: ref.bookId, chapter: ref.chapter, verse: m?.[2] ? Number(m[2]) : null } : null;
+}
+
+export function verseHref(text: string | null): string | null {
+  const ref = verseRef(text);
+  return ref ? readerHref({ ...ref, mode: "livre" }) : null;
 }

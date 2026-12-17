@@ -209,3 +209,6 @@ npm start
 - O login envia `X-ACB-Client: app` e recebe um token, guardado no Keychain/Keystore e enviado como `Authorization: Bearer`. Sessões do portal não aceitam Bearer.
 - O login exige `LAGOINHA_API_KEY` e `INPEACE_TRUST_REAL_IP=true` no servidor, como no site.
 - `EXPO_PUBLIC_*` vai embutido no app: não coloque segredos nessas variáveis.
+- As telas do membro em `mobile/src/app` usam os mesmos caminhos do site. Ao mudar uma tela do membro no site, mude também a do app; o portal existe só no site.
+- Publique o servidor antes do app: as telas dependem das rotas de leitura da API (`/api/daily`, `/api/ebd`, `/api/medals`, entre outras).
+- O lembrete diário é agendado no próprio aparelho (até 60 dias à frente, renovado a cada abertura). Avisos enviados pelo portal só chegam ao app quando houver Firebase e APNs. No Expo Go do Android, notificações não funcionam; use um build instalado.
