@@ -12,3 +12,4 @@ docs
 tests
 *.log
 tsconfig.tsbuildinfo
+mobile

@@ -1,0 +1,38 @@
+{
+  "expo": {
+    "name": "Andando com a Bíblia",
+    "slug": "andando-com-a-biblia",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "light",
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.lagoinhaalphaville.andandocomabiblia"
+    },
+    "android": {
+      "package": "com.lagoinhaalphaville.andandocomabiblia",
+      "adaptiveIcon": {
+        "backgroundColor": "#112532",
+        "foregroundImage": "./assets/adaptive.png"
+      }
+    },
+    "plugins": [
+      "expo-router",
+      "expo-secure-store",
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/adaptive.png",
+          "imageWidth": 200,
+          "backgroundColor": "#112532"
+        }
+      ]
+    ],
+    "scheme": "andandocomabiblia",
+    "platforms": [
+      "ios",
+      "android"
+    ]
+  }
+}

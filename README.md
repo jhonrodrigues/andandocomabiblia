@@ -193,3 +193,19 @@ não foi selecionado aparece como enviado, sem ser tratado como publicado.
 - A validação do QR com a câmera nativa e com dois celulares em rede real não foi feita (só fluxo web em navegador).
 
 **Medalhas:** trilhas em `src/modules/medals/catalog.ts`. Sequência só conta marcação no dia do plano ou no seguinte; medalha conquistada não é retirada.
+
+## App nativo (Android e iOS)
+
+O projeto Expo fica em `mobile/`, com `package.json` próprio. Ele não é um serviço hospedado: usa a API deste site, em `APP_URL`, e nunca acessa o banco diretamente.
+
+```bash
+cd mobile
+npm ci
+cp .env.example .env   # EXPO_PUBLIC_API_URL = mesmo host do APP_URL
+npm start
+```
+
+- O servidor só responde ao host configurado em `APP_URL`. No Android com o servidor local, use `adb reverse tcp:3010 tcp:3010` e mantenha `http://localhost:3010`. Em um iPhone físico, use um endereço HTTPS de homologação.
+- O login envia `X-ACB-Client: app` e recebe um token, guardado no Keychain/Keystore e enviado como `Authorization: Bearer`. Sessões do portal não aceitam Bearer.
+- O login exige `LAGOINHA_API_KEY` e `INPEACE_TRUST_REAL_IP=true` no servidor, como no site.
+- `EXPO_PUBLIC_*` vai embutido no app: não coloque segredos nessas variáveis.

@@ -5,7 +5,7 @@ import { hit, reset } from "@/lib/rate-limit";
 import { InpeaceRateLimitError, loginInpeace } from "@/integrations/inpeace";
 import { loginSchema } from "@/modules/accounts/service";
 import { provisionInpeaceUser } from "@/modules/accounts/inpeace";
-import { startSession } from "@/modules/accounts/session";
+import { createSession, startSession } from "@/modules/accounts/session";
 
 export const POST = route(async (req: NextRequest) => {
   const input = loginSchema.parse(await readJson(req, 4096));
@@ -25,6 +25,11 @@ export const POST = route(async (req: NextRequest) => {
   }
   const user = await provisionInpeaceUser(identity);
   await reset(limitKey);
+  const profile = { id: user.id, name: user.name, roles: user.roles };
+  if (req.headers.get("x-acb-client") === "app") {
+    const { token } = await createSession(user.id, req.headers.get("user-agent"));
+    return json({ user: profile, token });
+  }
   await startSession(user.id, req.headers.get("user-agent"));
-  return json({ user: { id: user.id, name: user.name, roles: user.roles } });
+  return json({ user: profile });
 });
