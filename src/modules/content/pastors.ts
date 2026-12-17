@@ -4,9 +4,10 @@ import { Prisma, type ContentKind, type PastorDayStatus, type Role } from "@pris
 import { db } from "@/lib/db";
 import { HttpError, badRequest, forbidden, notFound } from "@/lib/http";
 import { fromDateOnly, longDate, toDateOnly, todayInCampaignTz } from "@/lib/dates";
+import { campaignToday } from "@/lib/campaign";
 import { can } from "@/modules/accounts/permissions";
 import { notifyUsers } from "@/modules/ebd/lessons";
-import { deleteContentVersion, saveContent, type saveContentSchema } from "./service";
+import { assertDayComplete, publishDrafts, saveContent, type saveContentSchema } from "./service";
 
 type Actor = { id: string; roles: Role[] };
 
@@ -82,14 +83,6 @@ export async function savePastorContent(actor: Actor, input: Omit<z.infer<typeof
   });
 }
 
-export async function discardPastorDraft(actor: Actor, date: string, kind: ContentKind) {
-  await db.$transaction(async (tx) => {
-    await lockOwnDraft(tx, actor, date);
-    await assertNotScheduled(tx, date, kind);
-    await deleteContentVersion(actor.id, { date, kind, version: "draft" }, tx);
-  });
-}
-
 /** Vídeos são ligados à data: a equipe acessa todos; o pastor, só os dos próprios dias. */
 export async function assertVideoAccess(actor: Actor, date: string, { write = false } = {}) {
   if (can(actor.roles, "plan:manage")) return;
@@ -100,8 +93,21 @@ export async function assertVideoAccess(actor: Actor, date: string, { write = fa
 
 // ───────── Ciclo de vida ─────────
 
-// Só os textos de pastor: um rascunho da própria equipe na mesma data não é publicado pela aprovação.
-const pastorDrafts = (date: string) => ({ date: fromDateOnly(date), draftTitle: { not: null }, draftAuthorId: { not: null } });
+/** Desfaz a aprovação do que o membro ainda não viu: volta a ser rascunho. De hoje para trás, continua no ar. */
+async function withdrawDay(tx: Prisma.TransactionClient, date: string) {
+  await tx.dailyContent.updateMany({ where: { date: fromDateOnly(date), draftAuthorId: { not: null } }, data: { scheduledAt: null } });
+  if (date <= campaignToday()) return;
+  const rows = await tx.dailyContent.findMany({ where: { date: fromDateOnly(date), publishedTitle: { not: null } } });
+  for (const c of rows) {
+    await tx.dailyContent.update({
+      where: { id: c.id },
+      data: {
+        ...(c.draftTitle ? {} : { draftTitle: c.publishedTitle, draftBody: c.publishedBody, draftEdition: c.publishedEdition, draftImage: c.publishedImage, draftAuthorId: c.publishedAuthorId }),
+        publishedTitle: null, publishedBody: null, publishedEdition: null, publishedImage: null, publishedAuthorId: null, publishedAt: null,
+      },
+    });
+  }
+}
 
 export async function changeDay(actor: Actor, date: string, input: z.infer<typeof dayActionSchema>) {
   const byPastor = input.action === "submit" || input.action === "withdraw";
@@ -117,16 +123,17 @@ export async function changeDay(actor: Actor, date: string, input: z.infer<typeo
     };
     if (input.action === "submit") {
       await move(["DRAFT"], { status: "IN_REVIEW", submittedAt: new Date(), reviewNote: null });
-      if (!(await tx.dailyContent.count({ where: pastorDrafts(date) }))) throw badRequest("Salve ao menos um item antes de enviar.", "day_empty");
+      await assertDayComplete(tx, date);
     } else if (input.action === "withdraw") {
       await move(["IN_REVIEW"], { status: "DRAFT" });
     } else if (input.action === "approve") {
       await move(["IN_REVIEW"], { status: "APPROVED" }, { submittedAt: new Date(input.submittedAt) });
-      // Data já iniciada: promoteDue publica na próxima leitura.
-      await tx.dailyContent.updateMany({ where: { ...pastorDrafts(date), scheduledAt: null }, data: { scheduledAt: new Date(`${date}T00:00:00-03:00`), updatedById: actor.id } });
+      await assertDayComplete(tx, date);
+      // Publicar já: o membro só vê o conteúdo quando a data chega. Itens que a equipe agendou seguem o agendamento.
+      await publishDrafts({ date: day.date, scheduledAt: null }, new Date(), tx);
     } else {
       await move(["IN_REVIEW", "APPROVED"], { status: "DRAFT", reviewNote: input.note });
-      await tx.dailyContent.updateMany({ where: pastorDrafts(date), data: { scheduledAt: null } });
+      if (day.status === "APPROVED") await withdrawDay(tx, date);
     }
     await audit(tx, actor.id, input.action, date, input.action === "return" ? { note: input.note } : undefined);
   });

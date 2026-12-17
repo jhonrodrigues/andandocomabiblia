@@ -19,7 +19,7 @@ beforeAll(async () => {
   await db.videoAsset.create({ data: { id, date, createdById: randomUUID(), status: "READY", inputBytes: 10n } });
 });
 afterAll(async () => {
-  await db.dailyContent.deleteMany({ where: { date, kind: "VIDEO" } });
+  await db.dailyContent.deleteMany({ where: { publishedBody: `local:${id}` } });
   await db.videoAsset.deleteMany({ where: { id } });
   if (oldDir === undefined) delete process.env.VIDEO_STORAGE_DIR; else process.env.VIDEO_STORAGE_DIR = oldDir;
   await rm(dir, { recursive: true, force: true });
@@ -36,6 +36,11 @@ describe("stream de vídeo próprio", () => {
     const invalid = await streamVideo(id, "bytes=100-", true);
     expect(invalid.status).toBe(416);
     await db.dailyContent.create({ data: { date, kind: "VIDEO", publishedTitle: "Vídeo", publishedBody: `local:${id}`, publishedAt: new Date() } });
+    // Publicado para o futuro: o link direto ainda não abre para o membro.
+    await expect(streamVideo(id, null, false)).rejects.toMatchObject({ status: 404 });
+    const past = fromDateOnly("2001-09-09");
+    await db.videoAsset.update({ where: { id }, data: { date: past } });
+    await db.dailyContent.updateMany({ where: { date, kind: "VIDEO" }, data: { date: past } });
     const published = await streamVideo(id, null, false);
     expect(published.status).toBe(200);
     expect(await published.text()).toBe("0123456789");

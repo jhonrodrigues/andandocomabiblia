@@ -4,8 +4,8 @@ import { fromDateOnly, longDate, monthTitle, toDateOnly } from "@/lib/dates";
 import type { CalendarDay, CalendarItem } from "@/modules/content/service";
 
 const KINDS = [
-  { key: "VIDEO", label: "Vídeo", short: "VÍ" },
   { key: "VERSE", label: "Versículo", short: "VS" },
+  { key: "VIDEO", label: "Vídeo", short: "VÍ" },
   { key: "DEVOTIONAL", label: "Devocional", short: "DV" },
   { key: "PRAYER", label: "Oração", short: "OR" },
 ] as const;
@@ -65,11 +65,11 @@ export function ContentCalendar({ days, selected }: { days: CalendarDay[]; selec
         <span className="editorial-key">VÍ vídeo · VS versículo · DV devocional · OR oração</span>
       </div>
       <div className="editorial-selected" id="conteudo-do-dia">
-        <div className="editorial-selected-head"><div><span className="label">DATA SELECIONADA</span><h3>{longDate(selected)}</h3></div><span className="subtle">Selecione para editar</span></div>
+        <div className="editorial-selected-head"><div><span className="label">DATA SELECIONADA</span><h3>{longDate(selected)}</h3></div><Link className="btn primary" href={`/conteudo/${selected}`}>Preparar este dia</Link></div>
         <div className="editorial-selected-list">
           {KINDS.map((k) => {
             const item = active?.items[k.key];
-            return <Link key={k.key} href={`#editor-${k.key.toLowerCase()}`} className="editorial-selected-item">
+            return <Link key={k.key} href={`/conteudo/${selected}?etapa=${k.key}`} className="editorial-selected-item">
               <span><strong>{k.label}</strong><small>{item?.title || "Nenhum conteúdo cadastrado"}</small></span>
               <span className={`editorial-state ${item ? "has-content" : ""}`}>{state(item)}</span>
               <Icon name="next" />

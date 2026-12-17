@@ -7,6 +7,7 @@ import { fromDateOnly, isDateOnly, toDateOnly } from "@/lib/dates";
 import { whatsappInvite, youtubeId } from "./youtube";
 import { DEFAULT_COMMUNITY, getSetting, setSetting, type CommunitySetting } from "@/modules/settings";
 import { parseLocalVideoRef } from "@/modules/video/contracts";
+import { CONTENT_KINDS, CONTENT_LIMITS } from "./labels";
 import { normalizeVerseImage } from "./verse-image";
 
 export const saveContentSchema = z.object({
@@ -30,25 +31,25 @@ export interface PublishedContent {
   localVideoId?: string;
 }
 
-const LIMITS: Record<ContentKind, number> = { DEVOTIONAL: 5000, VIDEO: 400, VERSE: 220, PRAYER: 2000 };
-
 function validate(input: z.infer<typeof saveContentSchema>) {
-  if (input.body.length > LIMITS[input.kind]) throw badRequest(`Texto longo demais (máximo ${LIMITS[input.kind]} caracteres).`, "too_long");
+  if (input.body.length > CONTENT_LIMITS[input.kind]) throw badRequest(`Texto longo demais (máximo ${CONTENT_LIMITS[input.kind]} caracteres).`, "too_long");
   if (input.kind === "VIDEO" && !youtubeId(input.body) && !parseLocalVideoRef(input.body)) throw badRequest("Insira um link válido do YouTube ou envie um vídeo.", "invalid_video");
 }
 
 /** `authorId` é o pastor que escreveu; sem ele, a correção da equipe mantém o autor da versão em edição. */
 export async function saveContent(actorId: string, input: z.infer<typeof saveContentSchema>, authorId?: string, client: Prisma.TransactionClient = db) {
   validate(input);
-  const localId = input.kind === "VIDEO" ? parseLocalVideoRef(input.body) : null;
-  if (localId) {
-    const asset = await client.videoAsset.findFirst({ where: { id: localId, date: fromDateOnly(input.date), status: "READY" }, select: { id: true } });
-    if (!asset) throw badRequest("O vídeo ainda não está pronto ou pertence a outra data.", "video_not_ready");
-  }
   const date = fromDateOnly(input.date);
   const key = { date_kind: { date, kind: input.kind } };
   if (input.kind !== "VERSE" && input.image) throw badRequest("A imagem é permitida apenas para versículos.", "invalid_image");
-  const current = await client.dailyContent.findUnique({ where: key, select: { draftTitle: true, draftImage: true, publishedImage: true, draftAuthorId: true, publishedAuthorId: true } });
+  const current = await client.dailyContent.findUnique({ where: key, select: { draftTitle: true, draftImage: true, publishedImage: true, draftAuthorId: true, publishedAuthorId: true, scheduledAt: true } });
+  const localId = input.kind === "VIDEO" ? parseLocalVideoRef(input.body) : null;
+  if (localId) {
+    // Rascunho aceita vídeo ainda em preparo; o que vai ao ar (agora ou por agendamento) precisa estar pronto.
+    const statuses: VideoAssetStatus[] = input.intent === "draft" && !current?.scheduledAt ? ["QUEUED", "PROCESSING", "READY"] : ["READY"];
+    const asset = await client.videoAsset.findFirst({ where: { id: localId, date, status: { in: statuses } }, select: { id: true } });
+    if (!asset) throw badRequest("O vídeo ainda não está pronto ou pertence a outra data.", "video_not_ready");
+  }
   const author = authorId ?? (current?.draftTitle ? current.draftAuthorId : current?.publishedAuthorId) ?? null;
   const image = input.kind !== "VERSE" ? null : input.image === undefined
     ? (current?.draftTitle ? current.draftImage : current?.publishedImage) ?? null
@@ -66,21 +67,47 @@ export async function saveContent(actorId: string, input: z.infer<typeof saveCon
       update: { publishedTitle: input.title, publishedBody: input.body, publishedEdition: input.edition || null, publishedImage: image, publishedAuthorId: author, publishedAt: now, draftTitle: null, draftBody: null, draftEdition: null, draftImage: null, draftAuthorId: null, scheduledAt: null, updatedById: actorId },
     });
   } else {
-    const scheduledAt = input.intent === "schedule" ? new Date(input.scheduledAt!) : null;
+    // Salvar rascunho não cancela um agendamento existente: o salvamento é automático.
+    const scheduledAt = input.intent === "schedule" ? new Date(input.scheduledAt!) : undefined;
     await client.dailyContent.upsert({ where: key, create: { date, kind: input.kind, ...draft, scheduledAt }, update: { ...draft, scheduledAt } });
   }
   await client.auditLog.create({ data: { actorId, action: `content.${input.intent}`, entity: "DailyContent", entityId: `${input.date}:${input.kind}` } });
 }
 
-/** Publica rascunhos agendados cujo horário já passou. Idempotente. */
-export async function promoteDue(now = new Date()) {
-  const due = await db.dailyContent.findMany({ where: { scheduledAt: { lte: now }, draftTitle: { not: null } } });
+/** Copia os rascunhos selecionados para a versão publicada. Idempotente: cada linha só muda se ainda atender ao filtro. */
+export async function publishDrafts(where: Prisma.DailyContentWhereInput, now = new Date(), client: Prisma.TransactionClient = db) {
+  const due = await client.dailyContent.findMany({ where: { ...where, draftTitle: { not: null } } });
   for (const c of due) {
-    await db.dailyContent.updateMany({
-      where: { id: c.id, scheduledAt: { lte: now } },
+    await client.dailyContent.updateMany({
+      where: { ...where, id: c.id },
       data: { publishedTitle: c.draftTitle, publishedBody: c.draftBody, publishedEdition: c.draftEdition, publishedImage: c.draftImage, publishedAuthorId: c.draftAuthorId, publishedAt: now, draftTitle: null, draftBody: null, draftEdition: null, draftImage: null, draftAuthorId: null, scheduledAt: null },
     });
   }
+}
+
+/** Publica rascunhos agendados cujo horário já passou. */
+export const promoteDue = (now = new Date()) => publishDrafts({ scheduledAt: { lte: now } }, now);
+
+/** Um dia só sai completo: versículo, vídeo pronto, devocional e oração. */
+export async function assertDayComplete(client: Prisma.TransactionClient, date: string, { allowCorrection = false } = {}) {
+  const rows = await client.dailyContent.findMany({ where: { date: fromDateOnly(date) }, select: { kind: true, draftTitle: true, draftBody: true, publishedTitle: true, publishedBody: true } });
+  const filled = rows.filter((r) => r.draftTitle || r.publishedTitle);
+  const video = filled.find((r) => r.kind === "VIDEO");
+  const localId = video ? parseLocalVideoRef((video.draftTitle ? video.draftBody : video.publishedBody) ?? "") : null;
+  if (localId && !(await client.videoAsset.count({ where: { id: localId, status: "READY" } }))) {
+    throw badRequest("O vídeo ainda está sendo preparado. Aguarde ficar pronto.", "video_not_ready");
+  }
+  // Dia que já estava no ar incompleto (antes desta regra) ainda pode ser corrigido pela equipe.
+  if (allowCorrection && rows.some((r) => r.publishedTitle)) return;
+  if (filled.length < CONTENT_KINDS.length) throw badRequest("Complete versículo, vídeo, devocional e oração antes de continuar.", "day_incomplete");
+}
+
+export async function publishDay(actorId: string, date: string) {
+  await db.$transaction(async (tx) => {
+    await assertDayComplete(tx, date, { allowCorrection: true });
+    await publishDrafts({ date: fromDateOnly(date) }, new Date(), tx);
+    await tx.auditLog.create({ data: { actorId, action: "content.publish_day", entity: "DailyContent", entityId: date } });
+  });
 }
 
 export async function getPublished(date: string, kind: ContentKind): Promise<PublishedContent | null> {
@@ -165,9 +192,9 @@ export const deleteContentSchema = z.object({
 });
 
 /** Remove apenas a versão escolhida; arquivos de vídeo ficam preservados no volume. */
-export async function deleteContentVersion(actorId: string, input: z.infer<typeof deleteContentSchema>, client?: Prisma.TransactionClient) {
+export async function deleteContentVersion(actorId: string, input: z.infer<typeof deleteContentSchema>) {
   const isDraft = input.version === "draft";
-  const run = async (tx: Prisma.TransactionClient) => {
+  await db.$transaction(async (tx) => {
     const changed = await tx.dailyContent.updateMany({
       where: { date: fromDateOnly(input.date), kind: input.kind, ...(isDraft ? { draftTitle: { not: null } } : { publishedAt: { not: null } }) },
       data: isDraft
@@ -176,8 +203,7 @@ export async function deleteContentVersion(actorId: string, input: z.infer<typeo
     });
     if (!changed.count) throw badRequest("Esta versão não está mais disponível. Atualize a página.", "content_missing");
     await tx.auditLog.create({ data: { actorId, action: isDraft ? "content.discard_draft" : "content.unpublish", entity: "DailyContent", entityId: `${input.date}:${input.kind}` } });
-  };
-  await (client ? run(client) : db.$transaction(run));
+  });
 }
 
 // ───────── Comunidade ─────────

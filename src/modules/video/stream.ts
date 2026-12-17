@@ -2,6 +2,8 @@ import "server-only";
 import { createReadStream } from "node:fs";
 import { stat } from "node:fs/promises";
 import { db } from "@/lib/db";
+import { campaignToday } from "@/lib/campaign";
+import { toDateOnly } from "@/lib/dates";
 import { notFound } from "@/lib/http";
 import { parseByteRange } from "./contracts";
 import { videoPaths } from "./storage";
@@ -11,6 +13,8 @@ export async function streamVideo(id: string, rangeHeader: string | null, adminP
   const asset = await db.videoAsset.findUnique({ where: { id } });
   if (!asset || asset.status !== "READY") throw notFound("Vídeo");
   if (!adminPreview) {
+    // Publicado para o futuro ainda não existe para o membro, nem pelo link direto.
+    if (toDateOnly(asset.date) > campaignToday()) throw notFound("Vídeo");
     const published = await db.dailyContent.findFirst({ where: { kind: "VIDEO", date: asset.date, publishedBody: `local:${id}`, publishedAt: { not: null } }, select: { id: true } });
     if (!published) throw notFound("Vídeo");
   }

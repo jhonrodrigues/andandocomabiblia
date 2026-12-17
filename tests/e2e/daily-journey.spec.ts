@@ -23,13 +23,14 @@ test("jornada diária exibe somente conteúdos publicados e navega entre eles @m
       expect(response.ok()).toBeTruthy();
     }
     const editor = await admin.newPage();
-    await editor.goto(`/conteudo?data=${today}`);
-    const verseEditor = editor.getByRole("region", { name: "Versículo do dia", exact: true });
+    await editor.goto(`/conteudo/${today}?etapa=VERSE`);
     const png = await sharp({ create: { width: 20, height: 30, channels: 3, background: "#42645e" } }).png().toBuffer();
-    await verseEditor.getByLabel("Imagem de fundo (opcional)").setInputFiles({ name: "fundo.png", mimeType: "image/png", buffer: png });
-    await expect(verseEditor.getByRole("button", { name: "Remover imagem" })).toBeVisible();
-    await verseEditor.getByRole("button", { name: "Publicar", exact: true }).click();
-    await expect(editor.getByText("Conteúdo publicado.")).toBeVisible();
+    await editor.locator('input[type="file"]').setInputFiles({ name: "fundo.png", mimeType: "image/png", buffer: png });
+    await expect(editor.getByRole("button", { name: "Remover imagem" })).toBeVisible();
+    await editor.getByRole("button", { name: /Revisão/ }).click();
+    await expect(editor.getByText("Salvo", { exact: true })).toBeVisible();
+    await editor.getByRole("button", { name: "Publicar", exact: true }).click();
+    await expect(editor.getByText("Já aparece para os membros.")).toBeVisible();
     const page = await member.newPage();
     await page.goto("/");
     await expect(page.getByRole("link", { name: /O Senhor é o meu pastor/ })).toBeVisible();

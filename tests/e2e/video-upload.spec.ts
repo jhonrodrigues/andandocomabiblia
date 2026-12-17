@@ -59,24 +59,20 @@ test("upload e reprodução reais de vídeo próprio @mobile", async ({ browser 
     expect(await db.videoAsset.count({ where: { date: fromDateOnly(date) } })).toBe(0);
     actorId = await videoAdmin(admin);
     const page = await admin.newPage();
-    await page.goto(`/conteudo?data=${date}`);
-    await page.locator("#daily-video").getByLabel("Título").fill("Vídeo próprio de teste");
-    await page.getByLabel("Enviar vídeo do servidor").setInputFiles("/tmp/opencode/video-sample.mp4");
+    await page.goto(`/conteudo/${date}?etapa=VIDEO`);
+    await page.getByLabel("Título do vídeo").fill("Vídeo próprio de teste");
     const response = page.waitForResponse((r) => r.url().includes("/api/admin/video/upload") && r.request().method() === "POST");
-    await page.getByRole("button", { name: "Enviar vídeo", exact: true }).click();
+    await page.locator('input[type="file"]').setInputFiles("/tmp/opencode/video-sample.mp4");
     const upload = await response;
     expect(upload.status()).toBe(202);
     id = (await (await admin.request.get(`/api/admin/video?date=${date}`)).json()).asset.id;
-    await expect(page.getByText("Vídeo convertido e pronto para prévia.")).toBeVisible({ timeout: 60_000 });
+    await expect(page.getByText("Vídeo pronto")).toBeVisible({ timeout: 60_000 });
     await expect(page.locator(`video[src='/api/admin/video/${id}/preview']`)).toBeVisible();
-    await page.getByRole("button", { name: "Usar este vídeo" }).click();
-    await page.locator("#daily-video").getByRole("button", { name: "Salvar rascunho" }).click();
-    await expect(page.getByText("Rascunho salvo.")).toBeVisible();
+    await expect(page.getByText("Salvo", { exact: true })).toBeVisible();
     await loginApi(member, "member");
     expect((await member.request.get(`/api/video/${id}`)).status()).toBe(404);
-    await expect(page.getByRole("region", { name: "Vídeo do dia", exact: true }).locator(".badge")).toHaveText("Rascunho");
-    await page.locator("#daily-video").getByRole("button", { name: "Publicar" }).click();
-    await expect(page.getByText("Conteúdo publicado.")).toBeVisible();
+    const publish = await admin.request.put("/api/admin/content", { data: { date, kind: "VIDEO", title: "Vídeo próprio de teste", body: `local:${id}`, intent: "publish" }, headers: { origin: adminBaseURL } });
+    expect(publish.status()).toBe(200);
     const partial = await member.request.get(`/api/video/${id}`, { headers: { range: "bytes=0-15" } });
     expect(partial.status()).toBe(206);
     expect(partial.headers()["content-type"]).toBe("video/mp4");
@@ -113,24 +109,25 @@ test("painel mostra falha de arquivo inválido e mantém opção de tentar novam
   try {
     actorId = await videoAdmin(ctx);
     const page = await ctx.newPage();
-    await page.goto(`/conteudo?data=${date}`);
-    await page.getByLabel("Enviar vídeo do servidor").setInputFiles({ name: "teste.mp4", mimeType: "video/mp4", buffer: Buffer.from("não é um vídeo") });
+    await page.goto(`/conteudo/${date}?etapa=VIDEO`);
+    await page.getByLabel("Título do vídeo").fill("Vídeo inválido");
     const response = page.waitForResponse((r) => r.url().includes("/api/admin/video/upload") && r.request().method() === "POST");
-    await page.getByRole("button", { name: "Enviar vídeo", exact: true }).click();
+    await page.locator('input[type="file"]').setInputFiles({ name: "teste.mp4", mimeType: "video/mp4", buffer: Buffer.from("não é um vídeo") });
     const uploaded = await response;
     expect(uploaded.status()).toBe(202);
     id = (await uploaded.json()).id;
-    await expect(page.getByRole("alert").filter({ hasText: "vídeo" })).toBeVisible({ timeout: 30_000 });
-    await expect(page.getByRole("button", { name: "Enviar vídeo", exact: true })).toBeEnabled();
+    await expect(page.locator('.studio-status[data-tone="error"]')).toContainText("vídeo", { timeout: 30_000 });
+    await expect(page.getByRole("button", { name: "Continuar" })).toBeDisabled();
+    await expect(page.locator('input[type="file"]')).toBeEnabled();
     expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
     if (process.env.VIDEO_UPLOAD_SCREENSHOTS === "1") {
       for (const [name, viewport] of [["mobile", { width: 390, height: 844 }], ["desktop", { width: 1440, height: 900 }]] as const) {
         await page.setViewportSize(viewport);
-        await page.getByRole("region", { name: "Vídeo do dia" }).scrollIntoViewIfNeeded();
         await page.screenshot({ path: `/tmp/jb-browser-qa/video-upload-${name}.png` });
       }
     }
   } finally {
+    await db.dailyContent.deleteMany({ where: { date: fromDateOnly(date) } });
     if (id) await db.videoAsset.deleteMany({ where: { id } });
     if (actorId) await db.user.deleteMany({ where: { id: actorId } });
     await ctx.close();

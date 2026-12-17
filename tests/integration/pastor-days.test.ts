@@ -3,8 +3,8 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { Role } from "@prisma/client";
 import { db } from "@/lib/db";
 import { addDays, fromDateOnly, todayInCampaignTz } from "@/lib/dates";
-import { assertVideoAccess, assignPastor, changeDay, discardPastorDraft, getPastorDay, listMyDays, savePastorContent } from "@/modules/content/pastors";
-import { getAdminEntries, getPublished, saveContent } from "@/modules/content/service";
+import { assertVideoAccess, assignPastor, changeDay, getPastorDay, listMyDays, savePastorContent } from "@/modules/content/pastors";
+import { getAdminEntries, getPublished, publishDay, saveContent } from "@/modules/content/service";
 
 const TAG = `itest-pastor-${Date.now()}`;
 const BASE = "2104-03-01";
@@ -18,8 +18,13 @@ async function user(suffix: string, roles: Role[]): Promise<A> {
 }
 const write = (actor: A, date: string, title = "Graça", kind: "DEVOTIONAL" | "PRAYER" = "DEVOTIONAL") => savePastorContent(actor, { date, kind, title, body: "Texto" });
 const approve = async (date: string) => changeDay(team, date, { action: "approve", submittedAt: (await getPastorDay(date))!.submittedAt! });
-/** Chega a hora do agendamento, só para as linhas desta data (o banco local pode ter outras agendadas). */
-const arrive = (date: string) => db.dailyContent.updateMany({ where: { date: fromDateOnly(date), scheduledAt: { equals: new Date(`${date}T03:00:00Z`) } }, data: { scheduledAt: new Date(Date.now() - 1000) } });
+/** Preenche os quatro itens como o pastor. */
+async function writeAll(actor: A, date: string) {
+  await write(actor, date);
+  await write(actor, date, "Oração", "PRAYER");
+  await savePastorContent(actor, { date, kind: "VERSE", title: "Salmos 23:1", body: "O Senhor é o meu pastor." });
+  await savePastorContent(actor, { date, kind: "VIDEO", title: "Vídeo", body: "https://youtu.be/M7lc1UVf-VE" });
+}
 const status = (s: number) => ({ status: s });
 
 beforeAll(async () => {
@@ -51,40 +56,54 @@ describe("escala de pastores", () => {
   });
 });
 
+describe("publicação do dia pela equipe", () => {
+  it("dia novo só sai completo; dia já no ar aceita correção", async () => {
+    const d = day(10);
+    const put = (kind: "VERSE" | "VIDEO" | "DEVOTIONAL" | "PRAYER", title: string, body = "Texto") => saveContent(team.id, { date: d, kind, title, body, intent: "draft" });
+    await put("VERSE", "Salmos 1");
+    await expect(publishDay(team.id, d)).rejects.toMatchObject({ code: "day_incomplete" });
+    await put("VIDEO", "Vídeo", "https://youtu.be/M7lc1UVf-VE");
+    await put("DEVOTIONAL", "Texto");
+    await put("PRAYER", "Oração");
+    await publishDay(team.id, d);
+    expect(await getPublished(d, "PRAYER")).toMatchObject({ title: "Oração", author: null });
+    await db.dailyContent.deleteMany({ where: { date: fromDateOnly(d), kind: "PRAYER" } });
+    await put("VERSE", "Salmos 2");
+    await publishDay(team.id, d);
+    expect(await getPublished(d, "VERSE")).toMatchObject({ title: "Salmos 2" });
+  });
+});
+
 describe("aprovação", () => {
   it("pastor escreve só o próprio dia e nada sai sem aprovação", async () => {
     const d = day(1);
     await assignPastor(team, d, pastor.id);
     await expect(write(other, d)).rejects.toMatchObject(status(404));
     await expect(write(member, d)).rejects.toMatchObject(status(403));
-    await expect(changeDay(pastor, d, { action: "submit" })).rejects.toMatchObject({ code: "day_empty" });
+    await expect(changeDay(pastor, d, { action: "submit" })).rejects.toMatchObject({ code: "day_incomplete" });
     expect((await getPastorDay(d))?.status).toBe("DRAFT");
 
     await write(pastor, d);
+    await expect(changeDay(pastor, d, { action: "submit" })).rejects.toMatchObject({ code: "day_incomplete" });
+    await writeAll(pastor, d);
     await changeDay(pastor, d, { action: "submit" });
     await expect(write(pastor, d, "Mudou")).rejects.toMatchObject(status(409));
-    await expect(discardPastorDraft(pastor, d, "DEVOTIONAL")).rejects.toMatchObject(status(409));
     await expect(assignPastor(team, d, other.id)).rejects.toMatchObject(status(409));
     await expect(assignPastor(team, d, null)).rejects.toMatchObject(status(409));
     const submittedAt = (await getPastorDay(d))!.submittedAt!;
     await expect(changeDay(pastor, d, { action: "approve", submittedAt })).rejects.toMatchObject(status(403));
-    expect((await getAdminEntries(d)).DEVOTIONAL.scheduledAt).toBeNull();
     expect(await getPublished(d, "DEVOTIONAL")).toBeNull();
 
     await approve(d);
-    const [row] = await db.dailyContent.findMany({ where: { date: fromDateOnly(d) } });
-    expect(row.scheduledAt?.toISOString()).toBe(`${d}T03:00:00.000Z`);
-    expect(await getPublished(d, "DEVOTIONAL")).toBeNull();
-    await arrive(d);
     expect(await getPublished(d, "DEVOTIONAL")).toMatchObject({ title: "Graça", author: `${TAG} pastor` });
     await expect(write(pastor, d)).rejects.toMatchObject(status(409));
-    expect((await listMyDays(pastor)).next.find((r) => r.date === d)).toMatchObject({ status: "APPROVED", kinds: ["DEVOTIONAL"] });
+    expect((await listMyDays(pastor)).next.find((r) => r.date === d)).toMatchObject({ status: "APPROVED" });
   });
 
   it("aprovação de um envio antigo não vale para o reenvio", async () => {
     const d = day(2);
     await assignPastor(team, d, pastor.id);
-    await write(pastor, d);
+    await writeAll(pastor, d);
     await changeDay(pastor, d, { action: "submit" });
     const submittedAt = (await getPastorDay(d))!.submittedAt!;
     await changeDay(pastor, d, { action: "withdraw" });
@@ -93,22 +112,24 @@ describe("aprovação", () => {
     await expect(changeDay(team, d, { action: "approve", submittedAt })).rejects.toMatchObject({ code: "day_status" });
   });
 
-  it("devolver cancela o agendamento e libera a edição", async () => {
+  it("devolver um dia futuro tira tudo da programação e libera a edição", async () => {
     const d = day(3);
     await assignPastor(team, d, pastor.id);
-    await write(pastor, d);
+    await writeAll(pastor, d);
     await changeDay(pastor, d, { action: "submit" });
     await approve(d);
+    expect((await getAdminEntries(d)).DEVOTIONAL.status).toBe("Publicado");
     await changeDay(team, d, { action: "return", note: "Rever a referência" });
-    expect((await getAdminEntries(d)).DEVOTIONAL).toMatchObject({ status: "Rascunho", scheduledAt: null });
+    expect((await getAdminEntries(d)).DEVOTIONAL).toMatchObject({ status: "Rascunho", title: "Graça", hasPublished: false });
+    expect(await getPublished(d, "VERSE")).toBeNull();
     expect(await getPastorDay(d)).toMatchObject({ status: "DRAFT", reviewNote: "Rever a referência" });
     await write(pastor, d, "Corrigido");
   });
 
-  it("não publica nem altera o que é da equipe, e a correção da equipe mantém o autor", async () => {
+  it("respeita o agendamento da equipe, e a correção da equipe mantém o autor", async () => {
     const d = day(4);
     await assignPastor(team, d, pastor.id);
-    await write(pastor, d);
+    await writeAll(pastor, d);
     await saveContent(team.id, { date: d, kind: "DEVOTIONAL", title: "Graça!", body: "Texto", intent: "draft" });
     await saveContent(team.id, { date: d, kind: "PRAYER", title: "Equipe", body: "Texto", intent: "draft" });
     await saveContent(team.id, { date: d, kind: "VERSE", title: "Salmos", body: "Texto", intent: "schedule", scheduledAt: `${d}T12:00:00.000Z` });
@@ -116,9 +137,11 @@ describe("aprovação", () => {
     await changeDay(pastor, d, { action: "submit" });
     await approve(d);
     const entries = await getAdminEntries(d);
-    expect(entries.PRAYER.status).toBe("Rascunho");
     expect(entries.VERSE.scheduledAt).toBe(`${d}T12:00:00.000Z`);
-    await arrive(d);
+    expect(await getPublished(d, "VERSE")).toBeNull();
+    // Salvamento automático da equipe não derruba o agendamento.
+    await saveContent(team.id, { date: d, kind: "VERSE", title: "Salmos 1", body: "Texto", intent: "draft" });
+    expect((await getAdminEntries(d)).VERSE).toMatchObject({ title: "Salmos 1", scheduledAt: `${d}T12:00:00.000Z` });
     expect(await getPublished(d, "DEVOTIONAL")).toMatchObject({ title: "Graça!", author: `${TAG} pastor` });
   });
 
@@ -126,12 +149,16 @@ describe("aprovação", () => {
     const d = day(5);
     await assignPastor(team, d, pastor.id);
     const id = randomUUID();
-    await db.videoAsset.create({ data: { id, date: fromDateOnly(d), createdById: pastor.id, status: "READY", inputBytes: 1n } });
+    await db.videoAsset.create({ data: { id, date: fromDateOnly(d), createdById: pastor.id, status: "PROCESSING", inputBytes: 1n } });
+    await writeAll(pastor, d);
     await savePastorContent(pastor, { date: d, kind: "VIDEO", title: "Vídeo", body: `local:${id}` });
     await assertVideoAccess(pastor, d, { write: true });
     await assertVideoAccess(team, d, { write: true });
     await expect(assertVideoAccess(other, d)).rejects.toMatchObject(status(403));
     await expect(assertVideoAccess(member, d)).rejects.toMatchObject(status(403));
+    // Vídeo em preparo cabe no rascunho, mas segura o envio.
+    await expect(changeDay(pastor, d, { action: "submit" })).rejects.toMatchObject({ code: "video_not_ready" });
+    await db.videoAsset.update({ where: { id }, data: { status: "READY" } });
     await changeDay(pastor, d, { action: "submit" });
     await assertVideoAccess(pastor, d);
     await expect(assertVideoAccess(pastor, d, { write: true })).rejects.toMatchObject(status(403));

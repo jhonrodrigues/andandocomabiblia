@@ -4,8 +4,8 @@ import { isDateOnly } from "@/lib/dates";
 import { HttpError, json, readJson, route } from "@/lib/http";
 import { hit } from "@/lib/rate-limit";
 import { requireApiCapability } from "@/modules/accounts/guards";
-import { discardPastorDraft, savePastorContent } from "@/modules/content/pastors";
-import { deleteContentSchema, saveContentSchema } from "@/modules/content/service";
+import { savePastorContent } from "@/modules/content/pastors";
+import { saveContentSchema } from "@/modules/content/service";
 
 type Ctx = { params: Promise<{ date: string }> };
 const dateParam = z.string().refine(isDateOnly);
@@ -20,12 +20,5 @@ export const PUT = route<Ctx>(async (req: NextRequest, { params }) => {
     throw new HttpError(429, "image_rate_limit", "Muitos envios de imagem. Tente novamente mais tarde.");
   }
   await savePastorContent(actor, { ...input, date });
-  return json({ ok: true });
-});
-
-export const DELETE = route<Ctx>(async (req: NextRequest, { params }) => {
-  const actor = await requireApiCapability("content:write");
-  const { kind } = deleteContentSchema.pick({ kind: true }).parse(await readJson(req));
-  await discardPastorDraft(actor, dateParam.parse((await params).date), kind);
   return json({ ok: true });
 });

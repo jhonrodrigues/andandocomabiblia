@@ -92,16 +92,28 @@ test("conteúdo diário: admin publica devocional, vídeo e versículo; membro v
   const adminCtx = await browser.newContext({ baseURL: adminBaseURL });
   const admin = await adminCtx.newPage();
   await loginAdminUi(admin, "admin");
-  await admin.goto("/admin/conteudo?data=2027-01-03");
+  await admin.goto("/conteudo/2027-01-03");
+  const next = admin.getByRole("button", { name: "Continuar" });
+  await admin.getByLabel("Versão").selectOption("NVI");
+  await admin.getByRole("button", { name: "Ajustar o texto" }).click();
+  await admin.getByLabel("Referência").fill("Salmos 119:105");
+  await admin.getByLabel("Texto do versículo").fill("Lâmpada para os meus pés é tua palavra, e luz para o meu caminho.");
+  await next.click();
 
-  const dev = admin.locator("#daily-devotional");
-  await dev.getByLabel("Título").fill("Caminhar com Deus");
-  await dev.getByLabel("Reflexão do dia").fill("Primeiro parágrafo.\n\nSegundo parágrafo.");
-  await dev.getByRole("button", { name: "Salvar rascunho" }).click();
-  await expect(admin.getByText("Rascunho salvo.")).toBeVisible();
-  await expect(admin.getByRole("region", { name: "Devocional", exact: true }).locator(".badge")).toHaveText("Rascunho");
-  await dev.getByRole("button", { name: "Prévia" }).click();
-  await expect(admin.getByRole("region", { name: /Prévia de Devocional/ })).toContainText("Caminhar com Deus");
+  await admin.getByLabel("Título do vídeo").fill("Vídeo de teste");
+  await admin.getByRole("button", { name: "Usar um link do YouTube" }).click();
+  await admin.getByLabel("Link do YouTube").fill("https://evil.example/x");
+  await expect(admin.getByRole("alert").filter({ hasText: "link válido do YouTube" })).toBeVisible();
+  await expect(next).toBeDisabled();
+  await admin.getByLabel("Link do YouTube").fill("https://www.youtube.com/watch?v=M7lc1UVf-VE");
+  await next.click();
+
+  await admin.getByLabel("Título da reflexão").fill("Caminhar com Deus");
+  await admin.getByLabel("Texto da reflexão").fill("Primeiro parágrafo.\n\nSegundo parágrafo.");
+  await next.click();
+  await admin.getByLabel("Título da oração").fill("Oração do caminho");
+  await admin.getByLabel("Texto da oração").fill("Senhor, guia os meus passos.");
+  await expect(admin.getByText("Salvo", { exact: true })).toBeVisible();
 
   // Membro ainda não vê o rascunho.
   const memberCtx = await browser.newContext();
@@ -110,24 +122,9 @@ test("conteúdo diário: admin publica devocional, vídeo e versículo; membro v
   await member.goto("/devocional");
   await expect(member.getByText("ainda não foi publicado")).toBeVisible();
 
-  await admin.locator("#daily-devotional").getByRole("button", { name: "Publicar" }).click();
-  await expect(admin.getByText("Conteúdo publicado.")).toBeVisible();
-
-  const video = admin.locator("#daily-video");
-  await video.getByLabel("Título").fill("Vídeo de teste");
-  await video.getByLabel("Link do YouTube").fill("https://evil.example/x");
-  await video.getByRole("button", { name: "Publicar" }).click();
-  await expect(admin.getByRole("alert").filter({ hasText: "link válido do YouTube" })).toBeVisible();
-  await video.getByLabel("Link do YouTube").fill("https://www.youtube.com/watch?v=M7lc1UVf-VE");
-  await video.getByRole("button", { name: "Publicar" }).click();
-  await expect(admin.getByText("Conteúdo publicado.")).toBeVisible();
-
-  const verse = admin.locator("#daily-verse");
-  await verse.getByLabel("Referência bíblica").fill("Salmos 119:105");
-  await verse.getByLabel("Texto do versículo").fill("Lâmpada para os meus pés é tua palavra, e luz para o meu caminho.");
-  await verse.getByLabel("Edição do texto").selectOption("NVI");
-  await verse.getByRole("button", { name: "Publicar" }).click();
-  await expect(admin.getByText("Conteúdo publicado.")).toBeVisible();
+  await admin.getByRole("button", { name: "Revisar" }).click();
+  await admin.getByRole("button", { name: "Publicar" }).click();
+  await expect(admin.getByRole("heading", { name: "Publicado" })).toBeVisible();
 
   await member.goto("/devocional");
   await expect(member.getByRole("heading", { name: "Caminhar com Deus" })).toBeVisible();

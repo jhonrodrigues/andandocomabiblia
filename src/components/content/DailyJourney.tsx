@@ -7,11 +7,25 @@ import { VideoPlayer, type VideoSocial } from "@/components/ui/VideoPlayer";
 import { dailyJourneyKinds } from "@/modules/content/daily-journey";
 
 type TextContent = { title: string; body: string; edition: string | null; author?: string | null; image?: string | null };
-type VideoContent = { title: string; source: { kind: "youtube" | "local"; id: string }; social: VideoSocial };
+type VideoContent = { title: string; source: { kind: "youtube" | "local"; id: string }; social?: VideoSocial };
 const names = { verse: "Versículo", video: "Vídeo", devotional: "Reflexão", prayer: "Oração" } as const;
 
-export function DailyJourney({ verse, video, devotional, prayer, date, dateLabel }: {
+function PreviewVideo({ video, active }: { video: VideoContent; active: boolean }) {
+  if (!active) return <div className="daily-video-placeholder" />;
+  return (
+    <div className="daily-preview-video">
+      {video.source.kind === "local"
+        ? <video controls playsInline preload="metadata" aria-label={video.title} src={`/api/admin/video/${video.source.id}/preview`} />
+        : <iframe title={video.title} src={`https://www.youtube-nocookie.com/embed/${video.source.id}`} allowFullScreen referrerPolicy="strict-origin-when-cross-origin" />}
+      <h1>{video.title}</h1>
+    </div>
+  );
+}
+
+export function DailyJourney({ verse, video, devotional, prayer, date, dateLabel, onClosePreview }: {
   verse: TextContent | null; video: VideoContent | null; devotional: TextContent | null; prayer: TextContent | null; date: string; dateLabel: string;
+  /** Prévia no portal: mesma tela, sem registrar conclusão nem interações. */
+  onClosePreview?: () => void;
 }) {
   const kinds = dailyJourneyKinds({ verse: !!verse, video: !!video, devotional: !!devotional, prayer: !!prayer });
   const [index, setIndex] = useState(0);
@@ -33,6 +47,7 @@ export function DailyJourney({ verse, video, devotional, prayer, date, dateLabel
   useEffect(() => { if (done) doneTitle.current?.focus({ preventScroll: true }); }, [done]);
 
   async function finish() {
+    if (onClosePreview) return onClosePreview();
     if (sending.current) return;
     sending.current = true;
     setBusy(true);
@@ -99,11 +114,11 @@ export function DailyJourney({ verse, video, devotional, prayer, date, dateLabel
               <h1 className="daily-label">Versículo do dia</h1>
               <blockquote>“{verse.body}”</blockquote>
               <p className="daily-reference">{verse.title}{verse.edition ? ` · ${verse.edition}` : ""}</p>
-              <Link className="daily-share" href="/versiculo">Criar imagem para compartilhar</Link>
+              {onClosePreview ? null : <Link className="daily-share" href="/versiculo">Criar imagem para compartilhar</Link>}
             </div>
           </div>
         ) : stage === "video" && video ? (
-          video.source.kind === "local" || (!done && i === index) ? <VideoPlayer source={video.source} title={video.title} date={dateLabel} dateIso={date} social={video.social} embedded active={!done && i === index} /> : <div className="daily-video-placeholder" />
+          !video.social ? <PreviewVideo video={video} active={i === index} /> : video.source.kind === "local" || (!done && i === index) ? <VideoPlayer source={video.source} title={video.title} date={dateLabel} dateIso={date} social={video.social} embedded active={!done && i === index} /> : <div className="daily-video-placeholder" />
         ) : (stage === "devotional" || stage === "prayer") && texts[stage] ? (
           <div className="daily-text-scroll" ref={i === index ? textScroll : undefined} tabIndex={0} role="region" aria-label={stage === "prayer" ? "Texto da oração" : "Texto da reflexão"}>
             <article className="daily-text">
@@ -127,7 +142,7 @@ export function DailyJourney({ verse, video, devotional, prayer, date, dateLabel
           </div> : null}
         </div>
         <header className="daily-header">
-          <Link href="/" className="daily-close" aria-label="Fechar devocional e voltar ao início">×</Link>
+          {onClosePreview ? <button type="button" className="daily-close" aria-label="Fechar prévia" onClick={onClosePreview}>×</button> : <Link href="/" className="daily-close" aria-label="Fechar devocional e voltar ao início">×</Link>}
           <span>Devocional de hoje</span>
           {done ? null : <span>{index + 1} de {kinds.length}</span>}
         </header>
@@ -135,7 +150,7 @@ export function DailyJourney({ verse, video, devotional, prayer, date, dateLabel
         <nav className="daily-controls" aria-label="Etapas do devocional">
           {index > 0 ? <button type="button" disabled={busy} onClick={() => setIndex(index - 1)} aria-label={`Etapa anterior: ${names[kinds[index - 1]]}`}>↑ <span>Anterior</span></button> : <span />}
           <span className="daily-hint" aria-hidden="true">Deslize</span>
-          {!last ? <button type="button" onClick={() => setIndex(index + 1)} aria-label={`Próxima etapa: ${names[kinds[index + 1]]}`}><span>{names[kinds[index + 1]]}</span> ↓</button> : <button type="button" disabled={busy} onClick={() => void finish()}>{busy ? "Registrando…" : "Concluir"}</button>}
+          {!last ? <button type="button" onClick={() => setIndex(index + 1)} aria-label={`Próxima etapa: ${names[kinds[index + 1]]}`}><span>{names[kinds[index + 1]]}</span> ↓</button> : <button type="button" disabled={busy} onClick={() => void finish()}>{onClosePreview ? "Fechar prévia" : busy ? "Registrando…" : "Concluir"}</button>}
         </nav></>}
       </div>
     </section>

@@ -8,7 +8,8 @@ import { longDate } from "@/lib/dates";
 import { DAY_STATUS_LABEL } from "@/modules/content/labels";
 import type { PastorDayView } from "@/modules/content/pastors";
 
-function useDayCall(date: string) {
+/** Chamadas da escala e da aprovação; devolve se deu certo. */
+export function useDayCall(date: string) {
   const router = useRouter();
   const toast = useToast();
   const [error, setError] = useState("");
@@ -19,9 +20,13 @@ function useDayCall(date: string) {
     const res = await fetch(`/api/admin/pastor-days/${date}${path}`, { method: path ? "POST" : "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }).catch(() => null);
     const data = await res?.json().catch(() => null);
     setBusy(false);
-    if (!res?.ok) return setError(data?.error?.message ?? "Não foi possível concluir. Tente novamente.");
+    if (!res?.ok) {
+      setError(data?.error?.message ?? "Não foi possível concluir. Tente novamente.");
+      return false;
+    }
     toast(done);
     router.refresh();
+    return true;
   }
   return { call, error, busy };
 }
@@ -81,8 +86,9 @@ export function PastorDayAdmin({ date, day, pastors, queue }: { date: string; da
             <p>{day.pastor}</p>
             {day.status === "IN_REVIEW" ? (
               <>
-                <p className="subtle space">Revise os itens abaixo. Ao aprovar, os rascunhos do pastor são publicados à 0h desta data, ou agora se ela já chegou.</p>
+                <p className="subtle space">Abra o dia para ver como o membro verá. Depois de aprovado, aparece para os membros quando a data chegar.</p>
                 <div className="actions">
+                  <Link className="btn secondary" href={`/conteudo/${date}`}>Abrir e revisar</Link>
                   <button type="button" className="btn primary" disabled={busy || !day.submittedAt} onClick={() => call("/status", { action: "approve", submittedAt: day.submittedAt }, "Conteúdo aprovado.")}>Aprovar</button>
                 </div>
               </>
@@ -92,7 +98,7 @@ export function PastorDayAdmin({ date, day, pastors, queue }: { date: string; da
                 O que precisa ser ajustado
                 <textarea value={note} onChange={(e) => setNote(e.target.value)} required maxLength={500} />
               </label>
-              {day.status === "APPROVED" ? <p className="subtle space">Devolver cancela o que ainda não saiu. O que já foi publicado continua no ar.</p> : null}
+              {day.status === "APPROVED" ? <p className="subtle space">Se a data ainda não chegou, devolver tira o dia da programação. De hoje para trás, o conteúdo continua no ar.</p> : null}
               <div className="actions"><button type="submit" className="btn secondary" disabled={busy}>Devolver para ajustes</button></div>
             </form>
           </>
@@ -100,28 +106,5 @@ export function PastorDayAdmin({ date, day, pastors, queue }: { date: string; da
         <p className="status error" role="alert" hidden={!error}>{error}</p>
       </section>
     </>
-  );
-}
-
-/** Pastor: situação do dia, envio e retirada. */
-export function PastorDayStatus({ day }: { day: PastorDayView }) {
-  const { call, error, busy } = useDayCall(day.date);
-  return (
-    <section className="panel space" aria-label="Situação do dia">
-      <span className="badge">{DAY_STATUS_LABEL[day.status]}</span>
-      {day.status === "DRAFT" ? (
-        <>
-          {day.reviewNote ? <p className="quote space"><strong>Ajustes pedidos:</strong> {day.reviewNote}</p> : null}
-          <p className="subtle space">Salve o rascunho de cada item e envie quando terminar. Só o que estiver salvo é enviado.</p>
-          <div className="actions"><button type="button" className="btn primary" disabled={busy} onClick={() => call("/status", { action: "submit" }, "Enviado para aprovação.")}>Enviar para aprovação</button></div>
-        </>
-      ) : day.status === "IN_REVIEW" ? (
-        <>
-          <p className="subtle space">A equipe vai revisar. Para corrigir algo, retire da aprovação.</p>
-          <div className="actions"><button type="button" className="btn secondary" disabled={busy} onClick={() => call("/status", { action: "withdraw" }, "Retirado da aprovação.")}>Retirar da aprovação</button></div>
-        </>
-      ) : <p className="subtle space">Aprovado pela equipe. Aparece para os membros na data marcada.</p>}
-      <p className="status error" role="alert" hidden={!error}>{error}</p>
-    </section>
   );
 }
