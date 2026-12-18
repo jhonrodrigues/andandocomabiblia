@@ -20,18 +20,25 @@ export class ApiError extends Error {
 /** Chama a API do site. Erros já chegam com mensagem pronta para mostrar ao membro. */
 export async function api<T>(path: string, method = "GET", body?: unknown): Promise<T> {
   const sent = token;
+  // O fetch não tem limite próprio: sem isto, uma conexão parada deixa a tela carregando para sempre.
+  const abort = new AbortController();
+  const timer = setTimeout(() => abort.abort(), 20_000);
   let res: Response;
+  let data;
   try {
     res = await fetch(`${API_URL}${path}`, {
       method,
       credentials: "omit", // a identidade é só o Bearer
       headers: { "Content-Type": "application/json", "X-ACB-Client": "app", ...authHeaders() },
       body: body === undefined ? undefined : JSON.stringify(body),
+      signal: abort.signal,
     });
+    data = await res.json().catch((e) => { if (abort.signal.aborted) throw e; return null; });
   } catch {
     throw new ApiError("Sem conexão. Verifique a internet e tente novamente.");
+  } finally {
+    clearTimeout(timer);
   }
-  const data = await res.json().catch(() => null);
   if (!res.ok || !data) {
     if (res.status === 401 && sent && sent === token) onExpired();
     throw new ApiError(data?.error?.message ?? "Algo deu errado. Tente novamente.", Array.isArray(data?.error?.fields) ? data.error.fields : []);
