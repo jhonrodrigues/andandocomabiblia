@@ -1,4 +1,4 @@
-import { useFocusEffect } from "expo-router";
+import { useIsFocused } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AppState } from "react-native";
 
@@ -50,12 +50,14 @@ export async function api<T>(path: string, method = "GET", body?: unknown): Prom
 export function useApi<T>(path: string) {
   const [state, setState] = useState<{ path: string; data: T | null; error: string | null }>({ path, data: (cache.get(path) as T) ?? null, error: null });
   const latest = useRef(0);
+  const focused = useIsFocused();
 
   const reload = useCallback(async () => {
     const id = ++latest.current;
+    const session = token;
     try {
       const data = await api<T>(path);
-      if (id !== latest.current) return;
+      if (id !== latest.current || session !== token) return; // resposta antiga ou de outra conta
       cache.set(path, data);
       setState({ path, data, error: null });
     } catch (e) {
@@ -63,11 +65,14 @@ export function useApi<T>(path: string) {
     }
   }, [path]);
 
-  useFocusEffect(useCallback(() => {
-    void reload();
+  // Sem cache, carrega mesmo fora de foco; perder o foco não descarta a resposta. Na abertura do app nativo
+  // o foco pode oscilar, e depender dele deixava o Início carregando para sempre.
+  useEffect(() => {
+    if (focused || !cache.has(path)) void reload();
+    if (!focused) return;
     const sub = AppState.addEventListener("change", (next) => { if (next === "active") void reload(); });
-    return () => { latest.current++; sub.remove(); };
-  }, [reload]));
+    return () => sub.remove();
+  }, [focused, path, reload]);
 
   const current = state.path === path;
   return { data: current ? state.data : ((cache.get(path) as T) ?? null), error: current ? state.error : null, reload };

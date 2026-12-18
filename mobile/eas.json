@@ -5,7 +5,8 @@
   "build": {
     "base": {
       "env": {
-        "EXPO_PUBLIC_API_URL": "https://app.andandocomabiblia.com.br"
+        "EXPO_PUBLIC_API_URL": "https://app.andandocomabiblia.com.br",
+        "EXPO_PUBLIC_USE_RN_FETCH": "1"
       }
     },
     "preview": {
