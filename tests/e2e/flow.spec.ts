@@ -72,12 +72,17 @@ test("fluxo completo: admin publica, membro lê, destaca, salva, conclui e recar
   await expect(member.locator(".verse-note")).toHaveText("Nota do teste e2e");
   await expect(member.getByRole("button", { name: "Desmarcar capítulo" })).toBeVisible();
 
-  // 6. Troca de edição, de fonte e retomada.
+  // 6. Troca de edição, de fonte e retomada da Bíblia, que o plano não altera.
   await member.getByLabel(/^Edição/).selectOption("ACF");
   await expect(member).toHaveURL(/ed=ACF/);
   await member.waitForSelector(".verse");
   await expect(member.locator(".reader-title small")).toContainText("ACF");
   await member.getByRole("button", { name: "Aumentar fonte" }).click();
+  await expect(member.getByLabel(/^Livro/)).toHaveCount(0); // no plano, quem escolhe é o dia
+  await member.goto("/biblia");
+  await expect(member.getByText("Comece sua leitura")).toBeVisible();
+  await member.getByRole("link", { name: "Começar leitura" }).click();
+  await member.waitForSelector(".verse");
   const saved = member.waitForResponse((r) => r.url().includes("/api/reader/position") && r.request().method() === "PUT" && r.url().length > 0, { timeout: 15000 });
   await member.getByLabel(/^Livro/).selectOption({ label: "João" });
   await member.waitForSelector(".verse");

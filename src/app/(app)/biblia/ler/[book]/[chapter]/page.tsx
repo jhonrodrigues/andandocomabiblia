@@ -10,7 +10,6 @@ import { listActiveEditions, resolveEdition } from "@/modules/bible/service";
 import { bookIdFromSlug, readerHref } from "@/modules/reading/links";
 import { getPreference, listHighlights, listSavedForChapter } from "@/modules/reading/personal";
 import { getMemberProgress } from "@/modules/reading/progress";
-import { getFreeRead } from "@/modules/reading/free-reading";
 import { firstUnreadChapter, nextPlanDay, planStep } from "@/modules/reading/flow";
 
 export const metadata: Metadata = { title: "Leitor" };
@@ -38,13 +37,12 @@ export default async function ReaderPage({
   if (!bookId || !isValidChapter(bookId, chapter)) notFound();
 
   const user = await requirePageUser();
-  const [pref, editions, highlights, saved, progress, freeRead] = await Promise.all([
+  const [pref, editions, highlights, saved, progress] = await Promise.all([
     getPreference(user.id),
     listActiveEditions(),
     listHighlights(user.id, bookId, chapter),
     listSavedForChapter(user.id, bookId, chapter),
     getMemberProgress(user.id, campaignToday()),
-    getFreeRead(user.id, bookId, chapter),
   ]);
   const edition = await resolveEdition(sp.ed, pref?.editionCode);
   const book = getBookById(bookId)!;
@@ -92,17 +90,16 @@ export default async function ReaderPage({
         highlights={highlights}
         saved={saved.map((s) => ({ id: s.id, verse: s.verse, note: s.note }))}
         plan={plan}
-        freeRead={freeRead}
         backHref={plan ? `/leitura/${plan.date}` : "/biblia"}
         planDateLabel={plan ? longDate(plan.date) : null}
-        freeMode={sp.modo === "livre"}
         nextDay={nextDay && nextDayStart ? {
           href: readerHref({ bookId: nextDayStart.bookId, chapter: nextDayStart.chapter, edition: edition.code, date: nextDay.date }),
           label: nextDay.date === addDays(today, 1) ? "Adiantar leitura de amanhã" : "Ler próximo dia do plano",
         } : null}
         prevHref={link(prev)}
         nextHref={link(next)}
-        nextInDay={!!plan && next?.date === plan.date}
+        prevInDay={prev?.date === plan?.date}
+        nextInDay={next?.date === plan?.date}
         prevChapter={prev}
         nextChapter={next}
       />

@@ -14,7 +14,8 @@ export interface Plan {
 export interface Book { id: number; name: string; chapters: number }
 export interface Edition { code: string; name: string; isDefault: boolean }
 export interface Ref { bookId: number; chapter: number }
-export interface Position extends Ref { editionCode: string | null; planDate: string | null }
+/** Onde a leitura da Bíblia parou; o plano retoma pelo primeiro capítulo pendente. */
+export interface Position extends Ref { editionCode: string | null; reference: string }
 
 /** Edição pedida, se ainda ativa; senão a próxima candidata, a padrão ou a primeira. */
 export const pickEdition = (editions: Edition[], ...wanted: (string | null | undefined)[]) =>

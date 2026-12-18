@@ -41,7 +41,7 @@ export default async function HomePage() {
         </Link>
       ) : null}
       <section className="hero home-reading">
-        <span className="label">{resolved && !resolved.isToday ? "Próxima leitura" : "Leitura de hoje"}</span>
+        <span className="label">{resolved && !resolved.isToday ? "Próxima leitura do plano" : "Plano · leitura de hoje"}</span>
         <h2>{resolved ? formatDayTitle(resolved.day.chapters) : "Leitura ainda indisponível"}</h2>
         <p>
           {day
@@ -62,7 +62,7 @@ export default async function HomePage() {
         <div className="stack">
           <ProgressCard days={progress?.stats.daysComplete ?? 0} total={total} />
           <div className="grid">
-            <Tile href={position ? readerHref({ bookId: position.bookId, chapter: position.chapter, edition: position.editionCode, date: position.planDate, mode: position.planDate ? undefined : "livre" }) : "/biblia/explorar"} title={position ? "Continuar leitura" : "Explorar a Bíblia"} detail={position ? "Retome de onde parou" : "Escolha um livro e capítulo"} icon="book" />
+            <Tile href={position ? readerHref({ bookId: position.bookId, chapter: position.chapter, edition: position.editionCode, mode: "livre" }) : "/biblia/explorar"} title={position ? "Continuar na Bíblia" : "Explorar a Bíblia"} detail={position ? `Você parou em ${position.reference}` : "Escolha um livro e capítulo"} icon="book" />
             <Tile href="/comunidade" title="Comunidade" detail="Caminhe com a igreja" icon="people" />
           </div>
           <Tile

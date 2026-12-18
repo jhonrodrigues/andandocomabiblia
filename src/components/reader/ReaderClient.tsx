@@ -55,16 +55,16 @@ export function ReaderClient(props: {
   highlights: { verse: number; color: string }[];
   saved: SavedItem[];
   plan: PlanContext | null;
-  freeRead: boolean;
   backHref: string;
   planDateLabel: string | null;
   prevHref: string | null;
   nextHref: string | null;
+  /** Na Bíblia, sempre verdadeiro: não há dias. */
+  prevInDay: boolean;
   nextInDay: boolean;
   prevChapter: { bookId: number; chapter: number } | null;
   nextChapter: { bookId: number; chapter: number } | null;
   nextDay: { href: string; label: string } | null;
-  freeMode: boolean;
 }) {
   const { editions, editionCode, books, bookId, chapter, plan: planInit } = props;
   const router = useRouter();
@@ -78,7 +78,6 @@ export function ReaderClient(props: {
   const [saved, setSaved] = useState<Map<number, SavedItem>>(new Map(props.saved.map((s) => [s.verse, s])));
   const [plan, setPlan] = useState(planInit);
   const [celebrating, setCelebrating] = useState(false);
-  const [freeRead, setFreeRead] = useState(props.freeRead);
   const [actionError, setActionError] = useState("");
   const [busy, setBusy] = useState(false);
   const [noteText, setNoteText] = useState("");
@@ -105,10 +104,11 @@ export function ReaderClient(props: {
         if (cancelled) return;
         setLoad({ status: "ready", data: body });
         // Retomada: a posição só é gravada depois que o capítulo realmente abriu.
-        void fetch("/api/reader/position", {
+        // O plano não mexe nela: retoma pelo primeiro capítulo pendente do dia.
+        if (!plan) void fetch("/api/reader/position", {
           method: "PUT",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ bookId, chapter, editionCode, planDate: plan?.date ?? null }),
+          body: JSON.stringify({ bookId, chapter, editionCode }),
         }).catch(() => undefined);
       })
       .catch((err: Error) => {
@@ -158,8 +158,8 @@ export function ReaderClient(props: {
       bookId: next.bookId ?? bookId,
       chapter: next.chapter ?? chapter,
       edition: next.ed ?? editionCode,
-      date: plan?.date, // fora do dia, a página abre como leitura livre
-      mode: props.freeMode ? "livre" : undefined,
+      date: plan?.date,
+      mode: plan ? undefined : "livre",
     });
     startNav(() => router.push(target));
   };
@@ -310,12 +310,7 @@ export function ReaderClient(props: {
 
   const togglePlanRead = () =>
     run(async () => {
-      if (!plan) {
-        const result = await api<{ read: boolean }>("/api/reader/read", freeRead ? "DELETE" : "PUT", { bookId, chapter });
-        setFreeRead(result.read);
-        toast(result.read ? "Capítulo marcado como lido." : "Marcação removida.");
-        return;
-      }
+      if (!plan) return;
       const r = await api<{ day: { done: number; total: number; chapters: { bookId: number; chapter: number; read: boolean }[] } }>(
         "/api/progress", plan.read ? "DELETE" : "PUT", { date: plan.date, bookId, chapter },
       );
@@ -331,7 +326,7 @@ export function ReaderClient(props: {
         <Link href={props.backHref} className="round reader-back" aria-label="Voltar">
           <Icon name="back" />
         </Link>
-        <div><h1>{book.name} {chapter}</h1><p>{props.planDateLabel ? `Plano · ${props.planDateLabel}` : "Leitura livre"}</p></div>
+        <div><h1>{book.name} {chapter}</h1><p>{props.planDateLabel ? `Plano · ${props.planDateLabel}` : "Bíblia"}</p></div>
         <div className="reader-font" aria-label="Tamanho da fonte">
           <button type="button" aria-label="Diminuir fonte" onClick={() => changeFont(-2)} disabled={fontSize <= 16}>A−</button>
           <button type="button" aria-label="Aumentar fonte" onClick={() => changeFont(2)} disabled={fontSize >= 30}>A+</button>
@@ -348,7 +343,8 @@ export function ReaderClient(props: {
             ))}
           </select>
         </label>
-        <label className="field">
+        {/* No plano, quem escolhe os capítulos é o dia; livro e capítulo livres ficam na Bíblia. */}
+        {plan ? null : <><label className="field">
           Livro
           <select value={bookId} disabled={navigating} onChange={(e) => go({ bookId: Number(e.target.value), chapter: 1 })}>
             {books.map((b) => (
@@ -367,7 +363,7 @@ export function ReaderClient(props: {
               </option>
             ))}
           </select>
-        </label>
+        </label></>}
       </div>
       {showSwipeHint ? <div className="reader-swipe-hint" role="note"><span>Deslize para mudar de capítulo.</span><button type="button" onClick={() => { try { localStorage.setItem("acb-reader-swipe-hint", "1"); } catch { /* opcional */ } setShowSwipeHint(false); }}>Entendi</button></div> : null}
 
@@ -547,30 +543,30 @@ export function ReaderClient(props: {
         </div>;
       })() : null}
 
-        <section className="reader-completion space" aria-label={plan ? "Plano de leitura" : "Leitura pessoal"}>
+        {plan ? <section className="reader-completion space" aria-label="Plano de leitura">
           <div className="actions" style={{ marginTop: 0 }}>
             <button type="button" className="btn primary" onClick={togglePlanRead} disabled={busy || load.status !== "ready"}>
               <Icon name="check" />
-              {(plan ? plan.read : freeRead) ? "Desmarcar capítulo" : "Marcar como lido"}
+              {plan.read ? "Desmarcar capítulo" : "Marcar como lido"}
             </button>
-            {plan ? <Link href={`/leitura/${plan.date}`} className="btn secondary">
+            <Link href={`/leitura/${plan.date}`} className="btn secondary">
               Voltar à lista do dia
-            </Link> : null}
-            {plan?.read && !dayComplete && props.nextInDay && props.nextHref ? <Link href={props.nextHref} className="btn inverse">Ler próximo capítulo do dia <Icon name="arrow" /></Link> : null}
-            {props.nextDay && (dayComplete || !props.nextInDay) ? <Link href={props.nextDay.href} className="btn inverse">{props.nextDay.label} <Icon name="arrow" /></Link> : null}
+            </Link>
+            {plan.read && !dayComplete && props.nextInDay && props.nextHref ? <Link href={props.nextHref} className="btn inverse">Ler próximo capítulo do dia <Icon name="arrow" /></Link> : null}
+            {props.nextDay && dayComplete ? <Link href={props.nextDay.href} className="btn inverse">{props.nextDay.label} <Icon name="arrow" /></Link> : null}
           </div>
           <p className="status" role="status">
-            {plan ? <>{plan.read ? "Capítulo lido." : "Capítulo ainda não marcado."} {plan.dayDone} de {plan.dayTotal} capítulos do dia{dayComplete ? " · dia concluído." : "."}</> : <>{freeRead ? "Capítulo lido." : "Capítulo ainda não marcado."} Leitura pessoal, independente do plano.</>}
+            {plan.read ? "Capítulo lido." : "Capítulo ainda não marcado."} {plan.dayDone} de {plan.dayTotal} capítulos do dia{dayComplete ? " · dia concluído." : "."}
           </p>
           {actionError && picked.length === 0 ? (
             <p className="status error" role="alert">
               {actionError}
             </p>
           ) : null}
-        </section>
+        </section> : null}
       <nav className="reader-pagination" aria-label={plan ? "Navegação entre capítulos do plano" : "Navegação entre capítulos"}>
-        {props.prevHref ? <Link href={props.prevHref} className="btn secondary"><Icon name="back" /> Anterior</Link> : <span />}
-        {props.nextHref ? <Link href={props.nextHref} className="btn secondary">Próximo <Icon name="arrow" /></Link> : null}
+        {props.prevHref ? <Link href={props.prevHref} className="btn secondary"><Icon name="back" /> {props.prevInDay ? "Anterior" : "Dia anterior"}</Link> : <span />}
+        {props.nextHref ? <Link href={props.nextHref} className="btn secondary">{props.nextInDay ? "Próximo" : "Próximo dia"} <Icon name="arrow" /></Link> : null}
       </nav>
       {celebrating ? <DayCelebration /> : null}
 

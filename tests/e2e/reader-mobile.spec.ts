@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 import { db, memberSession } from "./helpers";
 import { hashPassword } from "../../src/modules/accounts/password";
 
-test("leitor compacto, confirmação livre e ícone do atalho @mobile", async ({ browser }, info) => {
+test("leitor compacto da Bíblia e ícone do atalho @mobile", async ({ browser }, info) => {
   const email = `reader-mobile-${Date.now()}@test.local`;
   const password = "senha-de-teste-123";
   const user = await db.user.create({ data: { email, name: "Leitor", passwordHash: await hashPassword(password) } });
@@ -48,13 +48,10 @@ test("leitor compacto, confirmação livre e ícone do atalho @mobile", async ({
     await expect(page.getByLabel(/^Edição/)).toBeVisible();
     await expect(page.getByLabel(/^Livro/)).toBeVisible();
     await expect(page.getByLabel("Capítulo", { exact: true })).toBeVisible();
-    await page.getByRole("button", { name: "Marcar como lido" }).click();
-    await expect(page.getByRole("button", { name: "Desmarcar capítulo" })).toBeVisible();
+    // Na Bíblia não há marcação de leitura: isso é do plano.
+    await expect(page.getByRole("button", { name: "Marcar como lido" })).toHaveCount(0);
     await page.reload();
-    await expect(page.getByRole("button", { name: "Desmarcar capítulo" })).toBeVisible();
-    expect(await db.readingProgress.count({ where: { userId: user.id } })).toBe(0);
-    await page.getByRole("button", { name: "Desmarcar capítulo" }).click();
-    await expect(page.getByRole("button", { name: "Marcar como lido" })).toBeVisible();
+    await page.locator(".verse").first().waitFor();
     await expect.poll(() => chapterRequests.filter((url) => url.includes("book=43") && url.includes("chapter=4")).length).toBe(2);
     expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
     if (info.project.name === "mobile") {

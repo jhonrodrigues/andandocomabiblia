@@ -56,7 +56,7 @@ export default function Home() {
       <ImageBackground source={hero} contentFit="cover" imageStyle={st.image} style={{ minHeight: 203, borderRadius: 23, overflow: "hidden", borderWidth: 1, borderColor: colors.line, backgroundColor: colors.cream }}>
         <LinearGradient colors={["#fffdfb", "#fffdfbef", "#fffdfbba"]} locations={[0.1, 0.6, 1]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={[StyleSheet.absoluteFill]} />
         <View style={{ flex: 1, paddingVertical: 20, paddingHorizontal: 15, gap: 11, justifyContent: "center" }}>
-          <Label color={colors.rust}>{plan.current && !plan.current.isToday ? "Próxima leitura" : "Leitura de hoje"}</Label>
+          <Label color={colors.rust}>{plan.current && !plan.current.isToday ? "Próxima leitura do plano" : "Plano · leitura de hoje"}</Label>
           <T h size={31}>{day?.title ?? "Leitura ainda indisponível"}</T>
           <T size={15} style={{ maxWidth: 290 }}>{day ? `${day.done} de ${day.total} capítulos marcados como lidos` : "A equipe ainda não publicou as leituras. Volte em breve."}</T>
           <View style={{ marginTop: 5 }}>
@@ -67,8 +67,8 @@ export default function Home() {
       <View style={{ marginTop: 11, gap: 10 }}>
         <ProgressCard days={daysComplete} total={plan.durationDays} />
         <View style={{ flexDirection: "row", gap: 11 }}>
-          <Tile icon="book" title={position ? "Continuar leitura" : "Explorar a Bíblia"} detail={position ? "Retome de onde parou" : "Escolha um livro e capítulo"}
-            href={position ? readerHref({ ...position, edition: position.editionCode, date: position.planDate, free: !position.planDate }) : "/biblia/explorar"} />
+          <Tile icon="book" title={position ? "Continuar na Bíblia" : "Explorar a Bíblia"} detail={position ? `Você parou em ${position.reference}` : "Escolha um livro e capítulo"}
+            href={position ? readerHref({ ...position, edition: position.editionCode, free: true }) : "/biblia/explorar"} />
           <Tile icon="people" title="Comunidade" detail="Caminhe com a igreja" href="/comunidade" />
         </View>
         <Row icon="flame" title="Sequência de leitura" detail={`${streak} dias seguidos`} href="/jornada" chevron />

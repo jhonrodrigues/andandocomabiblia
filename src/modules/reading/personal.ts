@@ -4,7 +4,7 @@ import { HighlightColor } from "@prisma/client";
 import { db } from "@/lib/db";
 import { badRequest, notFound } from "@/lib/http";
 import { formatChapterRef, getBookById, isValidChapter } from "@/modules/bible/canon";
-import { fromDateOnly, isDateOnly, toDateOnly } from "@/lib/dates";
+import { isDateOnly } from "@/lib/dates";
 
 // Tudo aqui é filtrado por `userId` vindo da sessão: um membro nunca lê nem altera dados de outro.
 
@@ -50,23 +50,20 @@ export const positionSchema = refSchema.extend({
 
 export async function savePosition(userId: string, input: z.infer<typeof positionSchema>) {
   assertChapter(input.bookId, input.chapter);
-  const data = {
-    bookId: input.bookId,
-    chapter: input.chapter,
-    editionCode: input.editionCode ?? null,
-    planDate: input.planDate ? fromDateOnly(input.planDate) : null,
-  };
-  return db.readingPosition.upsert({ where: { userId }, create: { userId, ...data }, update: data });
+  // A retomada é só da Bíblia; o plano retoma pelo primeiro capítulo pendente. Apps antigos ainda enviam o dia do plano.
+  if (input.planDate) return;
+  const data = { bookId: input.bookId, chapter: input.chapter, editionCode: input.editionCode ?? null, planDate: null };
+  await db.readingPosition.upsert({ where: { userId }, create: { userId, ...data }, update: data });
 }
 
 export async function getPosition(userId: string) {
-  const p = await db.readingPosition.findUnique({ where: { userId } });
+  const p = await db.readingPosition.findFirst({ where: { userId, planDate: null } });
   if (!p) return null;
   return {
     bookId: p.bookId,
     chapter: p.chapter,
     editionCode: p.editionCode,
-    planDate: p.planDate ? toDateOnly(p.planDate) : null,
+    planDate: null, // os apps já instalados esperam o campo
     reference: formatChapterRef(p.bookId, p.chapter),
     updatedAt: p.updatedAt.toISOString(),
   };

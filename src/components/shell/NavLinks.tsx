@@ -2,7 +2,7 @@
 
 import "@/lib/install";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import { Icon, type IconName } from "@/components/ui/Icon";
 
 const LINKS: { href: string; label: string; icon: IconName; key: string }[] = [
@@ -13,14 +13,14 @@ const LINKS: { href: string; label: string; icon: IconName; key: string }[] = [
   { href: "/perfil", label: "Perfil", icon: "user", key: "perfil" },
 ];
 
-// Mesmo mapa do protótipo: telas filhas acendem o item do grupo (leitura/salvos → Bíblia etc.).
-function activeKey(path: string): string {
+// Mesmo mapa do protótipo: telas filhas acendem o item do grupo. O leitor aberto por um dia do plano é Planos, não Bíblia.
+function activeKey(path: string, planReading: boolean): string {
   if (path === "/") return "inicio";
   const first = path.split("/")[1];
   switch (first) {
     case "biblia":
+      return planReading ? "plano" : "biblia";
     case "leitura":
-      return "biblia";
     case "plano":
       return "plano";
     case "ebd":
@@ -36,7 +36,8 @@ function activeKey(path: string): string {
 }
 
 export function NavLinks({ id }: { id?: string }) {
-  const active = activeKey(usePathname());
+  const params = useSearchParams();
+  const active = activeKey(usePathname(), params.has("dia") && params.get("modo") !== "livre");
   return (
     <nav className="nav" aria-label="Navegação principal" id={id}>
       {LINKS.map((l) => (

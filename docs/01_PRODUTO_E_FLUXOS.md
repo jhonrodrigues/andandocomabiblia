@@ -14,7 +14,7 @@
 
 ## Leitura
 
-- A navegação principal dá acesso a **Início, Bíblia, Planos, EBD e Perfil**. O Início traz a ação **Ler agora**, os atalhos de conteúdo e o progresso do plano. O menu **Onde continuar?** reúne retomada, leitura do dia e salvos.
+- A navegação principal dá acesso a **Início, Bíblia, Planos, EBD e Perfil**. O Início traz a ação **Ler agora**, os atalhos de conteúdo e o progresso do plano. A área **Bíblia** reúne retomada, exploração e salvos; a leitura do dia fica em **Planos**.
 - O plano é fixado nas datas da campanha de 2027. As passagens do dia são estruturadas em capítulos individuais para marcar e desmarcar. Abrir um capítulo no leitor preserva o contexto do plano e permite voltar à lista sem perder progresso.
 - O leitor oferece edição, livro e capítulo, fonte ajustável, anterior e próximo, seleção de um ou mais versículos, cópia com referência, destaques, salvos com nota e retomada por conta. O plano e os destaques são registros independentes. Navegar até o fim de um capítulo não conclui a leitura por conta própria.
 - O progresso deriva dos capítulos marcados. Um dia concluído tem todos os capítulos obrigatórios marcados. A sequência usa datas consecutivas concluídas. Mudanças no plano preservam as leituras anteriores. O painel de coordenação e a tela do membro respeitam o acesso de cada conta.

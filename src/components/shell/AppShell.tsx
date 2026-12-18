@@ -1,6 +1,6 @@
 import Image from "next/image";
 import Link from "next/link";
-import type { ReactNode } from "react";
+import { Suspense, type ReactNode } from "react";
 import { Icon } from "@/components/ui/Icon";
 import { NavLinks } from "./NavLinks";
 
@@ -27,7 +27,7 @@ export function AppShell({ user, children }: { user: { name: string } | null; ch
       </a>
       <aside className="rail">
         <Brand rail />
-        {user ? <NavLinks /> : null}
+        {user ? <Suspense><NavLinks /></Suspense> : null}
         <p className="rail-note">
           <b>Plano de leitura 2027</b>Lagoinha Alphaville
         </p>
@@ -53,7 +53,7 @@ export function AppShell({ user, children }: { user: { name: string } | null; ch
       </div>
       {user ? (
         <div className="bottom" id="bottom-nav">
-          <NavLinks />
+          <Suspense><NavLinks /></Suspense>
         </div>
       ) : null}
     </div>

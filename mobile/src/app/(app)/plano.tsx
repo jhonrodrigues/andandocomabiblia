@@ -4,7 +4,7 @@ import { ApiScreen } from "@/components/Screen";
 import { Actions, Btn, Empty, PageHead, Panel, ProgressCard, Round, Row, Stack, Subtle, T } from "@/components/ui";
 import { useApi } from "@/lib/api";
 import { addDays, addMonths, longDate, monthGrid, monthTitle } from "@/lib/dates";
-import { readerHref, type Plan } from "@/lib/reading";
+import { currentDay, readerHref, type Plan } from "@/lib/reading";
 import { colors } from "@/lib/theme";
 
 function Calendar({ plan, startDate }: { plan: Plan; startDate: string }) {
@@ -69,13 +69,15 @@ function Calendar({ plan, startDate }: { plan: Plan; startDate: string }) {
 export default function PlanScreen() {
   return (
     <ApiScreen source={useApi<Plan>("/api/plan")}>
-      {(plan) => (
-        <>
+      {(plan) => {
+        const day = currentDay(plan);
+        return <>
           <PageHead title="Plano anual" detail="Acompanhe o calendário de leitura de 2027." back={null} />
+          {day ? <View style={{ marginBottom: 11 }}><Row icon="book" chevron href={`/leitura/${day.date}`} title={plan.current?.isToday ? "Leitura de hoje" : day.date < plan.today ? "Última leitura publicada" : "Próxima leitura"} detail={`${longDate(day.date)} · ${day.done} de ${day.total} capítulos lidos`} /></View> : null}
           <ProgressCard days={plan.stats.daysComplete} total={plan.durationDays} />
           {plan.days.length && plan.startDate ? <Calendar plan={plan} startDate={plan.startDate} /> : <View style={{ marginTop: 19 }}><Empty>O calendário de leitura será publicado em breve pela equipe.</Empty></View>}
-        </>
-      )}
+        </>;
+      }}
     </ApiScreen>
   );
 }

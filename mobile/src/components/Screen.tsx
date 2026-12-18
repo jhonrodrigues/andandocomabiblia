@@ -1,6 +1,6 @@
 import { BlurView } from "expo-blur";
 import { Image } from "expo-image";
-import { usePathname } from "expo-router";
+import { useGlobalSearchParams, usePathname } from "expo-router";
 import { useState, type ReactNode, type Ref } from "react";
 import { KeyboardAvoidingView, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, View, type ScrollViewInstance, type ScrollViewProps } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -11,8 +11,8 @@ import { go, openTab, Pending, Round, Status, T } from "./ui";
 
 const LINKS: { href: string; label: string; icon: IconName; also: string[] }[] = [
   { href: "/", label: "Início", icon: "home", also: ["video", "devocional", "versiculo", "comunidade"] },
-  { href: "/biblia", label: "Bíblia", icon: "book", also: ["leitura"] },
-  { href: "/plano", label: "Planos", icon: "cal", also: [] },
+  { href: "/biblia", label: "Bíblia", icon: "book", also: [] },
+  { href: "/plano", label: "Planos", icon: "cal", also: ["leitura"] },
   { href: "/ebd", label: "EBD", icon: "ebd", also: [] },
   { href: "/perfil", label: "Perfil", icon: "user", also: ["jornada", "conquistas"] },
 ];
@@ -43,7 +43,9 @@ function TopBar() {
 function BottomNav() {
   const insets = useSafeAreaInsets();
   const path = usePathname();
-  const first = path.split("/")[1];
+  const { dia, modo } = useGlobalSearchParams<{ dia?: string; modo?: string }>();
+  // O leitor aberto por um dia do plano é Planos, não Bíblia.
+  const first = path.startsWith("/biblia/ler/") && dia && modo !== "livre" ? "plano" : path.split("/")[1];
   return (
     <View style={[st.bottom, { paddingBottom: 6 + insets.bottom }]} accessibilityRole="tablist">
       <Glass />

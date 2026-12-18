@@ -53,7 +53,7 @@ export default function DayScreen() {
         const done = chapters.filter((c) => c.read).length;
         return (
           <>
-            <PageHead title={isToday ? "Leitura de hoje" : "Leitura do dia"} detail={longDate(date)} back={isToday ? "/biblia" : "/plano"} />
+            <PageHead title={isToday ? "Leitura de hoje" : "Leitura do dia"} detail={longDate(date)} back="/plano" />
             <Panel>
               <View style={s.line}>
                 <BoxIcon name="book" />

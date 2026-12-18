@@ -122,9 +122,9 @@ Em **Conteúdo diário → Versículo do dia**, a equipe pode enviar imagem opci
 o aplicativo usa o fundo padrão. A imagem é validada e convertida para WebP sem metadados, armazenada no PostgreSQL com as versões de
 rascunho e publicação; agendamento e exclusão respeitam essas versões. O backup do banco inclui as imagens, que aumentam seu tamanho.
 
-O leitor permite confirmar e desfazer a leitura de qualquer capítulo. Quando o capítulo pertence a um único dia publicado do plano,
-a confirmação atualiza esse dia; com contexto explícito, usa a data escolhida. Nas demais leituras, a confirmação é pessoal e
-separada do plano, sem concluir dias ou alterar suas estatísticas. O manifesto web e o ícone permitem adicionar o app à tela inicial;
+Bíblia e plano são leituras separadas. O leitor aberto por um dia do plano fica em **Planos**: segue a ordem do plano, permite marcar e
+desmarcar o capítulo e volta à lista do dia. O leitor aberto pela **Bíblia** segue a sequência dos livros, deixa escolher livro e capítulo,
+guarda onde a pessoa parou e não tem marcação de leitura. Ler o plano não altera essa retomada. O manifesto web e o ícone permitem adicionar o app à tela inicial;
 a disponibilidade e o procedimento dependem do navegador e do sistema operacional.
 
 No leitor, arraste o texto para a esquerda ou direita para mudar de capítulo. Os quadros acompanham o gesto; anterior e próximo são
@@ -134,8 +134,7 @@ gravar uma ação com sucesso e é mantida em caso de erro.
 Em dispositivos móveis, campos de entrada usam fonte de pelo menos 16 px para reduzir o zoom automático ao focar, sem desativar o zoom manual.
 
 No Início, **Ler agora** abre o primeiro capítulo pendente do plano; ao terminar, o leitor oferece o próximo capítulo do mesmo dia,
-inclusive quando muda de livro. A área Bíblia separa retomada, plano, exploração livre e salvos. Na exploração livre, as marcações são
-independentes do plano; um versículo salvo abre diretamente em sua posição. O calendário do plano exibe um mês por vez.
+inclusive quando muda de livro. A área Bíblia reúne retomada, exploração e salvos; a leitura do dia fica em Planos. Um versículo salvo abre diretamente em sua posição. O calendário do plano exibe um mês por vez.
 
 O vídeo do dia abre em uma tela vertical imersiva. No painel de conteúdo diário, a equipe pode enviar vídeo próprio de até 120 segundos
 e 250 MiB (MP4/MOV, WebM ou AVI). O servidor valida e converte para MP4 (H.264/AAC), sem cortar a imagem. Depois de pronto, use a prévia,

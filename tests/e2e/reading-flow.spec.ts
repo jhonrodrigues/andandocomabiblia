@@ -42,21 +42,31 @@ test("fluxo do plano, exploração livre e retorno ao versículo salvo @mobile",
     await expect(page).toHaveURL(/\/Matt\/2/);
     await page.goto("/leitura/2027-01-03");
     await expect(page.getByRole("checkbox", { name: /Mateus 2/ })).not.toBeChecked(); // abrir não marca
-    // No plano, escolher um capítulo de fora do dia passa para a leitura livre, na sequência da Bíblia.
-    await page.goto("/biblia/ler/Gen/5?dia=2027-01-03");
+    // O plano fica em Planos, do menu à seta de voltar.
+    const nav = page.getByRole("navigation", { name: "Navegação principal" }).filter({ visible: true });
+    const current = nav.locator('[aria-current="page"]');
+    await expect(current).toHaveText("Planos");
+    await page.getByRole("link", { name: "Abrir Gênesis 5" }).click();
     await page.locator(".verse").first().waitFor();
-    await page.getByLabel("Capítulo", { exact: true }).selectOption("8");
-    await expect(page).toHaveURL(/\/Gen\/8/);
-    await expect(page.getByText("Leitura livre", { exact: true })).toBeVisible();
-    await expect(page.getByRole("link", { name: /^Próximo/ })).toHaveAttribute("href", /\/Gen\/9\?.*modo=livre/);
-    await page.goto("/biblia");
+    await expect(current).toHaveText("Planos");
+    await expect(page.getByLabel("Capítulo", { exact: true })).toHaveCount(0);
+    await page.getByRole("link", { name: "Voltar", exact: true }).click();
+    await expect(page).toHaveURL(/\/leitura\/2027-01-03/);
+    await page.getByRole("link", { name: "Voltar" }).click();
+    await expect(page).toHaveURL(/\/plano$/);
+    // A Bíblia não mostra o plano e segue a sequência dos livros.
+    await nav.getByRole("link", { name: "Bíblia" }).click();
+    await expect(page.getByText("Comece sua leitura")).toBeVisible(); // ler o plano não muda a retomada da Bíblia
+    await expect(page.getByRole("link", { name: /Leitura de hoje|Próxima leitura/ })).toHaveCount(0);
     await expect(page.getByRole("link", { name: /Versículos salvos/ })).toBeVisible();
     await page.getByRole("link", { name: /Explorar a Bíblia/ }).click();
     await page.getByLabel(/^Livro/).selectOption({ label: "Gênesis" });
     await page.getByLabel("Capítulo").selectOption("5");
     await page.getByRole("button", { name: "Abrir capítulo" }).click();
     await expect(page).toHaveURL(/modo=livre/);
-    await expect(page.getByText("Leitura livre", { exact: true })).toBeVisible();
+    await expect(current).toHaveText("Bíblia");
+    await expect(page.getByRole("link", { name: /^Próximo/ })).toHaveAttribute("href", /\/Gen\/6\?.*modo=livre/);
+    await expect(page.getByRole("button", { name: "Marcar como lido" })).toHaveCount(0);
     await page.locator(".verse").nth(1).click();
     await page.getByRole("region", { name: "Ações para os versículos selecionados" }).getByRole("button", { name: "Salvar", exact: true }).click();
     await page.getByRole("dialog").getByRole("button", { name: "Salvar", exact: true }).click();

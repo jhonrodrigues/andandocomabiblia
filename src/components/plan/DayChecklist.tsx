@@ -64,7 +64,7 @@ export function DayChecklist({
 
   return (
     <>
-      <PageHead title={isToday ? "Leitura de hoje" : "Leitura do dia"} detail={dateLabel} back={isToday ? "/biblia" : "/plano"} />
+      <PageHead title={isToday ? "Leitura de hoje" : "Leitura do dia"} detail={dateLabel} back="/plano" />
       <section className="panel article">
         <div className="progress-top">
           <span className="box-icon">
