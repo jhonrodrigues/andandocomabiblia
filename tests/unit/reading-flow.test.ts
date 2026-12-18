@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { firstUnreadChapter, nextPlanChapter, nextPlanDay } from "@/modules/reading/flow";
+import { firstUnreadChapter, nextPlanDay, planStep } from "@/modules/reading/flow";
 
 const chapters = [
   { bookId: 1, chapter: 5, read: true },
@@ -13,16 +13,14 @@ describe("fluxo da leitura do plano", () => {
     expect(firstUnreadChapter(chapters.map((c) => ({ ...c, read: true })))).toBeNull();
     expect(firstUnreadChapter([])).toBeNull();
   });
-  it("segue a ordem do dia, inclusive ao mudar de livro", () => {
-    expect(nextPlanChapter(chapters, 1, 5)).toEqual(chapters[1]);
-    expect(nextPlanChapter(chapters, 1, 6)).toEqual(chapters[2]);
-    expect(nextPlanChapter(chapters, 40, 2)).toBeNull();
-    expect(nextPlanChapter(chapters, 1, 99)).toBeNull();
-  });
-  it("volta pela ordem do dia e para no primeiro capítulo", () => {
-    expect(nextPlanChapter(chapters, 40, 2, -1)).toEqual(chapters[1]);
-    expect(nextPlanChapter(chapters, 1, 5, -1)).toBeNull();
-    expect(nextPlanChapter(chapters, 1, 99, -1)).toBeNull();
+  it("segue a ordem do plano, de um livro e de um dia para o outro", () => {
+    const days = [{ date: "2027-01-01", chapters }, { date: "2027-01-02", chapters: [{ bookId: 1, chapter: 7, read: false }] }];
+    expect(planStep(days, "2027-01-01", 1, 6, 1)).toEqual({ bookId: 40, chapter: 2, date: "2027-01-01" });
+    expect(planStep(days, "2027-01-01", 40, 2, 1)).toEqual({ bookId: 1, chapter: 7, date: "2027-01-02" });
+    expect(planStep(days, "2027-01-02", 1, 7, -1)).toEqual({ bookId: 40, chapter: 2, date: "2027-01-01" });
+    expect(planStep(days, "2027-01-02", 1, 7, 1)).toBeNull();
+    expect(planStep(days, "2027-01-01", 1, 5, -1)).toBeNull();
+    expect(planStep(days, "2027-01-01", 1, 99, 1)).toBeNull();
   });
   it("adianta para o próximo dia pendente", () => {
     const days = ["01", "02", "03"].map((d) => ({ date: `2027-01-${d}`, complete: d === "02", chapters }));

@@ -13,7 +13,7 @@ import { api, useAction, useApi } from "@/lib/api";
 import { cachedChapter, loadChapter, type ChapterText } from "@/lib/chapters";
 import { addDays, longDate } from "@/lib/dates";
 import { useReducedMotion } from "@/lib/motion";
-import { chapterSwipe, formatVerseRanges, neighbor, nextPlanDay, pickEdition, planDayFor, type Book, type Edition, type Plan, type Ref } from "@/lib/reading";
+import { chapterSwipe, formatVerseRanges, neighbor, nextPlanDay, pickEdition, planDayFor, planStep, type Book, type Edition, type Plan, type Ref } from "@/lib/reading";
 import { syncReminders } from "@/lib/reminders";
 import { colors } from "@/lib/theme";
 
@@ -56,9 +56,8 @@ export default function Reader() {
   };
   const free = params.modo === "livre";
   const open: Props["open"] = (next, o) => {
-    const inDay = plan.data?.days.find((d) => d.date === params.dia)?.chapters.some((c) => c.bookId === next.bookId && c.chapter === next.chapter);
     if (o?.edition) void api("/api/reader/preferences", "PUT", { editionCode: o.edition }).catch(() => undefined);
-    router.setParams({ book: String(next.bookId), chapter: String(next.chapter), ed: o?.edition ?? edition.code, dia: o?.date ?? (inDay ? params.dia : undefined), modo: o?.free ? "livre" : params.modo, versiculo: undefined });
+    router.setParams({ book: String(next.bookId), chapter: String(next.chapter), ed: o?.edition ?? edition.code, dia: o?.date ?? (o?.free ? undefined : params.dia), modo: o?.free ? "livre" : params.modo, versiculo: undefined });
   };
   return <ChapterView key={`${edition.code}:${bookId}:${chapter}`} target={{ bookId, chapter }} verse={Number(params.versiculo) || null} edition={edition} editions={editions.data.editions} books={books.data.books} plan={plan.data} date={params.dia} free={free} fontSize={fontSize} changeFont={changeFont} open={open} />;
 }
@@ -111,11 +110,12 @@ function ChapterView({ target, verse, edition, editions, books, plan, date, free
     if (ready) void api("/api/reader/position", "PUT", { bookId, chapter, editionCode: edition.code, planDate }).catch(() => undefined);
   }, [ready, bookId, chapter, edition.code, planDate]);
 
-  // No plano, anterior e próximo seguem a ordem do dia; a sequência da Bíblia é só da leitura livre.
-  const step = (dir: -1 | 1): Ref | null => day ? day.chapters[index + dir] ?? null : free || planKnown ? neighbor(books, target, dir) : null;
+  // No plano, anterior e próximo seguem a ordem do plano, de um dia para o outro; a sequência da Bíblia é só da leitura livre.
+  const step = (dir: -1 | 1): (Ref & { date?: string }) | null => day ? planStep((planApi.data ?? plan)!.days, day.date, target, dir) : free || !date || planKnown ? neighbor(books, target, dir) : null;
   const previous = step(-1);
   const next = step(1);
-  const turn = (n: Ref) => open(n, { date: day?.date, free: !day });
+  const nextInDay = !!day && next?.date === day.date;
+  const turn = (n: Ref & { date?: string }) => open(n, { date: n.date, free: !day });
   const [near, setNear] = useState<Record<"-1" | "1", ChapterText | null>>({ "-1": previous && cachedChapter(edition.code, previous.bookId, previous.chapter), "1": next && cachedChapter(edition.code, next.bookId, next.chapter) });
   useEffect(() => {
     if (!text) return;
@@ -296,8 +296,8 @@ function ChapterView({ target, verse, edition, editions, books, plan, date, free
         <Actions style={{ marginTop: 0 }}>
           <Btn icon="check" disabled={busy || !ready || (!day && !readApi.data)} onPress={() => void toggleRead()}>{read ? "Desmarcar capítulo" : "Marcar como lido"}</Btn>
           {day ? <Btn kind="secondary" onPress={() => router.dismissTo(`/leitura/${day.date}`)}>Voltar à lista do dia</Btn> : null}
-          {day && read && !day.complete && next ? <Btn kind="inverse" iconRight="arrow" onPress={() => turn(next)}>Ler próximo capítulo do dia</Btn> : null}
-          {day && nextDay && nextDayStart && (day.complete || !next) ? <Btn kind="inverse" iconRight="arrow" onPress={() => open(nextDayStart, { date: nextDay.date })}>{nextDay.date === addDays((planApi.data ?? plan)!.today, 1) ? "Adiantar leitura de amanhã" : "Ler próximo dia do plano"}</Btn> : null}
+          {day && read && !day.complete && next && nextInDay ? <Btn kind="inverse" iconRight="arrow" onPress={() => turn(next)}>Ler próximo capítulo do dia</Btn> : null}
+          {day && nextDay && nextDayStart && (day.complete || !nextInDay) ? <Btn kind="inverse" iconRight="arrow" onPress={() => open(nextDayStart, { date: nextDay.date })}>{nextDay.date === addDays((planApi.data ?? plan)!.today, 1) ? "Adiantar leitura de amanhã" : "Ler próximo dia do plano"}</Btn> : null}
         </Actions>
         {planKnown ? <Status>{read ? "Capítulo lido." : "Capítulo ainda não marcado."} {day ? `${day.done} de ${day.total} capítulos do dia${day.complete ? " · dia concluído." : "."}` : "Leitura pessoal, independente do plano."}</Status> : planApi.error ? <Status error>{planApi.error}</Status> : null}
         {error && !picked.length ? <Status error>{error}</Status> : null}

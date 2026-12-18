@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { addDays, addMonths, greeting, longDateWithWeekday, monthGrid, monthTitle } from "../../mobile/src/lib/dates";
-import { chapterSwipe, extractCheckinToken, formatVerseRanges, neighbor, nextPlanDay, pickEdition, planDayFor, readerHref, stageSwipe, upcomingReminders, type Day } from "../../mobile/src/lib/reading";
+import { chapterSwipe, extractCheckinToken, formatVerseRanges, neighbor, nextPlanDay, pickEdition, planDayFor, planStep, readerHref, stageSwipe, upcomingReminders, type Day } from "../../mobile/src/lib/reading";
 
 const editions = [{ code: "A", name: "A", isDefault: false }, { code: "B", name: "B", isDefault: true }];
 const day = (date: string, chapters: [number, number][], complete = false): Day => ({ date, title: date, total: chapters.length, done: complete ? chapters.length : 0, complete, chapters: chapters.map(([bookId, chapter]) => ({ bookId, chapter, reference: "", read: complete })) });
@@ -25,13 +25,21 @@ it("trata datas sem deslocar o dia", () => {
 
 describe("contexto do plano no leitor", () => {
   const days = [day("2027-01-01", [[1, 1], [1, 2]]), day("2027-01-02", [[1, 2], [1, 3]])];
-  it("só associa sozinho quando o capítulo aparece em um único dia", () => {
-    expect(planDayFor(days, { bookId: 1, chapter: 1 })?.date).toBe("2027-01-01");
-    expect(planDayFor(days, { bookId: 1, chapter: 2 })).toBeNull();
+  it("só vale com a data explícita e o capítulo naquele dia", () => {
+    expect(planDayFor(days, { bookId: 1, chapter: 1 })).toBeNull();
+    expect(planDayFor(days, { bookId: 1, chapter: 1 }, { date: "2027-01-01" })?.date).toBe("2027-01-01");
     expect(planDayFor(days, { bookId: 1, chapter: 2 }, { date: "2027-01-02" })?.date).toBe("2027-01-02");
     expect(planDayFor(days, { bookId: 1, chapter: 1 }, { date: "2027-01-02" })).toBeNull();
     expect(planDayFor(days, { bookId: 1, chapter: 1 }, { free: true })).toBeNull();
   });
+});
+
+it("anterior e próximo atravessam os dias do plano", () => {
+  const days = [day("2027-01-01", [[1, 1], [40, 1]]), day("2027-01-02", [[1, 2]])];
+  expect(planStep(days, "2027-01-01", { bookId: 1, chapter: 1 }, 1)).toEqual({ bookId: 40, chapter: 1, date: "2027-01-01" });
+  expect(planStep(days, "2027-01-01", { bookId: 40, chapter: 1 }, 1)).toEqual({ bookId: 1, chapter: 2, date: "2027-01-02" });
+  expect(planStep(days, "2027-01-02", { bookId: 1, chapter: 2 }, -1)).toEqual({ bookId: 40, chapter: 1, date: "2027-01-01" });
+  expect(planStep(days, "2027-01-02", { bookId: 1, chapter: 2 }, 1)).toBeNull();
 });
 
 it("adianta para o próximo dia pendente", () => {

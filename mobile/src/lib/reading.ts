@@ -22,15 +22,21 @@ export const pickEdition = (editions: Edition[], ...wanted: (string | null | und
 
 export const currentDay = (plan: Plan) => plan.days.find((d) => d.date === plan.current?.date) ?? null;
 
-/** Dia do plano a que a leitura pertence. Sem data explícita, só quando o capítulo aparece em um único dia. */
+/** Dia do plano a que a leitura pertence. Sem data explícita, é leitura livre da Bíblia. */
 export function planDayFor(days: Day[], ref: Ref, opts: { date?: string; free?: boolean } = {}) {
-  if (opts.free) return null;
-  const matches = days.filter((d) => d.chapters.some((c) => c.bookId === ref.bookId && c.chapter === ref.chapter));
-  return (opts.date ? matches.find((d) => d.date === opts.date) : matches.length === 1 ? matches[0] : null) ?? null;
+  if (opts.free || !opts.date) return null;
+  return days.find((d) => d.date === opts.date && d.chapters.some((c) => c.bookId === ref.bookId && c.chapter === ref.chapter)) ?? null;
 }
 
 /** Próximo dia do plano ainda não concluído, para quem quer adiantar a leitura. */
 export const nextPlanDay = (days: Day[], date: string) => days.find((d) => d.date > date && !d.complete && d.chapters.length > 0) ?? null;
+
+/** Capítulo vizinho na ordem do plano; nas pontas do dia, segue para o dia seguinte ou volta ao anterior. */
+export function planStep(days: Day[], date: string, ref: Ref, dir: -1 | 1): (Ref & { date: string }) | null {
+  const all = days.flatMap((d) => d.chapters.map((c) => ({ bookId: c.bookId, chapter: c.chapter, date: d.date })));
+  const index = all.findIndex((c) => c.date === date && c.bookId === ref.bookId && c.chapter === ref.chapter);
+  return index < 0 ? null : all[index + dir] ?? null;
+}
 
 /** Capítulo vizinho, atravessando a fronteira entre livros. */
 export function neighbor(books: Book[], { bookId, chapter }: Ref, dir: -1 | 1): Ref | null {

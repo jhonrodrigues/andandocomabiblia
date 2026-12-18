@@ -4,9 +4,11 @@ export function firstUnreadChapter<T extends Chapter>(chapters: T[]): T | null {
   return chapters.find((chapter) => !chapter.read) ?? null;
 }
 
-export function nextPlanChapter<T extends Chapter>(chapters: T[], bookId: number, chapter: number, dir: -1 | 1 = 1): T | null {
-  const index = chapters.findIndex((item) => item.bookId === bookId && item.chapter === chapter);
-  return index < 0 ? null : chapters[index + dir] ?? null;
+/** Capítulo vizinho na ordem do plano; nas pontas do dia, segue para o dia seguinte ou volta ao anterior. */
+export function planStep(days: { date: string; chapters: Chapter[] }[], date: string, bookId: number, chapter: number, dir: -1 | 1) {
+  const all = days.flatMap((d) => d.chapters.map((c) => ({ bookId: c.bookId, chapter: c.chapter, date: d.date })));
+  const index = all.findIndex((c) => c.date === date && c.bookId === bookId && c.chapter === chapter);
+  return index < 0 ? null : all[index + dir] ?? null;
 }
 
 /** Próximo dia do plano ainda não concluído, para quem quer adiantar a leitura. */

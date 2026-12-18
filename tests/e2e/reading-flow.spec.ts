@@ -24,7 +24,7 @@ test("fluxo do plano, exploração livre e retorno ao versículo salvo @mobile",
     await expect(page).toHaveURL(/\/Matt\/2/); // ordem do plano, não Mateus/Gênesis seguinte por ordem bíblica
     // Anterior/Próximo seguem o plano mesmo sem marcar como lido.
     await page.locator(".verse").first().waitFor();
-    await expect(page.getByRole("link", { name: /^Próximo/ })).toHaveCount(0);
+    await expect(page.getByRole("link", { name: /^Próximo/ })).toHaveAttribute("href", /\/Gen\/7\?.*dia=2027-01-04/); // fim do dia: segue para o dia seguinte
     await page.getByRole("link", { name: /^Anterior/ }).click();
     await expect(page).toHaveURL(/\/Gen\/6\?.*dia=2027-01-03/);
     await page.getByRole("link", { name: /^Próximo/ }).click();
@@ -42,6 +42,13 @@ test("fluxo do plano, exploração livre e retorno ao versículo salvo @mobile",
     await expect(page).toHaveURL(/\/Matt\/2/);
     await page.goto("/leitura/2027-01-03");
     await expect(page.getByRole("checkbox", { name: /Mateus 2/ })).not.toBeChecked(); // abrir não marca
+    // No plano, escolher um capítulo de fora do dia passa para a leitura livre, na sequência da Bíblia.
+    await page.goto("/biblia/ler/Gen/5?dia=2027-01-03");
+    await page.locator(".verse").first().waitFor();
+    await page.getByLabel("Capítulo", { exact: true }).selectOption("8");
+    await expect(page).toHaveURL(/\/Gen\/8/);
+    await expect(page.getByText("Leitura livre", { exact: true })).toBeVisible();
+    await expect(page.getByRole("link", { name: /^Próximo/ })).toHaveAttribute("href", /\/Gen\/9\?.*modo=livre/);
     await page.goto("/biblia");
     await expect(page.getByRole("link", { name: /Versículos salvos/ })).toBeVisible();
     await page.getByRole("link", { name: /Explorar a Bíblia/ }).click();

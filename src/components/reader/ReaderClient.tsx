@@ -60,6 +60,7 @@ export function ReaderClient(props: {
   planDateLabel: string | null;
   prevHref: string | null;
   nextHref: string | null;
+  nextInDay: boolean;
   prevChapter: { bookId: number; chapter: number } | null;
   nextChapter: { bookId: number; chapter: number } | null;
   nextDay: { href: string; label: string } | null;
@@ -157,7 +158,7 @@ export function ReaderClient(props: {
       bookId: next.bookId ?? bookId,
       chapter: next.chapter ?? chapter,
       edition: next.ed ?? editionCode,
-      date: next.bookId || next.chapter ? null : plan?.date,
+      date: plan?.date, // fora do dia, a página abre como leitura livre
       mode: props.freeMode ? "livre" : undefined,
     });
     startNav(() => router.push(target));
@@ -555,8 +556,8 @@ export function ReaderClient(props: {
             {plan ? <Link href={`/leitura/${plan.date}`} className="btn secondary">
               Voltar à lista do dia
             </Link> : null}
-            {plan?.read && !dayComplete && props.nextHref ? <Link href={props.nextHref} className="btn inverse">Ler próximo capítulo do dia <Icon name="arrow" /></Link> : null}
-            {props.nextDay && (dayComplete || !props.nextHref) ? <Link href={props.nextDay.href} className="btn inverse">{props.nextDay.label} <Icon name="arrow" /></Link> : null}
+            {plan?.read && !dayComplete && props.nextInDay && props.nextHref ? <Link href={props.nextHref} className="btn inverse">Ler próximo capítulo do dia <Icon name="arrow" /></Link> : null}
+            {props.nextDay && (dayComplete || !props.nextInDay) ? <Link href={props.nextDay.href} className="btn inverse">{props.nextDay.label} <Icon name="arrow" /></Link> : null}
           </div>
           <p className="status" role="status">
             {plan ? <>{plan.read ? "Capítulo lido." : "Capítulo ainda não marcado."} {plan.dayDone} de {plan.dayTotal} capítulos do dia{dayComplete ? " · dia concluído." : "."}</> : <>{freeRead ? "Capítulo lido." : "Capítulo ainda não marcado."} Leitura pessoal, independente do plano.</>}
@@ -567,7 +568,7 @@ export function ReaderClient(props: {
             </p>
           ) : null}
         </section>
-      <nav className="reader-pagination" aria-label={plan ? "Navegação entre capítulos do dia" : "Navegação entre capítulos"}>
+      <nav className="reader-pagination" aria-label={plan ? "Navegação entre capítulos do plano" : "Navegação entre capítulos"}>
         {props.prevHref ? <Link href={props.prevHref} className="btn secondary"><Icon name="back" /> Anterior</Link> : <span />}
         {props.nextHref ? <Link href={props.nextHref} className="btn secondary">Próximo <Icon name="arrow" /></Link> : null}
       </nav>

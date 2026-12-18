@@ -11,7 +11,7 @@ import { bookIdFromSlug, readerHref } from "@/modules/reading/links";
 import { getPreference, listHighlights, listSavedForChapter } from "@/modules/reading/personal";
 import { getMemberProgress } from "@/modules/reading/progress";
 import { getFreeRead } from "@/modules/reading/free-reading";
-import { firstUnreadChapter, nextPlanChapter, nextPlanDay } from "@/modules/reading/flow";
+import { firstUnreadChapter, nextPlanDay, planStep } from "@/modules/reading/flow";
 
 export const metadata: Metadata = { title: "Leitor" };
 
@@ -61,22 +61,18 @@ export default async function ReaderPage({
   }
 
   // Contexto do plano: só vale se o dia estiver publicado e contiver este capítulo.
-  const matches = progress?.days.filter((d) => d.chapters.some((c) => c.bookId === bookId && c.chapter === chapter)) ?? [];
-  // Sem contexto explícito, associa ao plano apenas quando a referência aparece em um único dia publicado.
-  const day = sp.modo === "livre" ? undefined : sp.dia && isDateOnly(sp.dia) ? matches.find((d) => d.date === sp.dia) : !sp.dia && matches.length === 1 ? matches[0] : undefined;
+  // Sem data explícita, é leitura livre da Bíblia.
+  const day = sp.modo !== "livre" && sp.dia && isDateOnly(sp.dia) ? progress?.days.find((d) => d.date === sp.dia) : undefined;
   const inDay = day?.chapters.find((c) => c.bookId === bookId && c.chapter === chapter);
   const plan = day && inDay ? { date: day.date, read: inDay.read, dayDone: day.done, dayTotal: day.total } : null;
 
-  // No plano, anterior e próximo seguem a ordem do dia; a sequência da Bíblia é só da leitura livre.
-  const step = (dir: -1 | 1) => {
-    if (!plan || !day) return neighbor(bookId, chapter, dir);
-    const c = nextPlanChapter(day.chapters, bookId, chapter, dir);
-    return c && { bookId: c.bookId, chapter: c.chapter };
-  };
+  // No plano, anterior e próximo seguem a ordem do plano, de um dia para o outro; a sequência da Bíblia é só da leitura livre.
+  const step = (dir: -1 | 1): { bookId: number; chapter: number; date?: string } | null =>
+    plan && progress ? planStep(progress.days, plan.date, bookId, chapter, dir) : neighbor(bookId, chapter, dir);
   const prev = step(-1);
   const next = step(1);
-  const link = (n: { bookId: number; chapter: number } | null) =>
-    n ? readerHref({ ...n, edition: edition.code, date: plan?.date, mode: plan ? undefined : "livre" }) : null;
+  const link = (n: ReturnType<typeof step>) =>
+    n ? readerHref({ ...n, edition: edition.code, date: n.date, mode: plan ? undefined : "livre" }) : null;
 
   const today = campaignToday();
   const nextDay = plan && progress ? nextPlanDay(progress.days, plan.date) : null;
@@ -106,6 +102,7 @@ export default async function ReaderPage({
         } : null}
         prevHref={link(prev)}
         nextHref={link(next)}
+        nextInDay={!!plan && next?.date === plan.date}
         prevChapter={prev}
         nextChapter={next}
       />
