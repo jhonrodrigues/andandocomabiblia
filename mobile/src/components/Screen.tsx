@@ -1,7 +1,8 @@
 import { BlurView } from "expo-blur";
+import { Image } from "expo-image";
 import { usePathname } from "expo-router";
 import { useState, type ReactNode, type Ref } from "react";
-import { Image, KeyboardAvoidingView, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, View, type ScrollViewInstance, type ScrollViewProps } from "react-native";
+import { KeyboardAvoidingView, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, View, type ScrollViewInstance, type ScrollViewProps } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useApi } from "@/lib/api";
 import { colors } from "@/lib/theme";
@@ -21,7 +22,8 @@ const Glass = () => Platform.OS === "ios"
   ? <BlurView intensity={40} tint="light" style={[StyleSheet.absoluteFill, { backgroundColor: "#fffdfb8c" }]} />
   : <View style={[StyleSheet.absoluteFill, { backgroundColor: "#fffdfbf5" }]} />;
 
-const Brand = () => <Image source={require("../../assets/marca.png")} style={{ width: 127, height: 40 }} resizeMode="contain" accessibilityLabel="Andando com a Bíblia" />;
+// O Image do React Native deixava a marca em branco no iPhone a partir da segunda tela; o do Expo usa outro carregador.
+const Brand = () => <Image source={require("../../assets/marca.png")} style={{ width: 127, height: 40 }} contentFit="contain" accessibilityLabel="Andando com a Bíblia" />;
 
 function TopBar() {
   const insets = useSafeAreaInsets();

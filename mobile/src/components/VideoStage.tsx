@@ -1,9 +1,10 @@
 import { useEvent, useEventListener } from "expo";
+import { ImageBackground } from "expo-image";
 import { LinearGradient } from "expo-linear-gradient";
 import { router, useIsFocused } from "expo-router";
 import { useVideoPlayer, VideoView } from "expo-video";
 import { useEffect, useRef, useState } from "react";
-import { Animated, ImageBackground, Linking, Pressable, Share, StyleSheet, useWindowDimensions, View } from "react-native";
+import { Animated, Linking, Pressable, Share, StyleSheet, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { WebView } from "react-native-webview";
 import { api, API_URL, authHeaders } from "@/lib/api";
@@ -22,7 +23,7 @@ const hero = require("../../assets/hero.jpg");
 const shadow = { textShadowColor: "#000a", textShadowRadius: 4, textShadowOffset: { width: 0, height: 1 } };
 const compact = (n: number) => (n < 1000 ? String(n) : `${String(Math.round(n / 100) / 10).replace(".", ",")} mil`);
 
-export const VideoPlaceholder = () => <ImageBackground source={hero} imageStyle={{ width: "100%", height: "100%" }} style={StyleSheet.absoluteFill} resizeMode="cover"><LinearGradient colors={["#11253277", "#112532cc"]} style={StyleSheet.absoluteFill} /></ImageBackground>;
+export const VideoPlaceholder = () => <ImageBackground source={hero} imageStyle={{ width: "100%", height: "100%" }} style={StyleSheet.absoluteFill} contentFit="cover"><LinearGradient colors={["#11253277", "#112532cc"]} style={StyleSheet.absoluteFill} /></ImageBackground>;
 
 function YouTube({ id, title }: { id: string; title: string }) {
   const { width } = useWindowDimensions();

@@ -1,8 +1,9 @@
+import { ImageBackground } from "expo-image";
 import { LinearGradient } from "expo-linear-gradient";
 import { router, useIsFocused } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { AccessibilityInfo, Animated, BackHandler, ImageBackground, PanResponder, Platform, Pressable, ScrollView, useWindowDimensions, View } from "react-native";
+import { AccessibilityInfo, Animated, BackHandler, PanResponder, Platform, Pressable, ScrollView, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Icon } from "@/components/Icon";
 import { Screen } from "@/components/Screen";
@@ -25,7 +26,7 @@ const DayLabel = ({ children, color }: { children: string; color: string }) => <
 function Backdrop({ image, children }: { image?: string | null; children: ReactNode }) {
   const insets = useSafeAreaInsets();
   return (
-    <ImageBackground source={image ? { uri: image } : hero} resizeMode="cover" imageStyle={{ width: "100%", height: "100%" }} style={{ flex: 1 }}>
+    <ImageBackground source={image ? { uri: image } : hero} contentFit="cover" imageStyle={{ width: "100%", height: "100%" }} style={{ flex: 1 }}>
       <LinearGradient colors={image ? ["#11253299", "#112532b8"] : ["#112532a8", "#112532e6"]} style={{ flex: 1, paddingTop: 70 + insets.top, paddingBottom: 80 + insets.bottom, paddingHorizontal: 27 }}>
         <ScrollView alwaysBounceVertical={false} contentContainerStyle={{ flexGrow: 1, justifyContent: "center", alignItems: "center" }}>{children}</ScrollView>
       </LinearGradient>

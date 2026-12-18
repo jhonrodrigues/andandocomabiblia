@@ -1,5 +1,6 @@
+import { ImageBackground } from "expo-image";
 import { LinearGradient } from "expo-linear-gradient";
-import { ImageBackground, Pressable, StyleSheet, View } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
 import { HomePrompt } from "@/components/HomePrompt";
 import { Screen } from "@/components/Screen";
 import { Btn, go, Label, Panel, Pending, ProgressCard, Round, Row, Status, T, Tile } from "@/components/ui";
@@ -16,7 +17,7 @@ function DailyCard({ daily }: { daily: Daily }) {
   if (!verse && !video && !devotional && !prayer) return null;
   return (
     <Pressable accessibilityRole="link" onPress={() => go("/devocional/hoje")} style={{ marginBottom: 16, borderRadius: 23, overflow: "hidden", backgroundColor: colors.navy }}>
-      <ImageBackground source={verse?.image ? { uri: verse.image } : hero} resizeMode="cover" imageStyle={st.image}>
+      <ImageBackground source={verse?.image ? { uri: verse.image } : hero} contentFit="cover" imageStyle={st.image}>
         <LinearGradient colors={verse?.image ? ["#112532ed", "#112532b8"] : ["#112532f2", "#214958d9"]} start={{ x: 0, y: 0 }} end={{ x: 1, y: verse?.image ? 0 : 1 }} style={{ paddingVertical: 22, paddingHorizontal: 18, gap: 12, alignItems: "flex-start" }}>
           <T size={12} weight="700" color="#ffd5b5" style={{ letterSpacing: 0.96, textTransform: "uppercase" }}>{verse ? "Versículo do dia" : "Devocional de hoje"}</T>
           <T size={24} weight="700" color={colors.cream} style={{ lineHeight: 29, letterSpacing: -0.72 }}>{verse ? `“${verse.body}”` : (video ?? devotional ?? prayer)!.title}</T>
@@ -52,7 +53,7 @@ export default function Home() {
       </View>
       {error ? <View style={{ marginBottom: 15 }}><Status error>{error}</Status></View> : null}
       <DailyCard daily={dailyApi.data} />
-      <ImageBackground source={hero} resizeMode="cover" imageStyle={st.image} style={{ minHeight: 203, borderRadius: 23, overflow: "hidden", borderWidth: 1, borderColor: colors.line, backgroundColor: colors.cream }}>
+      <ImageBackground source={hero} contentFit="cover" imageStyle={st.image} style={{ minHeight: 203, borderRadius: 23, overflow: "hidden", borderWidth: 1, borderColor: colors.line, backgroundColor: colors.cream }}>
         <LinearGradient colors={["#fffdfb", "#fffdfbef", "#fffdfbba"]} locations={[0.1, 0.6, 1]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={[StyleSheet.absoluteFill]} />
         <View style={{ flex: 1, paddingVertical: 20, paddingHorizontal: 15, gap: 11, justifyContent: "center" }}>
           <Label color={colors.rust}>{plan.current && !plan.current.isToday ? "Próxima leitura" : "Leitura de hoje"}</Label>

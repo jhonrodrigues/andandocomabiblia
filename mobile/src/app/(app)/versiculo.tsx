@@ -1,6 +1,7 @@
+import { Image } from "expo-image";
 import * as Sharing from "expo-sharing";
 import { useRef, useState } from "react";
-import { Image, PixelRatio, useWindowDimensions, View, type ViewInstance } from "react-native";
+import { PixelRatio, useWindowDimensions, View, type ViewInstance } from "react-native";
 import { captureRef } from "react-native-view-shot";
 import { ApiScreen } from "@/components/Screen";
 import { useToast } from "@/components/toast";
@@ -44,7 +45,7 @@ function VerseArt({ verse }: { verse: TextContent }) {
         <View ref={art} collapsable={false} style={{ width, height, overflow: "hidden", justifyContent: "space-between", padding: 85 * u, backgroundColor: orange ? colors.orange : colors.navy }}>
           {[410, 520].map((r) => <View key={r} style={{ position: "absolute", left: (1040 - r) * u, top: height - (85 + r) * u, width: 2 * r * u, height: 2 * r * u, borderRadius: r * u, borderWidth: 1, borderColor: orange ? "#11253235" : "#fffdfb35" }} />)}
           <View style={{ alignSelf: "flex-start", paddingHorizontal: 20 * u, paddingVertical: 35 * u, borderRadius: 25 * u, backgroundColor: colors.cream }}>
-            <Image source={require("../../../assets/marca.png")} onLoadEnd={() => setLogo(true)} style={{ width: 309 * u, height: 98 * u }} resizeMode="contain" accessibilityLabel="Andando com a Bíblia" />
+            <Image source={require("../../../assets/marca.png")} onLoadEnd={() => setLogo(true)} style={{ width: 309 * u, height: 98 * u }} contentFit="contain" accessibilityLabel="Andando com a Bíblia" />
           </View>
           <T allowFontScaling={false} size={size} weight="700" color={ink} style={{ lineHeight: size * 1.2, letterSpacing: size * -0.03 }}>“{verse.body}”</T>
           <T allowFontScaling={false} size={43 * u} weight="700" color={ink} style={{ lineHeight: 54 * u }}>{label}</T>

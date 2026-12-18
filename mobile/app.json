@@ -52,7 +52,8 @@
           ]
         }
       ],
-      "expo-notifications"
+      "expo-notifications",
+      "expo-image"
     ],
     "scheme": "andandocomabiblia",
     "platforms": [
