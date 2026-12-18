@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { addDays, addMonths, greeting, longDateWithWeekday, monthGrid, monthTitle } from "../../mobile/src/lib/dates";
-import { chapterSwipe, extractCheckinToken, formatVerseRanges, neighbor, pickEdition, planDayFor, readerHref, stageSwipe, upcomingReminders, type Day } from "../../mobile/src/lib/reading";
+import { chapterSwipe, extractCheckinToken, formatVerseRanges, neighbor, nextPlanDay, pickEdition, planDayFor, readerHref, stageSwipe, upcomingReminders, type Day } from "../../mobile/src/lib/reading";
 
 const editions = [{ code: "A", name: "A", isDefault: false }, { code: "B", name: "B", isDefault: true }];
 const day = (date: string, chapters: [number, number][], complete = false): Day => ({ date, title: date, total: chapters.length, done: complete ? chapters.length : 0, complete, chapters: chapters.map(([bookId, chapter]) => ({ bookId, chapter, reference: "", read: complete })) });
@@ -32,6 +32,12 @@ describe("contexto do plano no leitor", () => {
     expect(planDayFor(days, { bookId: 1, chapter: 1 }, { date: "2027-01-02" })).toBeNull();
     expect(planDayFor(days, { bookId: 1, chapter: 1 }, { free: true })).toBeNull();
   });
+});
+
+it("adianta para o próximo dia pendente", () => {
+  const days = [day("2027-01-01", [[1, 1]]), day("2027-01-02", [[1, 2]], true), day("2027-01-03", [[1, 3]])];
+  expect(nextPlanDay(days, "2027-01-01")?.date).toBe("2027-01-03");
+  expect(nextPlanDay(days, "2027-01-03")).toBeNull();
 });
 
 it("atravessa livros e para nas pontas", () => {

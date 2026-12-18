@@ -22,6 +22,19 @@ test("fluxo do plano, exploração livre e retorno ao versículo salvo @mobile",
     await page.getByRole("button", { name: "Marcar como lido" }).click();
     await page.getByRole("link", { name: /Ler próximo capítulo do dia/ }).click();
     await expect(page).toHaveURL(/\/Matt\/2/); // ordem do plano, não Mateus/Gênesis seguinte por ordem bíblica
+    // Anterior/Próximo seguem o plano mesmo sem marcar como lido.
+    await page.locator(".verse").first().waitFor();
+    await expect(page.getByRole("link", { name: /^Próximo/ })).toHaveCount(0);
+    await page.getByRole("link", { name: /^Anterior/ }).click();
+    await expect(page).toHaveURL(/\/Gen\/6\?.*dia=2027-01-03/);
+    await page.getByRole("link", { name: /^Próximo/ }).click();
+    await expect(page).toHaveURL(/\/Matt\/2\?.*dia=2027-01-03/);
+    await page.locator(".verse").first().waitFor();
+    await page.getByRole("button", { name: "Marcar como lido" }).click();
+    await expect(page.locator(".day-celebration")).toBeAttached();
+    await expect(page.getByRole("link", { name: /Adiantar leitura de amanhã/ })).toHaveAttribute("href", /\/Gen\/7\?.*dia=2027-01-04/);
+    await page.getByRole("button", { name: "Desmarcar capítulo" }).click();
+    await expect(page.locator(".day-celebration")).toHaveCount(0);
     await page.goto("/leitura/2027-01-03");
     const third = page.getByRole("checkbox", { name: /Mateus 2/ });
     await expect(third).not.toBeChecked();

@@ -29,6 +29,9 @@ export function planDayFor(days: Day[], ref: Ref, opts: { date?: string; free?: 
   return (opts.date ? matches.find((d) => d.date === opts.date) : matches.length === 1 ? matches[0] : null) ?? null;
 }
 
+/** Próximo dia do plano ainda não concluído, para quem quer adiantar a leitura. */
+export const nextPlanDay = (days: Day[], date: string) => days.find((d) => d.date > date && !d.complete && d.chapters.length > 0) ?? null;
+
 /** Capítulo vizinho, atravessando a fronteira entre livros. */
 export function neighbor(books: Book[], { bookId, chapter }: Ref, dir: -1 | 1): Ref | null {
   const book = books.find((b) => b.id === bookId);

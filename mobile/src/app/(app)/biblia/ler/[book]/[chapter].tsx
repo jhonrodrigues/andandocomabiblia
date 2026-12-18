@@ -3,6 +3,7 @@ import * as Clipboard from "expo-clipboard";
 import { router, useLocalSearchParams } from "expo-router";
 import { useEffect, useRef, useState } from "react";
 import { Animated, PanResponder, Pressable, StyleSheet, useWindowDimensions, View, type ScrollViewInstance, type ViewInstance } from "react-native";
+import { DayCelebration } from "@/components/DayCelebration";
 import { Icon } from "@/components/Icon";
 import { Screen } from "@/components/Screen";
 import { useToast } from "@/components/toast";
@@ -10,9 +11,9 @@ import { Actions, Btn, Empty, FormError, Input, PageHead, Pending, Round, Select
 import { VerseNote } from "@/components/VerseNote";
 import { api, useAction, useApi } from "@/lib/api";
 import { cachedChapter, loadChapter, type ChapterText } from "@/lib/chapters";
-import { longDate } from "@/lib/dates";
+import { addDays, longDate } from "@/lib/dates";
 import { useReducedMotion } from "@/lib/motion";
-import { chapterSwipe, formatVerseRanges, neighbor, pickEdition, planDayFor, readerHref, type Book, type Edition, type Plan, type Ref } from "@/lib/reading";
+import { chapterSwipe, formatVerseRanges, neighbor, nextPlanDay, pickEdition, planDayFor, type Book, type Edition, type Plan, type Ref } from "@/lib/reading";
 import { syncReminders } from "@/lib/reminders";
 import { colors } from "@/lib/theme";
 
@@ -24,7 +25,7 @@ interface Saved { id: string; verse: number; note: string | null }
 interface Props {
   target: Ref; verse: number | null; edition: Edition; editions: Edition[]; books: Book[];
   plan: Plan | null; date?: string; free: boolean; fontSize: number; changeFont: (delta: number) => void;
-  open: (next: Ref, options?: { edition?: string }) => void;
+  open: (next: Ref, options?: { edition?: string; date?: string; free?: boolean }) => void;
 }
 
 /** Os parâmetros mudam na mesma tela: trocar de capítulo não empilha telas e mantém a fonte escolhida. */
@@ -57,7 +58,7 @@ export default function Reader() {
   const open: Props["open"] = (next, o) => {
     const inDay = plan.data?.days.find((d) => d.date === params.dia)?.chapters.some((c) => c.bookId === next.bookId && c.chapter === next.chapter);
     if (o?.edition) void api("/api/reader/preferences", "PUT", { editionCode: o.edition }).catch(() => undefined);
-    router.setParams({ book: String(next.bookId), chapter: String(next.chapter), ed: o?.edition ?? edition.code, dia: inDay ? params.dia : undefined, versiculo: undefined });
+    router.setParams({ book: String(next.bookId), chapter: String(next.chapter), ed: o?.edition ?? edition.code, dia: o?.date ?? (inDay ? params.dia : undefined), modo: o?.free ? "livre" : params.modo, versiculo: undefined });
   };
   return <ChapterView key={`${edition.code}:${bookId}:${chapter}`} target={{ bookId, chapter }} verse={Number(params.versiculo) || null} edition={edition} editions={editions.data.editions} books={books.data.books} plan={plan.data} date={params.dia} free={free} fontSize={fontSize} changeFont={changeFont} open={open} />;
 }
@@ -79,7 +80,9 @@ function ChapterView({ target, verse, edition, editions, books, plan, date, free
   const index = day?.chapters.findIndex((c) => c.bookId === bookId && c.chapter === chapter) ?? -1;
   const planKnown = !!(planApi.data ?? plan);
   const read = day ? day.chapters[index].read : !!readApi.data?.read;
-  const nextInPlan = day?.chapters[index + 1];
+  const nextDay = day && nextPlanDay((planApi.data ?? plan)!.days, day.date);
+  const nextDayStart = nextDay?.chapters.find((c) => !c.read);
+  const [celebrating, setCelebrating] = useState(false);
   const [selected, setSelected] = useState<ReadonlySet<number>>(new Set());
   const [showColors, setShowColors] = useState(false);
   const [note, setNote] = useState<string | null>(null);
@@ -108,18 +111,20 @@ function ChapterView({ target, verse, edition, editions, books, plan, date, free
     if (ready) void api("/api/reader/position", "PUT", { bookId, chapter, editionCode: edition.code, planDate }).catch(() => undefined);
   }, [ready, bookId, chapter, edition.code, planDate]);
 
-  const previous = neighbor(books, target, -1);
-  const next = neighbor(books, target, 1);
+  // No plano, anterior e próximo seguem a ordem do dia; a sequência da Bíblia é só da leitura livre.
+  const step = (dir: -1 | 1): Ref | null => day ? day.chapters[index + dir] ?? null : free || planKnown ? neighbor(books, target, dir) : null;
+  const previous = step(-1);
+  const next = step(1);
+  const turn = (n: Ref) => open(n, { date: day?.date, free: !day });
   const [near, setNear] = useState<Record<"-1" | "1", ChapterText | null>>({ "-1": previous && cachedChapter(edition.code, previous.bookId, previous.chapter), "1": next && cachedChapter(edition.code, next.bookId, next.chapter) });
   useEffect(() => {
     if (!text) return;
     let cancelled = false;
-    for (const dir of [-1, 1] as const) {
-      const n = neighbor(books, { bookId, chapter }, dir);
-      if (n) loadChapter(edition.code, n.bookId, n.chapter).then((data) => { if (!cancelled) setNear((c) => ({ ...c, [dir]: data })); }, () => undefined);
+    for (const [dir, book, number] of [[-1, previous?.bookId, previous?.chapter], [1, next?.bookId, next?.chapter]] as const) {
+      if (book && number) loadChapter(edition.code, book, number).then((data) => { if (!cancelled) setNear((c) => ({ ...c, [dir]: data })); }, () => undefined);
     }
     return () => { cancelled = true; };
-  }, [text, books, bookId, chapter, edition.code]);
+  }, [text, previous?.bookId, previous?.chapter, next?.bookId, next?.chapter, edition.code]);
 
   useEffect(() => { void AsyncStorage.getItem(HINT).then((seen) => setHint(!seen)); }, []);
 
@@ -130,8 +135,8 @@ function ChapterView({ target, verse, edition, editions, books, plan, date, free
   const articleTop = useRef(0);
   const scrollY = useRef(0);
   const settling = useRef(false);
-  const latest = useRef({ previous, next, open, enabled: true, reduced, windowHeight });
-  useEffect(() => { latest.current = { previous, next, open, enabled: !!text && picked.length === 0, reduced, windowHeight }; });
+  const latest = useRef({ previous, next, turn, enabled: true, reduced, windowHeight });
+  useEffect(() => { latest.current = { previous, next, turn, enabled: !!text && picked.length === 0, reduced, windowHeight }; });
   const [pan] = useState(() => {
     const to = (dx: number) => (dx < 0 ? latest.current.next : latest.current.previous);
     const reset = () => Animated.timing(x, { toValue: 0, duration: 220, useNativeDriver: true }).start(({ finished }) => { if (finished) setPreview(null); });
@@ -146,7 +151,7 @@ function ChapterView({ target, verse, edition, editions, books, plan, date, free
         const destination = dir && to(g.dx);
         if (!destination) return reset();
         settling.current = true;
-        Animated.timing(x, { toValue: -dir * width.current, duration: latest.current.reduced ? 0 : 220, useNativeDriver: true }).start(() => latest.current.open(destination));
+        Animated.timing(x, { toValue: -dir * width.current, duration: latest.current.reduced ? 0 : 220, useNativeDriver: true }).start(() => latest.current.turn(destination));
       },
     });
   });
@@ -200,10 +205,14 @@ function ChapterView({ target, verse, edition, editions, books, plan, date, free
     toast(ok ? "Versículo copiado com a referência." : "Não foi possível copiar.");
   };
   const toggleRead = () => run(async () => {
-    if (day) await api("/api/progress", read ? "DELETE" : "PUT", { date: day.date, bookId, chapter });
-    else await api("/api/reader/read", read ? "DELETE" : "PUT", { bookId, chapter });
+    let finished = false;
+    if (day) {
+      const r = await api<{ day: { complete: boolean } }>("/api/progress", read ? "DELETE" : "PUT", { date: day.date, bookId, chapter });
+      finished = !read && r.day.complete;
+    } else await api("/api/reader/read", read ? "DELETE" : "PUT", { bookId, chapter });
     await (day ? planApi : readApi).reload();
-    toast(read ? "Marcação removida." : "Capítulo marcado como lido.");
+    setCelebrating(finished);
+    toast(read ? "Marcação removida." : finished ? "Leitura do dia concluída!" : "Capítulo marcado como lido.");
     if (day) void syncReminders();
   });
 
@@ -238,6 +247,7 @@ function ChapterView({ target, verse, edition, editions, books, plan, date, free
   ) : null;
 
   return (
+    <>
     <Screen top={false} overlay={bar} scrollRef={scroll} scrollEventThrottle={32} onScroll={(e) => { scrollY.current = e.nativeEvent.contentOffset.y; }}>
       <View style={{ flexDirection: "row", alignItems: "center", gap: 10, marginBottom: 6 }}>
         <Round icon="back" label="Voltar" size={40} onPress={() => router.dismissTo(day ? `/leitura/${day.date}` : "/biblia")} />
@@ -286,14 +296,15 @@ function ChapterView({ target, verse, edition, editions, books, plan, date, free
         <Actions style={{ marginTop: 0 }}>
           <Btn icon="check" disabled={busy || !ready || (!day && !readApi.data)} onPress={() => void toggleRead()}>{read ? "Desmarcar capítulo" : "Marcar como lido"}</Btn>
           {day ? <Btn kind="secondary" onPress={() => router.dismissTo(`/leitura/${day.date}`)}>Voltar à lista do dia</Btn> : null}
-          {day && read && nextInPlan ? <Btn kind="inverse" iconRight="arrow" onPress={() => router.replace(readerHref({ ...nextInPlan, edition: edition.code, date: day.date }))}>Ler próximo capítulo do dia</Btn> : null}
+          {day && read && !day.complete && next ? <Btn kind="inverse" iconRight="arrow" onPress={() => turn(next)}>Ler próximo capítulo do dia</Btn> : null}
+          {day && nextDay && nextDayStart && (day.complete || !next) ? <Btn kind="inverse" iconRight="arrow" onPress={() => open(nextDayStart, { date: nextDay.date })}>{nextDay.date === addDays((planApi.data ?? plan)!.today, 1) ? "Adiantar leitura de amanhã" : "Ler próximo dia do plano"}</Btn> : null}
         </Actions>
         {planKnown ? <Status>{read ? "Capítulo lido." : "Capítulo ainda não marcado."} {day ? `${day.done} de ${day.total} capítulos do dia${day.complete ? " · dia concluído." : "."}` : "Leitura pessoal, independente do plano."}</Status> : planApi.error ? <Status error>{planApi.error}</Status> : null}
         {error && !picked.length ? <Status error>{error}</Status> : null}
       </View>
       <View style={{ flexDirection: "row", justifyContent: "space-between", gap: 10, marginTop: 16 }}>
-        {previous ? <Btn kind="secondary" icon="back" onPress={() => open(previous)}>Anterior</Btn> : <View />}
-        {next ? <Btn kind="secondary" iconRight="arrow" onPress={() => open(next)}>Próximo</Btn> : null}
+        {previous ? <Btn kind="secondary" icon="back" onPress={() => turn(previous)}>Anterior</Btn> : <View />}
+        {next ? <Btn kind="secondary" iconRight="arrow" onPress={() => turn(next)}>Próximo</Btn> : null}
       </View>
 
       <Sheet open={note !== null} title="Salvar versículo" onClose={() => { setNote(null); setError(""); }}>
@@ -303,6 +314,8 @@ function ChapterView({ target, verse, edition, editions, books, plan, date, free
         <Actions><Btn disabled={busy} onPress={() => void save()}>Salvar</Btn><Btn kind="secondary" onPress={() => { setNote(null); setError(""); }}>Cancelar</Btn></Actions>
       </Sheet>
     </Screen>
+    {celebrating ? <DayCelebration reduced={reduced} /> : null}
+    </>
   );
 }
 

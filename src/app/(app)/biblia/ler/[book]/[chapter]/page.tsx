@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import { ReaderClient } from "@/components/reader/ReaderClient";
 import { PageHead } from "@/components/ui/primitives";
 import { campaignToday } from "@/lib/campaign";
-import { isDateOnly, longDate } from "@/lib/dates";
+import { addDays, isDateOnly, longDate } from "@/lib/dates";
 import { requirePageUser } from "@/modules/accounts/guards";
 import { BOOKS, getBookById, isValidChapter } from "@/modules/bible/canon";
 import { listActiveEditions, resolveEdition } from "@/modules/bible/service";
@@ -11,7 +11,7 @@ import { bookIdFromSlug, readerHref } from "@/modules/reading/links";
 import { getPreference, listHighlights, listSavedForChapter } from "@/modules/reading/personal";
 import { getMemberProgress } from "@/modules/reading/progress";
 import { getFreeRead } from "@/modules/reading/free-reading";
-import { nextPlanChapter } from "@/modules/reading/flow";
+import { firstUnreadChapter, nextPlanChapter, nextPlanDay } from "@/modules/reading/flow";
 
 export const metadata: Metadata = { title: "Leitor" };
 
@@ -67,15 +67,20 @@ export default async function ReaderPage({
   const inDay = day?.chapters.find((c) => c.bookId === bookId && c.chapter === chapter);
   const plan = day && inDay ? { date: day.date, read: inDay.read, dayDone: day.done, dayTotal: day.total } : null;
 
+  // No plano, anterior e próximo seguem a ordem do dia; a sequência da Bíblia é só da leitura livre.
+  const step = (dir: -1 | 1) => {
+    if (!plan || !day) return neighbor(bookId, chapter, dir);
+    const c = nextPlanChapter(day.chapters, bookId, chapter, dir);
+    return c && { bookId: c.bookId, chapter: c.chapter };
+  };
+  const prev = step(-1);
+  const next = step(1);
   const link = (n: { bookId: number; chapter: number } | null) =>
-    n
-      ? readerHref({
-          ...n,
-          edition: edition.code,
-          date: plan && day?.chapters.some((c) => c.bookId === n.bookId && c.chapter === n.chapter) ? plan.date : null,
-          mode: sp.modo === "livre" ? "livre" : undefined,
-        })
-      : null;
+    n ? readerHref({ ...n, edition: edition.code, date: plan?.date, mode: plan ? undefined : "livre" }) : null;
+
+  const today = campaignToday();
+  const nextDay = plan && progress ? nextPlanDay(progress.days, plan.date) : null;
+  const nextDayStart = nextDay && firstUnreadChapter(nextDay.chapters);
 
   return (
     <div className="reader-page">
@@ -95,11 +100,14 @@ export default async function ReaderPage({
         backHref={plan ? `/leitura/${plan.date}` : "/biblia"}
         planDateLabel={plan ? longDate(plan.date) : null}
         freeMode={sp.modo === "livre"}
-        nextPlanHref={plan && day ? (() => { const next = nextPlanChapter(day.chapters, bookId, chapter); return next ? readerHref({ bookId: next.bookId, chapter: next.chapter, edition: edition.code, date: plan.date }) : null; })() : null}
-        prevHref={link(neighbor(bookId, chapter, -1))}
-        nextHref={link(neighbor(bookId, chapter, 1))}
-        prevChapter={neighbor(bookId, chapter, -1)}
-        nextChapter={neighbor(bookId, chapter, 1)}
+        nextDay={nextDay && nextDayStart ? {
+          href: readerHref({ bookId: nextDayStart.bookId, chapter: nextDayStart.chapter, edition: edition.code, date: nextDay.date }),
+          label: nextDay.date === addDays(today, 1) ? "Adiantar leitura de amanhã" : "Ler próximo dia do plano",
+        } : null}
+        prevHref={link(prev)}
+        nextHref={link(next)}
+        prevChapter={prev}
+        nextChapter={next}
       />
     </div>
   );

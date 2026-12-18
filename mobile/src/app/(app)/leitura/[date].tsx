@@ -1,12 +1,14 @@
 import { useLocalSearchParams } from "expo-router";
 import { useState } from "react";
 import { Pressable, View } from "react-native";
+import { DayCelebration } from "@/components/DayCelebration";
 import { Icon } from "@/components/Icon";
 import { ApiScreen } from "@/components/Screen";
 import { useToast } from "@/components/toast";
 import { Actions, BoxIcon, Btn, Empty, go, Meter, PageHead, Panel, s, Stack, Status, T } from "@/components/ui";
 import { api, useApi } from "@/lib/api";
 import { longDate } from "@/lib/dates";
+import { useReducedMotion } from "@/lib/motion";
 import { readerHref, type Chapter, type Plan } from "@/lib/reading";
 import { syncReminders } from "@/lib/reminders";
 import { colors } from "@/lib/theme";
@@ -20,14 +22,18 @@ export default function DayScreen() {
   // Marcação otimista: vale só até o servidor responder.
   const [pending, setPending] = useState<{ key: string; read: boolean } | null>(null);
   const [error, setError] = useState("");
+  const [celebrating, setCelebrating] = useState(false);
+  const reduced = useReducedMotion();
 
   async function toggle(c: Chapter) {
     setPending({ key: key(c), read: !c.read });
     setError("");
     try {
-      await api("/api/progress", c.read ? "DELETE" : "PUT", { date, bookId: c.bookId, chapter: c.chapter });
+      const { day } = await api<{ day: { complete: boolean } }>("/api/progress", c.read ? "DELETE" : "PUT", { date, bookId: c.bookId, chapter: c.chapter });
       await source.reload();
-      toast(c.read ? "Marcação removida." : "Capítulo marcado como lido.");
+      const finished = !c.read && day.complete;
+      setCelebrating(finished);
+      toast(c.read ? "Marcação removida." : finished ? "Leitura do dia concluída!" : "Capítulo marcado como lido.");
       void syncReminders();
     } catch {
       setError("Não foi possível salvar agora. Sua marcação não foi alterada. Tente novamente.");
@@ -37,6 +43,7 @@ export default function DayScreen() {
   }
 
   return (
+    <>
     <ApiScreen source={source}>
       {(plan) => {
         const day = plan.days.find((d) => d.date === date);
@@ -76,5 +83,7 @@ export default function DayScreen() {
         );
       }}
     </ApiScreen>
+    {celebrating ? <DayCelebration reduced={reduced} /> : null}
+    </>
   );
 }

@@ -5,6 +5,7 @@ import { useState } from "react";
 import { Icon } from "@/components/ui/Icon";
 import { Meter, PageHead } from "@/components/ui/primitives";
 import { useToast } from "@/components/shell/Toast";
+import { DayCelebration } from "./DayCelebration";
 import { readerHref } from "@/modules/reading/links";
 
 interface Chapter {
@@ -28,6 +29,7 @@ export function DayChecklist({
   const [chapters, setChapters] = useState(initial);
   const [pending, setPending] = useState<string | null>(null);
   const [error, setError] = useState("");
+  const [celebrating, setCelebrating] = useState(false);
   const toast = useToast();
   const done = chapters.filter((c) => c.read).length;
   const complete = chapters.length > 0 && done === chapters.length;
@@ -46,10 +48,11 @@ export function DayChecklist({
         body: JSON.stringify({ date, bookId: c.bookId, chapter: c.chapter }),
       });
       if (!res.ok) throw new Error();
-      const { day } = (await res.json()) as { day: { chapters: { bookId: number; chapter: number; read: boolean }[] } };
+      const { day } = (await res.json()) as { day: { complete: boolean; chapters: { bookId: number; chapter: number; read: boolean }[] } };
       setChapters((prev) =>
         prev.map((p) => ({ ...p, read: day.chapters.find((d) => d.bookId === p.bookId && d.chapter === p.chapter)?.read ?? p.read })),
       );
+      setCelebrating(!c.read && day.complete);
       toast(c.read ? "Marcação removida." : "Capítulo marcado como lido.");
     } catch {
       setChapters(before);
@@ -108,6 +111,7 @@ export function DayChecklist({
           Leitura concluída. Seu progresso foi atualizado.
         </p>
       ) : null}
+      {celebrating ? <DayCelebration /> : null}
       <div className="actions">
         <Link href="/plano" className="btn secondary">
           <Icon name="cal" />

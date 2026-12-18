@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { Icon } from "@/components/ui/Icon";
 import { useToast } from "@/components/shell/Toast";
+import { DayCelebration } from "@/components/plan/DayCelebration";
 import type { ChapterDTO } from "@/modules/bible/service";
 import { readerHref } from "@/modules/reading/links";
 import { formatVerseRanges, HIGHLIGHT_LABELS } from "./format";
@@ -61,7 +62,7 @@ export function ReaderClient(props: {
   nextHref: string | null;
   prevChapter: { bookId: number; chapter: number } | null;
   nextChapter: { bookId: number; chapter: number } | null;
-  nextPlanHref: string | null;
+  nextDay: { href: string; label: string } | null;
   freeMode: boolean;
 }) {
   const { editions, editionCode, books, bookId, chapter, plan: planInit } = props;
@@ -75,6 +76,7 @@ export function ReaderClient(props: {
   const [highlights, setHighlights] = useState<Map<number, string>>(new Map(props.highlights.map((h) => [h.verse, h.color])));
   const [saved, setSaved] = useState<Map<number, SavedItem>>(new Map(props.saved.map((s) => [s.verse, s])));
   const [plan, setPlan] = useState(planInit);
+  const [celebrating, setCelebrating] = useState(false);
   const [freeRead, setFreeRead] = useState(props.freeRead);
   const [actionError, setActionError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -92,6 +94,7 @@ export function ReaderClient(props: {
   const fontTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const touchStart = useRef<{ x: number; y: number } | null>(null);
   const book = books.find((b) => b.id === bookId)!;
+  const dayComplete = !!plan && plan.dayDone === plan.dayTotal;
 
   // Carrega o capítulo na API do servidor (que consulta o provedor bíblico).
   useEffect(() => {
@@ -317,6 +320,7 @@ export function ReaderClient(props: {
       );
       const read = r.day.chapters.find((c) => c.bookId === bookId && c.chapter === chapter)?.read ?? false;
       setPlan({ ...plan, read, dayDone: r.day.done, dayTotal: r.day.total });
+      setCelebrating(read && r.day.done === r.day.total);
       toast(read ? "Capítulo marcado como lido." : "Marcação removida.");
     });
 
@@ -551,10 +555,11 @@ export function ReaderClient(props: {
             {plan ? <Link href={`/leitura/${plan.date}`} className="btn secondary">
               Voltar à lista do dia
             </Link> : null}
-            {plan?.read && props.nextPlanHref ? <Link href={props.nextPlanHref} className="btn inverse">Ler próximo capítulo do dia <Icon name="arrow" /></Link> : null}
+            {plan?.read && !dayComplete && props.nextHref ? <Link href={props.nextHref} className="btn inverse">Ler próximo capítulo do dia <Icon name="arrow" /></Link> : null}
+            {props.nextDay && (dayComplete || !props.nextHref) ? <Link href={props.nextDay.href} className="btn inverse">{props.nextDay.label} <Icon name="arrow" /></Link> : null}
           </div>
           <p className="status" role="status">
-            {plan ? <>{plan.read ? "Capítulo lido." : "Capítulo ainda não marcado."} {plan.dayDone} de {plan.dayTotal} capítulos do dia{plan.dayDone === plan.dayTotal ? " · dia concluído." : "."}</> : <>{freeRead ? "Capítulo lido." : "Capítulo ainda não marcado."} Leitura pessoal, independente do plano.</>}
+            {plan ? <>{plan.read ? "Capítulo lido." : "Capítulo ainda não marcado."} {plan.dayDone} de {plan.dayTotal} capítulos do dia{dayComplete ? " · dia concluído." : "."}</> : <>{freeRead ? "Capítulo lido." : "Capítulo ainda não marcado."} Leitura pessoal, independente do plano.</>}
           </p>
           {actionError && picked.length === 0 ? (
             <p className="status error" role="alert">
@@ -562,10 +567,11 @@ export function ReaderClient(props: {
             </p>
           ) : null}
         </section>
-      <nav className="reader-pagination" aria-label="Navegação entre capítulos">
+      <nav className="reader-pagination" aria-label={plan ? "Navegação entre capítulos do dia" : "Navegação entre capítulos"}>
         {props.prevHref ? <Link href={props.prevHref} className="btn secondary"><Icon name="back" /> Anterior</Link> : <span />}
         {props.nextHref ? <Link href={props.nextHref} className="btn secondary">Próximo <Icon name="arrow" /></Link> : null}
       </nav>
+      {celebrating ? <DayCelebration /> : null}
 
       <dialog
         ref={dialogRef}
