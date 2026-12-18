@@ -211,4 +211,5 @@ npm start
 - `EXPO_PUBLIC_*` vai embutido no app: não coloque segredos nessas variáveis.
 - As telas do membro em `mobile/src/app` usam os mesmos caminhos do site. Ao mudar uma tela do membro no site, mude também a do app; o portal existe só no site.
 - Publique o servidor antes do app: as telas dependem das rotas de leitura da API (`/api/daily`, `/api/ebd`, `/api/medals`, entre outras).
+- As lojas pedem endereços públicos: política em `/privacidade`, suporte e regras dos comentários em `/suporte` e exclusão de conta em `/excluir-conta`. Defina `CONTACT_EMAIL` no servidor para exibir o e-mail de contato nessas páginas. Excluir a conta apaga os dados do membro no app, não o cadastro InPeace; contas com perfil de equipe precisam perder os perfis antes.
 - O lembrete diário é agendado no próprio aparelho (até 60 dias à frente, renovado a cada abertura). Avisos enviados pelo portal só chegam ao app quando houver Firebase e APNs. No Expo Go do Android, notificações não funcionam; use um build instalado.

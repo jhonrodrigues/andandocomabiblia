@@ -1,8 +1,8 @@
 import { useState } from "react";
-import { View } from "react-native";
+import { Linking, View } from "react-native";
 import { PublicScreen } from "@/components/Screen";
 import { Btn, FormError, go, Input, PageHead, Panel, Subtle } from "@/components/ui";
-import { useAction } from "@/lib/api";
+import { API_URL, useAction } from "@/lib/api";
 import { useSession } from "@/lib/session";
 
 export default function SignIn() {
@@ -27,6 +27,7 @@ export default function SignIn() {
       <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 18, marginTop: 19 }}>
         <Subtle accessibilityRole="link" onPress={() => go("/cadastro")} style={{ textDecorationLine: "underline" }}>Ainda não tenho cadastro</Subtle>
         <Subtle accessibilityRole="link" onPress={() => go("/esqueci-senha")} style={{ textDecorationLine: "underline" }}>Esqueci minha senha</Subtle>
+        <Subtle accessibilityRole="link" onPress={() => void Linking.openURL(`${API_URL}/privacidade`)} style={{ textDecorationLine: "underline" }}>Privacidade</Subtle>
       </View>
     </PublicScreen>
   );

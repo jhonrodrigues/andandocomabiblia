@@ -7,8 +7,12 @@
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
     "ios": {
-      "supportsTablet": true,
-      "bundleIdentifier": "com.lagoinhaalphaville.andandocomabiblia"
+      "supportsTablet": false,
+      "bundleIdentifier": "com.lagoinhaalphaville.andandocomabiblia",
+      "infoPlist": {
+        "ITSAppUsesNonExemptEncryption": false,
+        "CFBundleDevelopmentRegion": "pt_BR"
+      }
     },
     "android": {
       "package": "com.lagoinhaalphaville.andandocomabiblia",
@@ -54,6 +58,12 @@
     "platforms": [
       "ios",
       "android"
-    ]
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "f9e40c9d-3c9e-4a46-8d99-0ac2905471e7"
+      }
+    },
+    "owner": "jbagent"
   }
 }

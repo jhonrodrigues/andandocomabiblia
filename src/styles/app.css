@@ -241,7 +241,7 @@ body:has(.video-immersive) .toast{z-index:100;top:calc(68px + env(safe-area-inse
 .video-comment:last-child{border-bottom:0}
 .video-comment-meta{display:flex;gap:8px;align-items:baseline;font-size:13px}.video-comment-meta span{color:var(--slate);font-size:12px}
 .video-comment p{margin:3px 0 0;font-size:15px;line-height:1.45;overflow-wrap:anywhere;white-space:pre-wrap}
-.video-comment-actions{margin-top:2px;font-size:12px;color:var(--slate)}
+.video-comment-actions{display:flex;align-items:center;gap:16px;margin-top:2px;font-size:12px;color:var(--slate)}
 .video-sheet-note{padding:26px 6px;text-align:center;color:var(--slate);font-size:14px}
 .video-sheet-link{border:0;background:none;padding:8px 0;margin:0;color:var(--slate);font:600 12px/1 inherit;text-decoration:underline;text-underline-offset:3px;cursor:pointer;min-height:36px}
 .video-sheet-more{display:block;width:100%;margin:6px 0;min-height:44px;border:1px solid var(--line);border-radius:12px;background:none;color:var(--navy);font-weight:650;cursor:pointer}
@@ -417,3 +417,8 @@ body:has(.video-immersive) .toast{z-index:100;top:calc(68px + env(safe-area-inse
 @keyframes day-confetti{to{transform:translateY(110vh) rotate(720deg)}}
 @keyframes day-card{0%,100%{opacity:0}10%,85%{opacity:1}}
 @media(prefers-reduced-motion:reduce){.day-celebration i{display:none}}
+
+.video-sheet-rules{margin-top:8px;font-size:12px;color:var(--slate)}.video-sheet-rules a{text-decoration:underline}
+
+/* Textos legais */
+.legal h2{font-size:19px;margin:22px 0 7px}.legal h2:first-child{margin-top:0}.legal ul{padding-left:20px;display:grid;gap:6px}.legal p+p{margin-top:9px}.legal a{text-decoration:underline}

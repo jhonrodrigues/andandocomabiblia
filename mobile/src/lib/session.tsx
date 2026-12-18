@@ -6,7 +6,7 @@ import { setDeviceReminders } from "./reminders";
 const KEY = "acb_session";
 type Status = "loading" | "out" | "in";
 
-const SessionContext = createContext<{ status: Status; signIn(email: string, password: string): Promise<void>; signOut(): Promise<void> } | null>(null);
+const SessionContext = createContext<{ status: Status; signIn(email: string, password: string): Promise<void>; signOut(): Promise<void>; deleteAccount(): Promise<void> } | null>(null);
 
 export function useSession() {
   const value = use(SessionContext);
@@ -40,11 +40,20 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   async function signOut() {
     // Só sai depois de o servidor revogar o token; sem rede, o erro aparece e a pessoa tenta de novo.
     await api("/api/auth/logout", "POST");
+    await forget();
+  }
+
+  async function deleteAccount() {
+    await api("/api/me", "DELETE", { confirm: "EXCLUIR" });
+    await forget();
+  }
+
+  async function forget() {
     await SecureStore.deleteItemAsync(KEY);
     await setDeviceReminders(false).catch(() => undefined);
     setToken(null);
     setStatus("out");
   }
 
-  return <SessionContext value={{ status, signIn, signOut }}>{children}</SessionContext>;
+  return <SessionContext value={{ status, signIn, signOut, deleteAccount }}>{children}</SessionContext>;
 }

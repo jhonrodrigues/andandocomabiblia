@@ -4,6 +4,7 @@ import { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
 import { HttpError } from "@/lib/http";
 import { registrationOpen } from "@/modules/settings";
+import { ASSIGNABLE_ROLES } from "./permissions";
 import { dummyHash, hashPassword, verifyPassword } from "./password";
 
 export const emailSchema = z.string().trim().toLowerCase().email().max(160);
@@ -47,4 +48,12 @@ export async function registerMember(input: z.infer<typeof registerSchema>) {
 
 export async function updateProfileName(userId: string, name: string) {
   return db.user.update({ where: { id: userId }, data: { name } });
+}
+
+/** Exclusão pedida pelo próprio membro. Leituras, notas, presenças e comentários saem em cascata; o cadastro da igreja não é alterado. */
+export async function deleteOwnAccount(userId: string, email: string) {
+  // A equipe fica de fora: a exclusão levaria junto a escala de pastores ou o último administrador.
+  const { count } = await db.user.deleteMany({ where: { id: userId, NOT: { roles: { hasSome: ASSIGNABLE_ROLES } } } });
+  if (!count) throw new HttpError(409, "team_account", "Esta conta faz parte da equipe. Peça à administração para retirar seus perfis e tente de novo.");
+  await db.rateLimitHit.deleteMany({ where: { OR: [{ key: { contains: userId } }, { key: { endsWith: `:${email}` } }] } });
 }

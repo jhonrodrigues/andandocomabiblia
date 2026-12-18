@@ -138,6 +138,18 @@ export function VideoComments({ date, open, onClose, onTotal }: { date: string; 
     setStatus("Comentário excluído.");
   }
 
+  async function block(c: Comment) {
+    if (!window.confirm(`Bloquear ${c.author}? Você deixa de ver os comentários dessa pessoa. Para desfazer, vá em Perfil → Pessoas bloqueadas.`)) return;
+    const res = await fetch(`/api/video-social/comments/${c.id}/block`, { method: "POST" }).catch(() => null);
+    if (!res?.ok) {
+      setStatus(await readError(res, "Não foi possível bloquear."));
+      return;
+    }
+    setLoaded(false); // recarrega a lista sem os comentários da pessoa
+    setNextBefore(null);
+    setStatus("Pessoa bloqueada.");
+  }
+
   async function report(id: string) {
     if (!window.confirm("Denunciar este comentário à equipe?")) return;
     const res = await fetch(`/api/video-social/comments/${id}/report`, { method: "POST" }).catch(() => null);
@@ -215,6 +227,11 @@ export function VideoComments({ date, open, onClose, onTotal }: { date: string; 
                         Denunciar
                       </button>
                     )}
+                    {c.mine ? null : (
+                      <button type="button" className="video-sheet-link" onClick={() => void block(c)}>
+                        Bloquear
+                      </button>
+                    )}
                   </div>
                 </li>
               ))}
@@ -252,6 +269,13 @@ export function VideoComments({ date, open, onClose, onTotal }: { date: string; 
               {busy ? "Enviando…" : "Enviar"}
             </button>
           </div>
+          <p className="video-sheet-rules">
+            Ao enviar, você concorda com as{" "}
+            <a href="/suporte#regras" target="_blank" rel="noreferrer">
+              regras dos comentários
+            </a>
+            .
+          </p>
           {formError ? (
             <p className="video-sheet-error" role="alert">
               {formError}

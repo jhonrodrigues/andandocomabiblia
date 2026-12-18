@@ -39,7 +39,7 @@ export function proxy(req: NextRequest) {
       const destination = adminTarget(req, cleanPath);
       return destination ? NextResponse.redirect(destination, 307) : hidden();
     }
-    if (!pathname.startsWith("/api/") && !["/boas-vindas", "/entrar", "/inpeace", "/cadastro", "/esqueci-senha"].includes(pathname) && !req.cookies.has("acb_session")) {
+    if (!pathname.startsWith("/api/") && !["/boas-vindas", "/entrar", "/inpeace", "/cadastro", "/esqueci-senha", "/privacidade", "/excluir-conta", "/suporte"].includes(pathname) && !req.cookies.has("acb_session")) {
       const login = new URL(pathname === "/" ? "/boas-vindas" : "/entrar", req.url);
       if (pathname !== "/") login.searchParams.set("next", `${pathname}${search}`);
       return NextResponse.redirect(login, 307);

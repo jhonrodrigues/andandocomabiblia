@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
-import { Alert, FlatList, Pressable, TextInput, View } from "react-native";
-import { api, useAction } from "@/lib/api";
+import { Alert, FlatList, Linking, Pressable, TextInput, View } from "react-native";
+import { api, API_URL, useAction } from "@/lib/api";
 import { colors } from "@/lib/theme";
 import { Btn, FormError, s, Sheet, T } from "./ui";
 
@@ -46,6 +46,10 @@ export function VideoComments({ date, open, onClose, onTotal }: { date: string; 
     if (hidden) without(id);
     else setReported((r) => new Set(r).add(id));
   }) }]);
+  const block = (c: Comment) => Alert.alert(`Bloquear ${c.author}?`, "Você deixa de ver os comentários dessa pessoa. Para desfazer, vá em Perfil → Pessoas bloqueadas.", [{ text: "Cancelar", style: "cancel" }, { text: "Bloquear", style: "destructive", onPress: () => void runList(async () => {
+    await api(`/api/video-social/comments/${c.id}/block`, "POST");
+    change(await api<Page>(url));
+  }) }]);
   const submit = () => form.run(async () => {
     const { comment } = await api<{ comment: Comment }>("/api/video-social/comments", "POST", { date, body: text.trim() });
     setText("");
@@ -62,7 +66,12 @@ export function VideoComments({ date, open, onClose, onTotal }: { date: string; 
           <View style={{ paddingTop: 12, borderBottomWidth: 1, borderColor: colors.line }}>
             <View style={{ flexDirection: "row", gap: 8, alignItems: "baseline" }}><T size={13} weight="700">{c.author}</T><T size={12} color={colors.slate}>{ago(c.createdAt)}</T></View>
             <T size={15} style={{ marginTop: 3 }}>{c.body}</T>
-            {c.mine ? <Link onPress={() => remove(c.id)}>Excluir</Link> : reported.has(c.id) ? <T size={12} color={colors.slate} style={{ paddingVertical: 9 }}>Denunciado</T> : <Link onPress={() => report(c.id)}>Denunciar</Link>}
+            {c.mine ? <Link onPress={() => remove(c.id)}>Excluir</Link> : (
+              <View style={{ flexDirection: "row", alignItems: "center", gap: 16 }}>
+                {reported.has(c.id) ? <T size={12} color={colors.slate} style={{ paddingVertical: 9 }}>Denunciado</T> : <Link onPress={() => report(c.id)}>Denunciar</Link>}
+                <Link onPress={() => block(c)}>Bloquear</Link>
+              </View>
+            )}
           </View>
         )} />
       <View style={{ padding: 14, paddingTop: 10, borderTopWidth: 1, borderColor: colors.line }}>
@@ -71,6 +80,7 @@ export function VideoComments({ date, open, onClose, onTotal }: { date: string; 
           <T size={12} weight={text.length > MAX - 80 ? "700" : "400"} color={text.length > MAX - 80 ? colors.rust : colors.slate}>{text.length}/{MAX}</T>
           <Btn kind="inverse" disabled={!text.trim() || form.busy} onPress={() => void submit()}>{form.busy ? "Enviando…" : "Enviar"}</Btn>
         </View>
+        <T size={12} color={colors.slate} style={{ marginTop: 8 }}>Ao enviar, você concorda com as <T size={12} color={colors.slate} accessibilityRole="link" onPress={() => void Linking.openURL(`${API_URL}/suporte#regras`)} style={{ textDecorationLine: "underline" }}>regras dos comentários</T>.</T>
         <FormError>{form.error}</FormError>
       </View>
     </Sheet>

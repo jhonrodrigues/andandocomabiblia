@@ -19,6 +19,10 @@ export default async function ProfilePage() {
         <Tile href="/video/salvos" title="Vídeos salvos" detail="Vídeos do dia que você guardou" icon="play" variant="row" />
         <Tile href="/perfil/lembretes" title="Lembrete diário" detail="Escolha seu horário" icon="bell" variant="row" />
         <Tile href="/perfil/instalar" title="Instalar app" detail="Abra direto da tela inicial" icon="home" variant="row" />
+        <Tile href="/perfil/bloqueados" title="Pessoas bloqueadas" detail="Comentários que você não vê" icon="people" variant="row" />
+        <Tile href="/suporte" title="Suporte" detail="Ajuda, contato e regras dos comentários" icon="bell" variant="row" />
+        <Tile href="/privacidade" title="Política de privacidade" detail="Como cuidamos dos seus dados" icon="book" variant="row" />
+        <Tile href="/excluir-conta" title="Excluir conta" detail="Apagar sua conta e seus dados" icon="user" variant="row" />
       </div>
       <div className="actions space">
         <LogoutButton />

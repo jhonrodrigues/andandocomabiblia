@@ -5,13 +5,16 @@ import { fromDateOnly } from "@/lib/dates";
 import {
   REPORT_HIDE_THRESHOLD,
   addComment,
+  blockCommentAuthor,
   deleteOwnComment,
   getSocialState,
+  listBlocks,
   listComments,
   listModeration,
   listSavedVideos,
   moderateComment,
   publicName,
+  removeBlock,
   reportComment,
   setLike,
   setSave,
@@ -164,5 +167,28 @@ describe("denúncias e moderação", () => {
     const logs = await db.auditLog.findMany({ where: { actorId: actor.id, entity: "VideoComment" }, orderBy: { createdAt: "asc" } });
     expect(logs.map((l) => l.action)).toEqual(["video.comment.show", "video.comment.hide", "video.comment.delete"]);
     await expect(moderateComment(actor.id, comment.id, "hide")).rejects.toMatchObject({ status: 404 });
+  });
+});
+
+describe("bloquear pessoa", () => {
+  it("esconde os comentários só de quem bloqueou e volta a mostrar ao desbloquear", async () => {
+    const [a, b, c] = users;
+    const comment = await addComment(b.id, DAY, "comentário de quem será bloqueado", today);
+    const sees = async (viewer: string) => (await listComments(viewer, DAY, { today })).items.some((i) => i.id === comment.id);
+    const before = (await getSocialState(a.id, DAY, today)).comments;
+
+    await expect(blockCommentAuthor(b.id, comment.id)).rejects.toMatchObject({ code: "own_comment" });
+    await blockCommentAuthor(a.id, comment.id);
+    await blockCommentAuthor(a.id, comment.id);
+    expect(await sees(a.id)).toBe(false);
+    expect((await getSocialState(a.id, DAY, today)).comments).toBeLessThan(before);
+    expect(await sees(c.id)).toBe(true);
+
+    const blocks = await listBlocks(a.id);
+    expect(blocks).toEqual([{ id: expect.any(String), name: publicName(b.name) }]);
+    await removeBlock(c.id, blocks[0].id); // outra pessoa não desfaz o bloqueio
+    expect(await sees(a.id)).toBe(false);
+    await removeBlock(a.id, blocks[0].id);
+    expect(await sees(a.id)).toBe(true);
   });
 });

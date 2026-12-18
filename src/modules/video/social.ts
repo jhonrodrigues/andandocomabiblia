@@ -27,6 +27,9 @@ export function publicName(name: string): string {
   return `${parts[0]} ${parts[parts.length - 1][0].toUpperCase()}.`;
 }
 
+/** Comentários que este membro pode ver: sem os ocultos e sem os de quem ele bloqueou. */
+const visibleTo = (viewerId: string, videoKey: string) => ({ videoKey, hidden: false, user: { blocksReceived: { none: { blockerId: viewerId } } } });
+
 /** Identifica o vídeo publicado no dia. Datas futuras ou sem vídeo publicado não existem para o membro. */
 async function resolveVideo(date: string, today: string) {
   if (!isDateOnly(date) || date > today) throw notFound("Vídeo");
@@ -42,7 +45,7 @@ export async function getSocialState(userId: string, date: string, today = campa
     db.videoLike.count({ where: { videoKey: key } }),
     db.videoLike.count({ where: { videoKey: key, userId } }),
     db.videoSave.count({ where: { videoKey: key, userId } }),
-    db.videoComment.count({ where: { videoKey: key, hidden: false } }),
+    db.videoComment.count({ where: visibleTo(userId, key) }),
   ]);
   return { likes, liked: liked > 0, saved: saved > 0, comments };
 }
@@ -94,12 +97,12 @@ export async function listComments(viewerId: string, date: string, opts: { befor
   if (before && Number.isNaN(before.getTime())) throw badRequest("Cursor inválido.", "invalid_cursor");
   const [rows, total] = await Promise.all([
     db.videoComment.findMany({
-      where: { videoKey: key, hidden: false, ...(before ? { createdAt: { lt: before } } : {}) },
+      where: { ...visibleTo(viewerId, key), ...(before ? { createdAt: { lt: before } } : {}) },
       orderBy: [{ createdAt: "desc" }, { id: "desc" }],
       take: limit + 1,
       include: { user: { select: { name: true } } },
     }),
-    db.videoComment.count({ where: { videoKey: key, hidden: false } }),
+    db.videoComment.count({ where: visibleTo(viewerId, key) }),
   ]);
   const page = rows.slice(0, limit);
   return {
@@ -134,6 +137,24 @@ export async function reportComment(userId: string, commentId: string) {
   if (reports < REPORT_HIDE_THRESHOLD) return { reported: true, hidden: false };
   await db.videoComment.updateMany({ where: { id: commentId, hidden: false }, data: { hidden: true, hiddenAt: new Date(), hiddenById: null } });
   return { reported: true, hidden: true };
+}
+
+/** Bloqueia o autor a partir do comentário: o app nunca recebe o id de outra pessoa. */
+export async function blockCommentAuthor(userId: string, commentId: string) {
+  const comment = await db.videoComment.findUnique({ where: { id: commentId }, select: { userId: true, hidden: true } });
+  if (!comment || comment.hidden) throw notFound("Comentário");
+  if (comment.userId === userId) throw badRequest("Você não pode bloquear a si mesmo.", "own_comment");
+  const pair = { blockerId: userId, blockedId: comment.userId };
+  await db.userBlock.upsert({ where: { blockerId_blockedId: pair }, create: pair, update: {} });
+}
+
+export async function listBlocks(userId: string) {
+  const rows = await db.userBlock.findMany({ where: { blockerId: userId }, orderBy: [{ createdAt: "desc" }, { id: "desc" }], include: { blocked: { select: { name: true } } } });
+  return rows.map((b) => ({ id: b.id, name: publicName(b.blocked.name) }));
+}
+
+export async function removeBlock(userId: string, blockId: string) {
+  await db.userBlock.deleteMany({ where: { id: blockId, blockerId: userId } });
 }
 
 export async function listModeration(filter: "pending" | "all") {

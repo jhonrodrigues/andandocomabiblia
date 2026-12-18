@@ -10,6 +10,8 @@ const schema = z.object({
   DATABASE_URL: z.string().min(1),
   APP_URL: z.string().url().optional(),
   ADMIN_URL: z.string().optional(),
+  // E-mail público de suporte e privacidade, exibido em /suporte e /privacidade.
+  CONTACT_EMAIL: z.string().email().optional().or(z.literal("").transform(() => undefined)),
   SESSION_TTL_DAYS: z.coerce.number().int().min(1).max(365).default(30),
   CAMPAIGN_TODAY_OVERRIDE: z
     .string()
