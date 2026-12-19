@@ -1,6 +1,6 @@
 import "server-only";
 import { db } from "@/lib/db";
-import { getBibleProvider, BibleProviderError } from "@/integrations/bible";
+import { getBibleProvider, BibleProviderError, type BibleProvider } from "@/integrations/bible";
 import { BOOKS, getBookById, isValidChapter, type BibleBook } from "./canon";
 import { normalizeVerseText } from "./normalize";
 
@@ -66,11 +66,14 @@ export interface ChapterDTO {
   reference: string;
   verses: { number: number; text: string }[];
   source: { provider: string; simulated: boolean; cached: boolean };
+  copyright: string | null;
+  fumsToken: string | null;
 }
 
 const CACHE_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 
 type CachedVerses = { verse: number; text: string }[];
+type CachedChapter = { verses: CachedVerses; copyright: string | null; fumsToken: string | null };
 
 function sanitize(raw: { verse: number; text: string }[]): CachedVerses {
   const seen = new Set<number>();
@@ -84,6 +87,27 @@ function sanitize(raw: { verse: number; text: string }[]): CachedVerses {
   return clean.sort((a, b) => a.verse - b.verse);
 }
 
+// Muitos membros abrem o mesmo capítulo ao mesmo tempo: uma só consulta à API, que tem cota mensal.
+const pending = new Map<string, Promise<CachedChapter>>();
+
+async function fetchChapter(provider: BibleProvider, sourceId: string, bookId: number, chapter: number, cache: boolean): Promise<CachedChapter> {
+  const raw = await provider.getChapter(sourceId, bookId, chapter);
+  const content: CachedChapter = { verses: sanitize(raw.verses), copyright: raw.copyright ?? null, fumsToken: raw.fumsToken ?? null };
+  if (content.verses.length === 0) {
+    throw new BibleProviderError("invalid_response", "A fonte bíblica não devolveu versículos para este capítulo.");
+  }
+  if (cache) {
+    await db.bibleChapterCache
+      .upsert({
+        where: { provider_sourceId_bookId_chapter: { provider: provider.id, sourceId, bookId, chapter } },
+        create: { provider: provider.id, sourceId, bookId, chapter, content },
+        update: { content, fetchedAt: new Date() },
+      })
+      .catch(() => undefined); // falha de cache nunca derruba a leitura
+  }
+  return content;
+}
+
 export async function getChapter(editionCode: string, bookId: number, chapter: number): Promise<ChapterDTO> {
   if (!isValidChapter(bookId, chapter)) throw new InvalidReferenceError();
   const book = getBookById(bookId)!;
@@ -93,38 +117,24 @@ export async function getChapter(editionCode: string, bookId: number, chapter: n
 
   const provider = getBibleProvider(edition.sourceId); // lança not_configured quando não houver integração
 
-  let verses: CachedVerses | null = null;
-  let cached = false;
+  const { sourceId } = edition;
   // Texto simulado nunca entra nem sai do cache: ele não pode se passar por texto da API real.
-  if (edition.cacheAllowed && !provider.simulated) {
-    const hit = await db.bibleChapterCache.findUnique({
-      where: {
-        provider_sourceId_bookId_chapter: { provider: provider.id, sourceId: edition.sourceId, bookId, chapter },
-      },
-    });
-    if (hit && Date.now() - hit.fetchedAt.getTime() < CACHE_TTL_MS) {
-      verses = hit.content as CachedVerses;
-      cached = true;
-    }
-  }
+  const cache = edition.cacheAllowed && !provider.simulated;
+  const hit = cache
+    ? await db.bibleChapterCache.findUnique({ where: { provider_sourceId_bookId_chapter: { provider: provider.id, sourceId, bookId, chapter } } })
+    : null;
+  const cached = !!hit && Date.now() - hit.fetchedAt.getTime() < CACHE_TTL_MS;
 
-  if (!verses) {
-    const raw = await provider.getChapter(edition.sourceId, bookId, chapter);
-    verses = sanitize(raw);
-    if (verses.length === 0) {
-      throw new BibleProviderError("invalid_response", "A fonte bíblica não devolveu versículos para este capítulo.");
+  let content: CachedChapter;
+  if (cached) content = hit.content as CachedChapter;
+  else {
+    const key = `${provider.id}:${sourceId}:${bookId}:${chapter}`;
+    let request = pending.get(key);
+    if (!request) {
+      request = fetchChapter(provider, sourceId, bookId, chapter, cache).finally(() => pending.delete(key));
+      pending.set(key, request);
     }
-    if (edition.cacheAllowed && !provider.simulated) {
-      await db.bibleChapterCache
-        .upsert({
-          where: {
-            provider_sourceId_bookId_chapter: { provider: provider.id, sourceId: edition.sourceId, bookId, chapter },
-          },
-          create: { provider: provider.id, sourceId: edition.sourceId, bookId, chapter, content: verses },
-          update: { content: verses, fetchedAt: new Date() },
-        })
-        .catch(() => undefined); // falha de cache nunca derruba a leitura
-    }
+    content = await request;
   }
 
   return {
@@ -132,7 +142,9 @@ export async function getChapter(editionCode: string, bookId: number, chapter: n
     book: { id: book.id, osis: book.osis, name: book.name },
     chapter,
     reference: `${book.name} ${chapter}`,
-    verses: verses.map((v) => ({ number: v.verse, text: v.text })),
+    verses: content.verses.map((v) => ({ number: v.verse, text: v.text })),
     source: { provider: provider.id, simulated: provider.simulated, cached },
+    copyright: content.copyright,
+    fumsToken: content.fumsToken,
   };
 }

@@ -73,10 +73,10 @@ test("fluxo completo: admin publica, membro lê, destaca, salva, conclui e recar
   await expect(member.getByRole("button", { name: "Desmarcar capítulo" })).toBeVisible();
 
   // 6. Troca de edição, de fonte e retomada da Bíblia, que o plano não altera.
-  await member.getByLabel(/^Edição/).selectOption("ACF");
-  await expect(member).toHaveURL(/ed=ACF/);
+  await member.getByLabel(/^Edição/).selectOption("ARA");
+  await expect(member).toHaveURL(/ed=ARA/);
   await member.waitForSelector(".verse");
-  await expect(member.locator(".reader-title small")).toContainText("ACF");
+  await expect(member.locator(".reader-title small")).toContainText("ARA");
   await member.getByRole("button", { name: "Aumentar fonte" }).click();
   await expect(member.getByLabel(/^Livro/)).toHaveCount(0); // no plano, quem escolhe é o dia
   await member.goto("/biblia");
@@ -231,4 +231,25 @@ test("navegação por teclado chega ao leitor e aos controles @mobile", async ({
   await expect(page.getByRole("button", { name: "Copiar" })).toBeVisible();
   await page.keyboard.press("Tab");
   await expect(page.locator(":focus")).toBeVisible();
+});
+
+test("leitor mostra os direitos do texto e registra o uso na API.Bible", async ({ browser }) => {
+  const ctx = await browser.newContext();
+  await loginApi(ctx, "member");
+  const page = await ctx.newPage();
+  await page.route("**/api/bible/chapter**", async (route) => {
+    const chapter = new URL(route.request().url()).searchParams.get("chapter");
+    const response = await route.fetch();
+    await route.fulfill({ response, json: { ...(await response.json()), copyright: "© Titular do texto.", fumsToken: `fums-${chapter}` } });
+  });
+  // Dublê do script real: guarda o que foi registrado, sem sair para a rede.
+  await page.route("https://pkg.api.bible/**", (route) => route.fulfill({ contentType: "text/javascript", body: "window.seen=(window.fumsData||[]).slice();window.fums=(...a)=>window.seen.push(a);" }));
+  await page.goto("/biblia/ler/Gen/2?modo=livre");
+  await expect(page.locator(".reader-copyright")).toContainText("© Titular do texto.");
+  await expect(page.locator(".reader-copyright a")).toHaveAttribute("href", "https://api.bible");
+  const seen = () => page.evaluate(() => [...new Set(((window as unknown as { seen?: string[][] }).seen ?? []).map((a) => a.join(":")))]);
+  await expect.poll(seen).toEqual(["trackView:fums-2"]); // os vizinhos pré-carregados não contam como leitura
+  await page.getByRole("link", { name: "Próximo" }).click();
+  await expect.poll(seen).toEqual(["trackView:fums-2", "trackView:fums-3"]);
+  await ctx.close();
 });

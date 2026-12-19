@@ -1,7 +1,7 @@
 import "server-only";
 import { env } from "@/lib/env";
+import { API_BIBLE_HOST, API_BIBLE_PREFIX, ApiBibleProvider } from "./api-bible-provider";
 import { BollsCompatibleProvider } from "./bolls-provider";
-import { LOCAL_PREFIX, localProvider } from "./local-provider";
 import { BibleProviderError, type BibleProvider, type ProviderStatus } from "./types";
 
 export * from "./types";
@@ -18,8 +18,13 @@ export function setBibleProviderForTests(provider: BibleProvider | null | undefi
 export function getBibleProvider(sourceId?: string): BibleProvider {
   if (override) return override;
   if (override === null) throw new BibleProviderError("not_configured", "A integração com a API bíblica não está configurada.");
-  if (sourceId?.startsWith(LOCAL_PREFIX)) return localProvider;
   const e = env();
+  // Com o servidor de teste ligado, nenhuma edição consulta a API real.
+  if (sourceId?.startsWith(API_BIBLE_PREFIX) && !e.BIBLE_API_SIMULATED) {
+    const apiKey = e.BIBLE_API_TOKEN?.trim();
+    if (!apiKey) throw new BibleProviderError("not_configured", "A integração com a API bíblica não está configurada.");
+    return new ApiBibleProvider({ apiKey, timeoutMs: e.BIBLE_API_TIMEOUT_MS });
+  }
   const providerId = e.BIBLE_API_PROVIDER?.trim();
   const baseUrl = e.BIBLE_API_BASE_URL?.trim();
   if (!providerId || !baseUrl) {
@@ -42,6 +47,10 @@ export function getBibleProvider(sourceId?: string): BibleProvider {
 /** Estado da integração para o painel administrativo. Nunca devolve o token nem a URL completa. */
 export function getBibleProviderStatus(): ProviderStatus {
   const e = env();
+  const authConfigured = !!e.BIBLE_API_TOKEN?.trim();
+  if (!e.BIBLE_API_SIMULATED) {
+    return { configured: authConfigured, provider: "api.bible", simulated: false, baseUrlHost: API_BIBLE_HOST, authConfigured };
+  }
   const providerId = e.BIBLE_API_PROVIDER?.trim() || null;
   const baseUrl = e.BIBLE_API_BASE_URL?.trim() || null;
   let host: string | null = null;
@@ -54,10 +63,8 @@ export function getBibleProviderStatus(): ProviderStatus {
   return {
     configured,
     provider: providerId,
-    simulated: e.BIBLE_API_SIMULATED,
+    simulated: true,
     baseUrlHost: host,
-    authConfigured: !!e.BIBLE_API_TOKEN?.trim(),
-    // Só vira true depois de rodar `npm run bible:smoke` contra o provedor real e registrar o resultado.
-    contractValidated: false,
+    authConfigured,
   };
 }

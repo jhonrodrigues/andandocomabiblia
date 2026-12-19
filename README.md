@@ -71,17 +71,20 @@ Avisos avulsos e programados: painel **Notificações** (Administrador e Conteú
 
 ## API da Bíblia
 
-**Edições ativas: 17 versões em português (NVI é a padrão), com texto local em `data/bible/`** (`sourceId` `local:<versão>`), sem API externa nem
-variável de ambiente; a migração as cria. Direitos: ver `data/bible/LEIA-ME.md`. O que segue vale só para edições via API.
+**Edições ativas: NVI (padrão), NVT e ARA, pela [API.Bible](https://docs.api.bible).** A migração as cria; no servidor, basta definir
+`BIBLE_API_TOKEN` com a chave do painel e reiniciar. Sem ela, o leitor avisa que a integração não está configurada.
 
-Camada dedicada em `src/integrations/bible/`; regras em `src/modules/bible/`. O token só existe em variáveis do servidor
-(`BIBLE_API_*`, sem `NEXT_PUBLIC_`) e nunca vai ao navegador, aos logs ou ao painel. O adaptador `bolls-compatible` segue
-`/get-books/{ed}/` e `/get-chapter/{ed}/{livro}/{cap}/` e foi exercitado contra o Bolls (`https://bolls.life`, sem token) a partir do
-ambiente de desenvolvimento. O Bolls não usa token: deixe `BIBLE_API_TOKEN` vazio nesse caso, ou o token é enviado a ele. O Bolls bloqueia o texto da NVI.
+- **Conferir:** `npm run bible:smoke` testa todas as edições ativas. No portal, **Testar conexão** testa só a edição padrão.
+- **Código:** `src/integrations/bible/` (adaptador) e `src/modules/bible/` (regras). O `sourceId` é `api.bible:<bibleId>`. A chave nunca vai
+  ao navegador, aos logs ou ao painel.
+- **Outra edição:** libere-a no painel da API.Bible e cadastre-a em **Versões** com esse `sourceId`, uso confirmado e **cache liberado**.
+- **Cota:** o plano gratuito tem 5.000 consultas por mês. Cada capítulo fica 30 dias no PostgreSQL, o máximo que a licença permite; sem o
+  cache, a cota acaba rápido.
+- **Exigências da licença:** o leitor mostra o aviso de direitos e o link da API.Bible, e o site registra cada capítulo aberto pelo script
+  FUMS (`src/components/reader/fums.ts`). Os créditos públicos ficam em `/suporte#biblia`.
+- **Limite:** versículos que a tradução agrupa ("3-4") aparecem no primeiro número.
 
-**Ainda por conta do responsável:** confirmar o provedor/contrato definitivo, os termos de uso e quais edições entram (o painel exige
-"autorização de uso confirmada" para ativar uma edição nova ou liberar cache; a ARA do provisionamento nasce ativa com autorização pendente).
-Com `BIBLE_API_SIMULATED=true` o leitor avisa que o texto é de teste e ele nunca entra no cache.
+Com `BIBLE_API_SIMULATED=true` o leitor usa o servidor de teste, avisa que o texto é simulado e nada entra no cache.
 
 ## Estrutura
 

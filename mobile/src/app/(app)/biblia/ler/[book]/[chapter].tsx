@@ -2,7 +2,7 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as Clipboard from "expo-clipboard";
 import { router, useLocalSearchParams } from "expo-router";
 import { useEffect, useRef, useState } from "react";
-import { Animated, PanResponder, Pressable, StyleSheet, useWindowDimensions, View, type ScrollViewInstance, type ViewInstance } from "react-native";
+import { Animated, Linking, PanResponder, Pressable, StyleSheet, useWindowDimensions, View, type ScrollViewInstance, type ViewInstance } from "react-native";
 import { DayCelebration } from "@/components/DayCelebration";
 import { Icon } from "@/components/Icon";
 import { Screen } from "@/components/Screen";
@@ -284,6 +284,7 @@ function ChapterView({ target, verse, edition, editions, books, plan, date, free
                   </View>
                 );
               })}
+              {text.copyright ? <T size={12} color={colors.slate} style={{ marginTop: 16 }}>{text.copyright} Texto fornecido por <T size={12} color={colors.slate} accessibilityRole="link" onPress={() => void Linking.openURL("https://api.bible")} style={{ textDecorationLine: "underline" }}>API.Bible</T>.</T> : null}
             </View>
           ) : loadError ? (
             <View style={{ gap: 10 }}><Empty>{loadError}</Empty><Btn onPress={() => { setLoadError(""); setAttempt((n) => n + 1); }}>Tentar novamente</Btn></View>

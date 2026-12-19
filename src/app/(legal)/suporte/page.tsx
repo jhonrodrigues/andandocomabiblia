@@ -20,6 +20,14 @@ export default function SupportPage() {
           <li><b>Como excluo minha conta?</b> Em Perfil → Excluir conta ou <Link href="/excluir-conta">nesta página</Link>.</li>
         </ul>
 
+        <h2 id="biblia">Textos bíblicos</h2>
+        <p>Textos fornecidos por <a href="https://api.bible">API.Bible</a> e usados com permissão. Todos os direitos reservados aos titulares. O aviso completo de cada edição aparece no fim do capítulo, no leitor.</p>
+        <ul>
+          <li><b>NVI</b> (Nova Versão Internacional): <a href="https://www.biblica.com">Biblica, Inc.</a></li>
+          <li><b>NVT</b> (Nova Versão Transformadora): <a href="https://www.tyndale.com">Tyndale House Publishers</a></li>
+          <li><b>ARA</b> (Almeida Revista e Atualizada): <a href="https://www.sbb.org.br">Sociedade Bíblica do Brasil</a></li>
+        </ul>
+
         <h2 id="regras">Regras dos comentários</h2>
         <p>Ao comentar, você concorda com estas regras. Não há tolerância para conteúdo ofensivo nem para quem abusa de outras pessoas.</p>
         <ul>

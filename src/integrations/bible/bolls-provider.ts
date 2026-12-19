@@ -1,9 +1,10 @@
 import { z } from "zod";
+import { requestJson } from "./request";
 import {
   BibleProviderError,
   type BibleProvider,
   type ProviderBook,
-  type ProviderVerse,
+  type ProviderChapter,
 } from "./types";
 
 // Adaptador para o contrato "Bolls-compatível" observado no Church:
@@ -42,36 +43,13 @@ export class BollsCompatibleProvider implements BibleProvider {
   }
 
   private async request(path: string): Promise<unknown> {
-    const headers: Record<string, string> = { Accept: "application/json" };
+    const headers: Record<string, string> = {};
     if (this.opts.token) {
       headers[this.opts.authHeader] = this.opts.authScheme
         ? `${this.opts.authScheme} ${this.opts.token}`
         : this.opts.token;
     }
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), this.opts.timeoutMs);
-    let res: Response;
-    try {
-      res = await this.fetchImpl(`${this.base}${path}`, { headers, signal: controller.signal, cache: "no-store" });
-    } catch (err) {
-      if ((err as Error)?.name === "AbortError") {
-        throw new BibleProviderError("timeout", "A fonte bíblica demorou para responder.");
-      }
-      throw new BibleProviderError("unavailable", "Não foi possível falar com a fonte bíblica.");
-    } finally {
-      clearTimeout(timer);
-    }
-    if (res.status === 401 || res.status === 403) {
-      throw new BibleProviderError("unauthorized", "A fonte bíblica recusou as credenciais configuradas.", res.status);
-    }
-    if (res.status === 404) throw new BibleProviderError("not_found", "Texto não encontrado na fonte bíblica.", 404);
-    if (res.status === 429) throw new BibleProviderError("rate_limited", "A fonte bíblica está limitando as consultas.", 429);
-    if (!res.ok) throw new BibleProviderError("unavailable", "A fonte bíblica está indisponível no momento.", res.status);
-    try {
-      return await res.json();
-    } catch {
-      throw new BibleProviderError("invalid_response", "A fonte bíblica devolveu uma resposta inválida.");
-    }
+    return requestJson({ url: `${this.base}${path}`, headers, timeoutMs: this.opts.timeoutMs, fetchImpl: this.fetchImpl });
   }
 
   async listBooks(sourceId: string): Promise<ProviderBook[]> {
@@ -81,12 +59,12 @@ export class BollsCompatibleProvider implements BibleProvider {
     return parsed.data.map((b) => ({ providerBookId: b.bookid, name: b.name, chapters: b.chapters }));
   }
 
-  async getChapter(sourceId: string, providerBookId: number, chapter: number): Promise<ProviderVerse[]> {
+  async getChapter(sourceId: string, providerBookId: number, chapter: number): Promise<ProviderChapter> {
     const data = await this.request(
       `/get-chapter/${encodeURIComponent(sourceId)}/${providerBookId}/${chapter}/`,
     );
     const parsed = chapterSchema.safeParse(data);
     if (!parsed.success) throw new BibleProviderError("invalid_response", "Capítulo em formato inesperado.");
-    return parsed.data.map((v) => ({ verse: v.verse, text: v.text }));
+    return { verses: parsed.data.map((v) => ({ verse: v.verse, text: v.text })) };
   }
 }

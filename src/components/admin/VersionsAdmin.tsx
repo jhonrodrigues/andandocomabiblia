@@ -114,7 +114,7 @@ export function VersionsAdmin({ editions }: { editions: Ed[] }) {
           <input name="name" required maxLength={90} defaultValue={editing?.name} />
         </label>
         <label className="field">
-          Identificador na fonte (código da edição no provedor)
+          Identificador na fonte (api.bible: seguido do ID da edição)
           <input name="sourceId" required maxLength={60} defaultValue={editing?.sourceId} />
         </label>
         <label className="field">

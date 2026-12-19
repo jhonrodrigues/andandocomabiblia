@@ -1,6 +1,6 @@
 import { api } from "./api";
 
-export interface ChapterText { verses: { number: number; text: string }[]; source: { simulated: boolean } }
+export interface ChapterText { verses: { number: number; text: string }[]; source: { simulated: boolean }; copyright?: string | null }
 
 // Capítulo aberto e vizinhos ficam em memória para o deslize ser imediato.
 const MAX = 30;

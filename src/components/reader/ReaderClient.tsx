@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import Script from "next/script";
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { Icon } from "@/components/ui/Icon";
 import { useToast } from "@/components/shell/Toast";
@@ -11,6 +12,7 @@ import { readerHref } from "@/modules/reading/links";
 import { formatVerseRanges, HIGHLIGHT_LABELS } from "./format";
 import { chapterSwipe } from "./swipe";
 import { loadChapterOnce } from "./chapter-prefetch";
+import { FUMS_SCRIPT, trackChapterView } from "./fums";
 
 interface Book {
   id: number;
@@ -132,6 +134,9 @@ export function ReaderClient(props: {
     }
     return () => { cancelled = true; };
   }, [load.status, editionCode, bookId, chapter, props.userId, props.prevChapter, props.nextChapter]);
+
+  const fumsToken = load.status === "ready" ? load.data.fumsToken : null;
+  useEffect(() => { if (fumsToken) trackChapterView(fumsToken); }, [fumsToken]);
 
   useEffect(() => () => { clearTimeout(fontTimer.current); clearTimeout(swipeTimer.current); }, []);
 
@@ -473,6 +478,12 @@ export function ReaderClient(props: {
                 );
               })}
             </ol>
+            {load.data.copyright ? (
+              <p className="reader-copyright">
+                {load.data.copyright} Texto fornecido por <a href="https://api.bible" target="_blank" rel="noreferrer">API.Bible</a>.
+              </p>
+            ) : null}
+            {fumsToken ? <Script src={FUMS_SCRIPT} strategy="lazyOnload" /> : null}
 
             {picked.length > 0 ? (
               <div className="sel-bar" role="region" aria-label="Ações para os versículos selecionados">

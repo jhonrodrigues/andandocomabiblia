@@ -246,7 +246,7 @@ describe("catálogo de edições e teste de conexão", () => {
     const good: BibleProvider = {
       id: "x", simulated: true,
       listBooks: async () => Array.from({ length: 66 }, (_, i) => ({ providerBookId: i + 1, name: "L", chapters: 1 })),
-      getChapter: async () => [{ verse: 1, text: "a" }],
+      getChapter: async () => ({ verses: [{ verse: 1, text: "a" }] }),
     };
     setBibleProviderForTests(good);
     const ok = await testConnection(u.admin.id);

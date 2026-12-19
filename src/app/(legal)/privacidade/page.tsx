@@ -8,7 +8,7 @@ export const metadata: Metadata = { title: "Política de privacidade" };
 export default function PrivacyPage() {
   return (
     <>
-      <PageHead title="Política de privacidade" detail="Vale para o site e para os apps Andando com a Bíblia, da Lagoinha Alphaville. Atualizada em 18 de dezembro de 2026." />
+      <PageHead title="Política de privacidade" detail="Vale para o site e para os apps Andando com a Bíblia, da Lagoinha Alphaville. Atualizada em 19 de dezembro de 2026." />
       <div className="panel legal">
         <h2>Dados que guardamos</h2>
         <ul>
@@ -35,6 +35,7 @@ export default function PrivacyPage() {
         <ul>
           <li><b>Cadastro da Lagoinha (InPeace):</b> recebe seu e-mail, sua senha e seu endereço IP para conferir a entrada. No cadastro novo, recebe também nome, nascimento, sexo, CPF e celular. O Andando com a Bíblia não guarda sua senha nem seu CPF.</li>
           <li><b>YouTube:</b> alguns vídeos são exibidos pelo YouTube, que recebe dados do seu acesso conforme a política do Google.</li>
+          <li><b>API.Bible:</b> fornece o texto da Bíblia. No site, o navegador informa a ela cada capítulo aberto, com identificadores aleatórios do navegador e da sessão e o endereço IP, sem seu nome nem e-mail. O app não envia esses dados.</li>
           <li><b>Hospedagem e notificações:</b> o provedor do servidor armazena os dados, e o serviço de notificações do seu navegador entrega os lembretes do site.</li>
         </ul>
 

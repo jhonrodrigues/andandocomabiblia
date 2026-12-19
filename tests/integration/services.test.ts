@@ -21,11 +21,11 @@ const fake = (overrides: Partial<BibleProvider> = {}): BibleProvider => ({
   id: "bolls-compatible",
   simulated: true,
   listBooks: async () => [],
-  getChapter: async () => [
+  getChapter: async () => ({ verses: [
     { verse: 2, text: "segundo <i>verso</i>" },
     { verse: 1, text: "primeiro verso" },
     { verse: 1, text: "duplicado" },
-  ],
+  ] }),
   ...overrides,
 });
 
@@ -178,6 +178,30 @@ describe("capítulo via provedor (simulado)", () => {
     await expect(getChapter("ARA", 1, 5)).rejects.toMatchObject({ code: "unavailable" });
     setBibleProviderForTests(null);
     await expect(getChapter("ARA", 1, 5)).rejects.toMatchObject({ code: "not_configured" });
+  });
+
+  it("guarda texto, aviso e comprovante no cache e junta consultas simultâneas em uma só", async () => {
+    const code = `T${Date.now() % 1e9}`;
+    const calls: number[] = [];
+    setBibleProviderForTests(fake({ id: TAG, simulated: false, getChapter: async () => {
+      calls.push(1);
+      await new Promise((r) => setTimeout(r, 30));
+      return { verses: [{ verse: 1, text: "verso" }], copyright: "© Titular", fumsToken: "tok" };
+    } }));
+    await db.bibleEdition.create({ data: { code, name: code, sourceId: code, isActive: true, cacheAllowed: true } });
+    try {
+      const many = await Promise.all([getChapter(code, 1, 1), getChapter(code, 1, 1), getChapter(code, 1, 1)]);
+      expect(calls).toHaveLength(1);
+      expect(many[2]).toMatchObject({ copyright: "© Titular", fumsToken: "tok", source: { cached: false } });
+      expect(await getChapter(code, 1, 1)).toMatchObject({ copyright: "© Titular", fumsToken: "tok", source: { cached: true }, verses: [{ number: 1, text: "verso" }] });
+      expect(calls).toHaveLength(1);
+      await db.bibleChapterCache.updateMany({ where: { provider: TAG }, data: { fetchedAt: new Date(Date.now() - 31 * 86_400_000) } });
+      expect((await getChapter(code, 1, 1)).source.cached).toBe(false); // a licença exige renovar em até 30 dias
+      expect(calls).toHaveLength(2);
+    } finally {
+      await db.bibleChapterCache.deleteMany({ where: { provider: TAG } });
+      await db.bibleEdition.delete({ where: { code } });
+    }
   });
 
   it("capítulo inexistente é recusado antes de chamar o provedor", async () => {

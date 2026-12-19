@@ -30,13 +30,21 @@ export interface ProviderVerse {
   text: string;
 }
 
+export interface ProviderChapter {
+  verses: ProviderVerse[];
+  /** Aviso de direitos que acompanha o texto. */
+  copyright?: string | null;
+  /** Comprovante de uso que o site devolve à API.Bible a cada leitura (FUMS). */
+  fumsToken?: string | null;
+}
+
 export interface BibleProvider {
   /** Identificador do adaptador (ex.: "bolls-compatible"). */
   readonly id: string;
   /** true quando o servidor de texto é o fixture local de testes — nunca a API real. */
   readonly simulated: boolean;
   listBooks(sourceId: string): Promise<ProviderBook[]>;
-  getChapter(sourceId: string, providerBookId: number, chapter: number): Promise<ProviderVerse[]>;
+  getChapter(sourceId: string, providerBookId: number, chapter: number): Promise<ProviderChapter>;
 }
 
 export interface ProviderStatus {
@@ -45,6 +53,4 @@ export interface ProviderStatus {
   simulated: boolean;
   baseUrlHost: string | null;
   authConfigured: boolean;
-  /** O contrato real do provedor ainda precisa ser confirmado e testado com o token real. */
-  contractValidated: boolean;
 }

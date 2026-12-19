@@ -91,7 +91,7 @@ export async function testConnection(actorId: string): Promise<ConnectionCheck> 
     const provider = getBibleProvider(edition.sourceId);
     const t0 = Date.now();
     const books = await provider.listBooks(edition.sourceId);
-    const verses = await provider.getChapter(edition.sourceId, 1, 1);
+    const { verses } = await provider.getChapter(edition.sourceId, 1, 1);
     if (books.length !== 66 || verses.length === 0) {
       throw new BibleProviderError("invalid_response", `Resposta inesperada (${books.length} livros, ${verses.length} versículos em Gênesis 1).`);
     }
