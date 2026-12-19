@@ -36,7 +36,7 @@ async function main() {
   const member2 = await upsertUser("SEED_MEMBER2", ["MEMBER"]);
   await upsertUser("SEED_COORDINATOR", ["MEMBER", "COORDINATOR"]);
 
-  // As edições da Bíblia (texto local) vêm da migração 20261213200000_local_bible_editions.
+  // As edições da Bíblia (API.Bible) vêm da migração 20261219130000_api_bible.
   let plan = await db.readingPlan.findUnique({ where: { slug: "andando-com-a-biblia-2027" } });
   if (!plan) {
     plan = await createPlan({ title: "Andando com a Bíblia 2027", startDate: "2027-01-01" }, admin.id);
