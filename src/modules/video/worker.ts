@@ -8,7 +8,9 @@ import { MAX_VIDEO_SECONDS } from "./contracts";
 import { videoPaths } from "./storage";
 
 const exec = promisify(execFile);
-const PROCESS_TIMEOUT = 4 * 60_000;
+const PROCESS_TIMEOUT = 10 * 60_000;
+// Precisa ser maior que PROCESS_TIMEOUT, senão uma conversão em andamento é dada como interrompida.
+const STALE_AFTER = 15 * 60_000;
 class InvalidVideoError extends Error {}
 
 async function validateSignature(file: string) {
@@ -34,7 +36,7 @@ export async function processVideo(id: string, leaseToken: string) {
     const metadata = JSON.parse(probe.stdout) as { format?: { duration?: string }; streams?: { codec_type?: string }[] };
     const duration = Number(metadata.format?.duration);
     if (!Number.isFinite(duration) || duration <= 0 || !metadata.streams?.some((s) => s.codec_type === "video")) throw new InvalidVideoError("Não foi possível reconhecer um vídeo válido.");
-    if (duration > MAX_VIDEO_SECONDS) throw new InvalidVideoError("O vídeo ultrapassa o limite de 2 minutos.");
+    if (duration > MAX_VIDEO_SECONDS) throw new InvalidVideoError("O vídeo ultrapassa o limite de 5 minutos.");
     await exec("ffmpeg", [
       "-nostdin", "-hide_banner", "-loglevel", "error", "-y", "-protocol_whitelist", "file,pipe", "-format_whitelist", "mov,matroska,webm,avi", "-i", p.input,
       "-map", "0:v:0", "-map", "0:a:0?", "-map_metadata", "-1", "-sn", "-dn",
@@ -63,9 +65,9 @@ export async function processVideoQueue() {
   running = true;
   try {
     // Após reinício, libera reservas antigas e remove apenas arquivos temporários gerados por estes jobs.
-    const expired = await db.videoAsset.findMany({ where: { status: { in: ["UPLOADING", "PROCESSING"] }, updatedAt: { lt: new Date(Date.now() - 10 * 60_000) } }, select: { id: true, status: true, leaseToken: true } });
+    const expired = await db.videoAsset.findMany({ where: { status: { in: ["UPLOADING", "PROCESSING"] }, updatedAt: { lt: new Date(Date.now() - STALE_AFTER) } }, select: { id: true, status: true, leaseToken: true } });
     for (const stale of expired) {
-      const invalidated = await db.videoAsset.updateMany({ where: { id: stale.id, status: stale.status, leaseToken: stale.leaseToken, updatedAt: { lt: new Date(Date.now() - 10 * 60_000) } }, data: { status: "FAILED", leaseToken: null, error: "O processamento foi interrompido. Envie o vídeo novamente." } });
+      const invalidated = await db.videoAsset.updateMany({ where: { id: stale.id, status: stale.status, leaseToken: stale.leaseToken, updatedAt: { lt: new Date(Date.now() - STALE_AFTER) } }, data: { status: "FAILED", leaseToken: null, error: "O processamento foi interrompido. Envie o vídeo novamente." } });
       if (invalidated.count) {
         const p = videoPaths(stale.id);
         await Promise.all([rm(p.temporary, { force: true }), rm(p.input, { force: true }), rm(p.converting, { force: true }), rm(p.output, { force: true })]);

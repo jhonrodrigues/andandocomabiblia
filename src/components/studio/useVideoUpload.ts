@@ -45,10 +45,10 @@ export function useVideoUpload(date: string, initial: VideoAsset | null, onRecei
     const stop = (message: string) => { uploading.current = false; setProgress(null); setError(message); };
     setLastFile(null);
     setError("");
-    if (file.size > MAX_VIDEO_BYTES) return stop("Este vídeo passa de 250 MB. Escolha um arquivo menor.");
+    if (file.size > MAX_VIDEO_BYTES) return stop("Este vídeo passa de 600 MB. Escolha um arquivo menor.");
     setProgress(0);
     const duration = await readDuration(file);
-    if (duration && duration > MAX_VIDEO_SECONDS + 0.5) return stop("Este vídeo passa de 2 minutos. Corte e envie de novo.");
+    if (duration && duration > MAX_VIDEO_SECONDS + 0.5) return stop("Este vídeo passa de 5 minutos. Corte e envie de novo.");
     const fail = (message: string) => { setLastFile(file); stop(message); };
     const xhr = new XMLHttpRequest();
     xhr.open("POST", `/api/admin/video/upload?date=${encodeURIComponent(date)}`);

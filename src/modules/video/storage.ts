@@ -58,7 +58,7 @@ export async function receiveToFile(stream: ReadableStream<Uint8Array>, declared
 export async function receiveVideo(id: string, stream: ReadableStream<Uint8Array> | null, declared: string | null) {
   if (!stream) throw new HttpError(400, "video_empty", "Selecione um arquivo de vídeo.");
   const paths = videoPaths(id);
-  const tooLarge = new HttpError(413, "video_too_large", "O vídeo deve ter no máximo 250 MB.");
+  const tooLarge = new HttpError(413, "video_too_large", "O vídeo deve ter no máximo 600 MB.");
   const bytes = await receiveToFile(stream, declared, paths.temporary, paths.input, { maxBytes: MAX_VIDEO_BYTES, tooLarge, empty: new HttpError(400, "video_empty", "O arquivo está vazio.") });
   return { id, bytes };
 }

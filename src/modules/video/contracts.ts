@@ -1,5 +1,5 @@
-export const MAX_VIDEO_BYTES = 250 * 1024 * 1024;
-export const MAX_VIDEO_SECONDS = 120;
+export const MAX_VIDEO_BYTES = 600 * 1024 * 1024;
+export const MAX_VIDEO_SECONDS = 5 * 60;
 
 export function parseLocalVideoRef(value: string): string | null {
   const match = /^local:([0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})$/i.exec(value);

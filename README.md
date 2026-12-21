@@ -139,8 +139,8 @@ Em dispositivos móveis, campos de entrada usam fonte de pelo menos 16 px para r
 No Início, **Ler agora** abre o primeiro capítulo pendente do plano; ao terminar, o leitor oferece o próximo capítulo do mesmo dia,
 inclusive quando muda de livro. A área Bíblia reúne retomada, exploração e salvos; a leitura do dia fica em Planos. Um versículo salvo abre diretamente em sua posição. O calendário do plano exibe um mês por vez.
 
-O vídeo do dia abre em uma tela vertical imersiva. No painel de conteúdo diário, a equipe pode enviar vídeo próprio de até 120 segundos
-e 250 MiB (MP4/MOV, WebM ou AVI). O servidor valida e converte para MP4 (H.264/AAC), sem cortar a imagem. Depois de pronto, use a prévia,
+O vídeo do dia abre em uma tela vertical imersiva. No painel de conteúdo diário, a equipe pode enviar vídeo próprio de até 5 minutos
+e 600 MiB (MP4/MOV, WebM ou AVI). O servidor valida e converte para MP4 (H.264/AAC), sem cortar a imagem. Depois de pronto, use a prévia,
 selecione o vídeo e salve o rascunho, agende ou publique. O vídeo já publicado continua disponível até a nova publicação. URLs do
 YouTube existentes continuam funcionando com o player oficial. Vídeos verticais preenchem a tela; horizontais ficam inteiros, com faixas pretas.
 

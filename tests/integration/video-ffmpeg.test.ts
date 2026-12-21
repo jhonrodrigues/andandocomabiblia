@@ -33,10 +33,10 @@ describe.skipIf(process.env.VIDEO_REAL_FFMPEG_TEST !== "1")("conversão real FFm
     expect(record.duration).toBe(2);
     expect((await stat(videoPaths(good).output)).size).toBeGreaterThan(0);
   }, 90_000);
-  it("rejeita um vídeo real de 121 segundos", async () => {
+  it("rejeita um vídeo real acima de 5 minutos", async () => {
     await processVideo(long, lease);
     const record = await db.videoAsset.findUniqueOrThrow({ where: { id: long } });
     expect(record.status).toBe("FAILED");
-    expect(record.error).toContain("2 minutos");
+    expect(record.error).toContain("5 minutos");
   }, 90_000);
 });

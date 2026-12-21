@@ -32,7 +32,7 @@ export function VideoStep({ fields, update, upload }: { fields: Fields; update: 
       {ready ? <video key={local} className="studio-video" controls playsInline preload="metadata" src={`/api/admin/video/${local}/preview`} aria-label="Seu vídeo" /> : null}
       <label className="studio-drop" data-tone={status.tone} aria-disabled={sending}>
         <strong>{sending ? "Enviando seu vídeo" : local ? "Trocar o vídeo" : "Escolher ou gravar vídeo"}</strong>
-        <span>Até 2 minutos e 250 MB. Na vertical fica melhor.</span>
+        <span>Até 5 minutos e 600 MB. Na vertical fica melhor.</span>
         <input className="sr-only" type="file" accept="video/mp4,video/quicktime,video/webm,video/x-msvideo" disabled={sending} onChange={(e) => { const file = e.target.files?.[0]; if (file) void upload.send(file); e.target.value = ""; }} />
       </label>
       {sending ? <progress className="studio-progress" max={100} value={upload.progress ?? 0} aria-label="Envio do vídeo" /> : null}
