@@ -16,6 +16,9 @@
     },
     "android": {
       "package": "com.lagoinhaalphaville.andandocomabiblia",
+      "blockedPermissions": [
+        "android.permission.SYSTEM_ALERT_WINDOW"
+      ],
       "adaptiveIcon": {
         "backgroundColor": "#112532",
         "foregroundImage": "./assets/adaptive.png"
@@ -47,12 +50,16 @@
         {
           "photosPermission": false,
           "savePhotosPermission": "Salva a arte do versículo nas suas fotos.",
-          "granularPermissions": [
-            "photo"
-          ]
+          "granularPermissions": []
         }
       ],
-      "expo-notifications",
+      [
+        "expo-notifications",
+        {
+          "icon": "./assets/notificacao.png",
+          "color": "#df680c"
+        }
+      ],
       "expo-image"
     ],
     "scheme": "andandocomabiblia",
