@@ -733,12 +733,19 @@ model PushDelivery {
   @@map("push_deliveries")
 }
 
+enum PushPlatform {
+  ANDROID
+  IOS
+}
+
 // Aviso avulso do painel: enviado na hora ou agendado. sentAt marca a reserva (nunca envia duas vezes).
 model PushBroadcast {
   id          String    @id @default(uuid())
   title       String
   body        String
   url         String    @default("/")
+  platform    PushPlatform? // nulo: todos os aparelhos
+  userIds     String[]  @default([]) // vazio: todas as pessoas
   scheduledAt DateTime
   sentAt      DateTime?
   sent        Int       @default(0) // aparelhos que receberam

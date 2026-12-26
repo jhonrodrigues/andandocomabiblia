@@ -35,7 +35,7 @@ export async function memberSession(ctx: BrowserContext, userId: string) {
   const token = randomBytes(32).toString("base64url");
   await db.session.create({ data: { userId, tokenHash: createHash("sha256").update(token).digest("hex"), surface: "MEMBER", expiresAt: new Date(Date.now() + 3600_000) } });
   // O convite de instalação é um modal no Início; os fluxos não devem esbarrar nele.
-  await ctx.addInitScript(() => localStorage.setItem("acb_install_prompt", "1"));
+  await ctx.addInitScript(() => { for (const key of ["acb_install_prompt", "acb_native_prompt"]) localStorage.setItem(key, "1"); });
   await ctx.addCookies([{ name: "acb_session", value: token, url: "http://localhost:3010", httpOnly: true, sameSite: "Lax" }]);
 }
 

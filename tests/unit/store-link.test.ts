@@ -21,6 +21,11 @@ test("iPhone só recebe a App Store depois da publicação", () => {
   }
 });
 
-test("computador, app instalado e servidor não recebem link", () => {
-  for (const platform of ["desktop", "installed", null] as const) expect(storeLink(platform, "", true)).toBeNull();
+test("webapp instalado no celular também recebe o app nativo", () => {
+  expect(storeLink("installed", ANDROID)).toMatch(/^intent:/);
+  expect(storeLink("installed", IPHONE, true)).toMatch(/^https:\/\/apps\.apple\.com\//);
+});
+
+test("computador e servidor não recebem link", () => {
+  for (const platform of ["desktop", "installed", null] as const) expect(storeLink(platform, "Macintosh", true)).toBeNull();
 });

@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { db } from "@/lib/db";
-import { broadcastSchema, cancelBroadcast, createBroadcast, sendDueBroadcasts } from "@/modules/push/broadcast";
+import { broadcastSchema, cancelBroadcast, createBroadcast, searchRecipients, sendDueBroadcasts } from "@/modules/push/broadcast";
 import { deliver, realSender, removeSubscription, saveSubscription, subscribeSchema, type Sender } from "@/modules/push/service";
 
 const TAG = `itest-push-${Date.now()}`;
@@ -60,6 +60,56 @@ describe("avisos do painel", () => {
     expect(got).toEqual([]);
     await expect(createBroadcast(actor, { ...msg, scheduledAt: "2020-01-01T10:00" }, new Date(), sender)).rejects.toThrow();
     expect(broadcastSchema.safeParse({ ...msg, url: "//evil.com" }).success).toBe(false);
+  });
+});
+
+describe("filtros de público", () => {
+  const msg = { title: TAG, body: "Novidade", url: "/" };
+  const ids: Record<string, string> = {};
+  const agents = { chrome: "Mozilla/5.0 (Linux; Android 15) Chrome/140", nativoAndroid: "okhttp/4.12.0", safari: "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0)", nativoIos: "AndandocomaBblia/1 CFNetwork/3826 Darwin/24.0.0", mac: "Mozilla/5.0 (Macintosh)" };
+
+  beforeAll(async () => {
+    for (const [name, userAgent] of Object.entries(agents)) {
+      ids[name] = await member(name, true);
+      await db.pushSubscription.updateMany({ where: { userId: ids[name] }, data: { userAgent } });
+    }
+  });
+
+  const sent = async (filter: object) => {
+    got.length = 0;
+    await createBroadcast(actor, { ...msg, ...filter }, new Date(), sender);
+    return got.toSorted();
+  };
+
+  it("separa Android e iPhone, no navegador e no app", async () => {
+    expect(await sent({ platform: "ANDROID" })).toEqual(["chrome", "nativoAndroid"]);
+    expect(await sent({ platform: "IOS" })).toEqual(["nativoIos", "safari"]);
+  });
+
+  it("envia só às pessoas escolhidas e combina com o aparelho", async () => {
+    expect(await sent({ userIds: [ids.mac, ids.chrome] })).toEqual(["chrome", "mac"]);
+    expect(await sent({ userIds: [ids.mac, ids.chrome], platform: "ANDROID" })).toEqual(["chrome"]);
+  });
+
+  it("agendado mantém o público escolhido", async () => {
+    got.length = 0;
+    const now = new Date("2026-01-10T12:00:00Z");
+    await createBroadcast(actor, { ...msg, userIds: [ids.safari], scheduledAt: "2026-01-10T10:00" }, now, sender);
+    await sendDueBroadcasts(new Date("2026-01-10T13:00:00Z"), sender);
+    expect(got).toEqual(["safari"]);
+  });
+
+  it("recusa lista vazia para não enviar a todos", () => {
+    expect(broadcastSchema.safeParse({ ...msg, userIds: [] }).success).toBe(false);
+  });
+
+  it("busca só quem pode receber, com e-mail mascarado", async () => {
+    const people = await searchRecipients(TAG);
+    expect(people.map((p) => p.id)).toContain(ids.chrome);
+    expect(people.every((p) => p.email === "it***@test.local")).toBe(true);
+    expect(people.find((p) => p.id === ids.chrome)!.devices).toEqual({ all: 1, ANDROID: 1, IOS: 0 });
+    const off = await db.user.findUniqueOrThrow({ where: { email: `${TAG}-off@test.local` } });
+    expect(people.map((p) => p.id)).not.toContain(off.id);
   });
 });
 

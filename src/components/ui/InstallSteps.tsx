@@ -1,6 +1,7 @@
 "use client";
 
 import { install, useCanInstall, usePlatform } from "@/lib/install";
+import { storeLink } from "@/lib/store-link";
 
 /** Instruções de instalação para o aparelho atual, com o botão nativo quando o navegador oferece. */
 export function InstallSteps() {
@@ -8,6 +9,14 @@ export function InstallSteps() {
   const canInstall = useCanInstall();
 
   if (!platform) return null;
+  const link = storeLink(platform, navigator.userAgent);
+  if (link)
+    return (
+      <>
+        <p>Baixe o aplicativo na loja e continue sua caminhada.</p>
+        <a className="btn primary space" href={link}>Abrir no aplicativo</a>
+      </>
+    );
   if (platform === "installed") return <p>O app já está instalado neste aparelho.</p>;
   if (platform === "inapp") return <p>Para instalar, abra este endereço no Safari (iPhone) ou no Chrome (Android).</p>;
   if (platform === "ios")

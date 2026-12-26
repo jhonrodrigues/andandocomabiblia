@@ -1,4 +1,5 @@
 import "server-only";
+import type { Prisma, PushPlatform } from "@prisma/client";
 import { z } from "zod";
 import { db } from "@/lib/db";
 import { badRequest, notFound } from "@/lib/http";
@@ -9,16 +10,48 @@ export const broadcastSchema = z.object({
   body: z.string().trim().min(1).max(180),
   // Só caminhos do próprio app (o service worker também recusa outros).
   url: z.string().max(200).regex(/^\/(?![/\\])/).default("/"),
+  platform: z.enum(["ANDROID", "IOS"]).optional(),
+  // Ausente envia a todos; lista vazia é recusada para um envio restrito nunca virar geral.
+  userIds: z.array(z.string().uuid()).min(1).max(200).transform((ids) => [...new Set(ids)]).optional(),
   // "AAAA-MM-DDTHH:mm" no horário de Brasília; ausente envia agora.
   scheduledAt: z.string().regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/).optional(),
 });
 
 /** Aparelhos ativos de quem está com as notificações ligadas. */
-const audience = { expiredAt: null, user: { isActive: true, pushPreference: { enabled: true } } };
+const reachable = { expiredAt: null, user: { isActive: true, pushPreference: { enabled: true } } } satisfies Prisma.PushSubscriptionWhereInput;
+
+// O navegador informa o sistema no user-agent; no app nativo ele vem da biblioteca de rede do aparelho.
+const AGENTS: Record<PushPlatform, string[]> = { ANDROID: ["Android", "okhttp"], IOS: ["iPhone", "iPad", "CFNetwork"] };
+
+function audience(platform?: PushPlatform | null, userIds: string[] = []): Prisma.PushSubscriptionWhereInput {
+  return {
+    ...reachable,
+    ...(platform && { OR: AGENTS[platform].map((agent) => ({ userAgent: { contains: agent } })) }),
+    ...(userIds.length > 0 && { userId: { in: userIds } }),
+  };
+}
+
+const countDevices = async (where: (platform?: PushPlatform) => Prisma.PushSubscriptionWhereInput) => {
+  const [all, ANDROID, IOS] = await Promise.all([undefined, "ANDROID" as const, "IOS" as const].map((p) => db.pushSubscription.count({ where: where(p) })));
+  return { all, ANDROID, IOS };
+};
+
+/** Quem pode receber avisos, pelo nome. O e-mail vai mascarado, só para diferenciar homônimos. */
+export async function searchRecipients(q: string) {
+  const users = await db.user.findMany({
+    where: { ...reachable.user, name: { contains: q, mode: "insensitive" }, pushSubscriptions: { some: { expiredAt: null } } },
+    select: { id: true, name: true, email: true },
+    orderBy: [{ name: "asc" }, { id: "asc" }],
+    take: 10,
+  });
+  return Promise.all(users.map(async ({ id, name, email }) => ({
+    id, name, email: email.replace(/^(.{1,2})[^@]*/, "$1***"), devices: await countDevices((p) => audience(p, [id])),
+  })));
+}
 
 export async function listBroadcasts() {
   const [devices, pending, history] = await Promise.all([
-    db.pushSubscription.count({ where: audience }),
+    countDevices((p) => audience(p)),
     db.pushBroadcast.findMany({ where: { sentAt: null }, orderBy: { scheduledAt: "asc" } }),
     db.pushBroadcast.findMany({ where: { sentAt: { not: null } }, orderBy: { sentAt: "desc" }, take: 20 }),
   ]);
@@ -32,8 +65,8 @@ export async function listBroadcasts() {
 async function dispatch(id: string, now: Date, sender: Sender) {
   const claim = await db.pushBroadcast.updateMany({ where: { id, sentAt: null }, data: { sentAt: now } });
   if (!claim.count) return null;
-  const { title, body, url } = await db.pushBroadcast.findUniqueOrThrow({ where: { id } });
-  const subs = await db.pushSubscription.findMany({ where: audience });
+  const { title, body, url, platform, userIds } = await db.pushBroadcast.findUniqueOrThrow({ where: { id } });
+  const subs = await db.pushSubscription.findMany({ where: audience(platform, userIds) });
   const r = await deliver(subs, JSON.stringify({ title, body, url }), sender);
   return db.pushBroadcast.update({ where: { id }, data: { sent: r.ok, failed: r.failed + r.expired } });
 }

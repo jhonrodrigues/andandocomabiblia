@@ -4,15 +4,17 @@ import { useCallback, useEffect, useRef, useState, type FormEvent } from "react"
 import { useToast } from "@/components/shell/Toast";
 import { InstallSteps } from "@/components/ui/InstallSteps";
 import { platform } from "@/lib/install";
+import { storeLink } from "@/lib/store-link";
 import { pushSupported, subscribeDevice } from "@/lib/push-client";
 
-const SEEN = { install: "acb_install_prompt", push: "acb_push_prompt" };
+const SEEN = { native: "acb_native_prompt", install: "acb_install_prompt", push: "acb_push_prompt" };
 
-/** Primeiro acesso: convida a instalar o app e depois a ativar as notificações, uma vez por aparelho. */
+/** Primeiro acesso: convida a baixar o app nativo (ou instalar o webapp, onde não há app na loja) e depois a ativar as notificações, uma vez por aparelho. */
 export function AppPrompt() {
   const toast = useToast();
   const ref = useRef<HTMLDialogElement>(null);
-  const [mode, setMode] = useState<"install" | "push" | null>(null);
+  const [mode, setMode] = useState<"native" | "install" | "push" | null>(null);
+  const [link, setLink] = useState<string | null>(null);
   const [time, setTime] = useState("07:00");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -28,9 +30,13 @@ export function AppPrompt() {
 
   useEffect(() => {
     const where = platform();
-    if (where !== "installed" && where !== "desktop" && !localStorage.getItem(SEEN.install)) {
+    const store = storeLink(where, navigator.userAgent);
+    if (store && !localStorage.getItem(SEEN.native)) {
       // Decidido só no navegador, depois da montagem.
       // eslint-disable-next-line react-hooks/set-state-in-effect
+      setLink(store);
+      setMode("native");
+    } else if (!store && where !== "installed" && where !== "desktop" && !localStorage.getItem(SEEN.install)) {
       setMode("install");
     } else void offerPush();
     const installed = () => {
@@ -45,8 +51,8 @@ export function AppPrompt() {
     if (mode && !ref.current?.open) ref.current?.showModal();
   }, [mode]);
 
-  function skipInstall() {
-    localStorage.setItem(SEEN.install, "1");
+  function skip(seen: "native" | "install") {
+    localStorage.setItem(SEEN[seen], "1");
     void offerPush();
   }
 
@@ -70,12 +76,21 @@ export function AppPrompt() {
   if (!mode) return null;
   return (
     <dialog ref={ref} className="note-dialog" aria-labelledby="app-prompt-title" onClose={() => { localStorage.setItem(SEEN[mode], "1"); setMode(null); }}>
-      {mode === "install" ? (
+      {mode === "native" && link ? (
+        <div className="form">
+          <h2 className="heading" id="app-prompt-title">{link.includes("apple.com") ? "O app para iPhone chegou!" : "O app para Android chegou!"}</h2>
+          <p>Baixe na loja e continue sua caminhada.</p>
+          <div className="actions">
+            <a className="btn primary" href={link} onClick={() => ref.current?.close()}>Abrir no aplicativo</a>
+            <button className="btn secondary" type="button" onClick={() => skip("native")}>Agora não</button>
+          </div>
+        </div>
+      ) : mode === "install" ? (
         <div className="form">
           <h2 className="heading" id="app-prompt-title">Instale o app</h2>
           <InstallSteps />
           <div className="actions">
-            <button className="btn secondary" type="button" onClick={skipInstall}>Agora não</button>
+            <button className="btn secondary" type="button" onClick={() => skip("install")}>Agora não</button>
           </div>
         </div>
       ) : (

@@ -66,6 +66,7 @@ automático do Postgres pelo EasyPanel e guarde as cópias fora do servidor.
 `CRON_SECRET`, e agende `POST /api/cron/push` a cada minuto com `Authorization: Bearer <CRON_SECRET>`. Alternativa com **uma** réplica:
 `PUSH_SCHEDULER=true`. A entrega usa uma reserva por pessoa e dia, então não repete. Só funciona em HTTPS.
 Avisos avulsos e programados: painel **Notificações** (Administrador e Conteúdo); o mesmo agendador envia os programados.
+Cada aviso pode ir a todos, só Android ou só iPhone, e a pessoas específicas. Só recebe quem está com as notificações ligadas.
 **Push nos apps:** avisos, EBD e medalhas saem pelo Expo Push; as credenciais FCM V1 e APNs ficam no EAS, não no servidor. O envio
 ainda exige as chaves VAPID configuradas. O lembrete diário do app é agendado no próprio aparelho.
 
