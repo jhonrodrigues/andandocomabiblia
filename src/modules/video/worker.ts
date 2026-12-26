@@ -11,6 +11,8 @@ const exec = promisify(execFile);
 const PROCESS_TIMEOUT = 10 * 60_000;
 // Precisa ser maior que PROCESS_TIMEOUT, senão uma conversão em andamento é dada como interrompida.
 const STALE_AFTER = 15 * 60_000;
+// Precisa ser maior que o teto de envio em storage.ts, senão um envio lento é apagado no meio.
+const UPLOAD_STALE_AFTER = 35 * 60_000;
 class InvalidVideoError extends Error {}
 
 async function validateSignature(file: string) {
@@ -65,9 +67,12 @@ export async function processVideoQueue() {
   running = true;
   try {
     // Após reinício, libera reservas antigas e remove apenas arquivos temporários gerados por estes jobs.
-    const expired = await db.videoAsset.findMany({ where: { status: { in: ["UPLOADING", "PROCESSING"] }, updatedAt: { lt: new Date(Date.now() - STALE_AFTER) } }, select: { id: true, status: true, leaseToken: true } });
+    const expired = await db.videoAsset.findMany({ where: { OR: [
+      { status: "UPLOADING", updatedAt: { lt: new Date(Date.now() - UPLOAD_STALE_AFTER) } },
+      { status: "PROCESSING", updatedAt: { lt: new Date(Date.now() - STALE_AFTER) } },
+    ] }, select: { id: true, status: true, leaseToken: true, updatedAt: true } });
     for (const stale of expired) {
-      const invalidated = await db.videoAsset.updateMany({ where: { id: stale.id, status: stale.status, leaseToken: stale.leaseToken, updatedAt: { lt: new Date(Date.now() - STALE_AFTER) } }, data: { status: "FAILED", leaseToken: null, error: "O processamento foi interrompido. Envie o vídeo novamente." } });
+      const invalidated = await db.videoAsset.updateMany({ where: { id: stale.id, status: stale.status, leaseToken: stale.leaseToken, updatedAt: stale.updatedAt }, data: { status: "FAILED", leaseToken: null, error: "O processamento foi interrompido. Envie o vídeo novamente." } });
       if (invalidated.count) {
         const p = videoPaths(stale.id);
         await Promise.all([rm(p.temporary, { force: true }), rm(p.input, { force: true }), rm(p.converting, { force: true }), rm(p.output, { force: true })]);

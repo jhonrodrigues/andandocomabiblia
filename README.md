@@ -162,6 +162,8 @@ No EasyPanel, monte um **volume persistente** no serviço do app em `/var/lib/ac
 nesse diretório. Sem a variável em produção, o upload é recusado em vez de gravar arquivos em armazenamento temporário. O Dockerfile inclui
 FFmpeg/ffprobe; em desenvolvimento fora do Docker eles precisam estar instalados separadamente. Um worker interno processa a fila;
 `VIDEO_WORKER_ENABLED=false` o desabilita. A conversão é limitada por tempo e threads; planeje CPU, disco e limite de upload do proxy.
+O envio é cancelado após 60 segundos sem progresso ou 29 minutos no total. O Traefik corta em 60 segundos por padrão; em **Ambiente do
+Traefik** no EasyPanel, mantenha `TRAEFIK_ENTRYPOINTS_HTTPS_TRANSPORT_RESPONDINGTIMEOUTS_READTIMEOUT=30m`.
 
 O Postgres guarda estado e referências, não os arquivos. **Faça backup do banco e do volume**, e teste a restauração dos dois juntos.
 Arquivos prontos antigos são preservados para não apagar vídeos referenciados; monitore espaço e defina uma política operacional de retenção.

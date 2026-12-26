@@ -2,6 +2,8 @@
 // externo chamando POST /api/cron/push. A reserva por pessoa/dia já impede lembretes duplicados.
 export async function register() {
   if (process.env.NEXT_RUNTIME !== "nodejs") return;
+  const { extendRequestTimeout } = await import("@/lib/request-timeout");
+  extendRequestTimeout();
   if (process.env.PUSH_SCHEDULER === "true") {
     const { sendDueReminders } = await import("@/modules/push/service");
     const { sendDueBroadcasts } = await import("@/modules/push/broadcast");

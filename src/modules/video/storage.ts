@@ -17,6 +17,10 @@ export function videoPaths(id: string) {
   return { input: path.join(root, `${id}.input`), temporary: path.join(root, `${id}.uploading`), output: path.join(root, `${id}.mp4`), converting: path.join(root, `${id}.converting.mp4`) };
 }
 
+/** Internet lenta pode demorar; só cancela sem progresso ou no teto, que fica abaixo do limite do proxy (30 min). */
+const IDLE_TIMEOUT = 60_000;
+const UPLOAD_TIMEOUT = 29 * 60_000;
+
 export interface ReceiveLimits {
   maxBytes: number;
   tooLarge: HttpError;
@@ -30,11 +34,17 @@ export async function receiveToFile(stream: ReadableStream<Uint8Array>, declared
   const file = await open(/*turbopackIgnore: true*/ temporary, "wx", 0o600);
   let bytes = 0;
   const reader = stream.getReader();
-  const timeout = AbortSignal.timeout(5 * 60_000);
-  const timedOut = new Promise<never>((_, reject) => timeout.addEventListener("abort", () => reject(new HttpError(408, "upload_timeout", "O envio demorou demais. Tente novamente.")), { once: true }));
+  const deadline = Date.now() + UPLOAD_TIMEOUT;
+  const read = async () => {
+    let timer: NodeJS.Timeout | undefined;
+    const timedOut = new Promise<never>((_, reject) => {
+      timer = setTimeout(() => reject(new HttpError(408, "upload_timeout", "O envio parou ou demorou demais. Tente novamente.")), Math.min(IDLE_TIMEOUT, deadline - Date.now()));
+    });
+    return Promise.race([reader.read(), timedOut]).finally(() => clearTimeout(timer));
+  };
   try {
     for (;;) {
-      const { done, value } = await Promise.race([reader.read(), timedOut]);
+      const { done, value } = await read();
       if (done) break;
       bytes += value.byteLength;
       if (bytes > limits.maxBytes) throw limits.tooLarge;
