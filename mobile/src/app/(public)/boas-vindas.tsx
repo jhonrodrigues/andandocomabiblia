@@ -11,7 +11,7 @@ export default function Welcome() {
         <Label color={colors.label}>Andando com a Bíblia 2027</Label>
         <T h size={32} color={colors.cream} style={{ marginTop: 19 }}>Um ano caminhando pela Palavra</T>
         <T color="#eee5dc" style={{ marginTop: 19 }}>Acompanhe a leitura da igreja, assista à reflexão do dia e estude com a gente na EBD.</T>
-        <Actions><Btn href="/entrar" icon="arrow">Entrar com cadastro de membro</Btn></Actions>
+        <Actions><Btn href="/entrar" icon="arrow">Entrar ou criar cadastro</Btn></Actions>
       </Panel>
     </PublicScreen>
   );

@@ -1,6 +1,6 @@
 import Image from "next/image";
 import type { Metadata } from "next";
-import { LinkButton } from "@/components/ui/primitives";
+import { WelcomeActions } from "@/components/ui/WelcomeActions";
 
 export const metadata: Metadata = { title: "Boas-vindas" };
 
@@ -12,9 +12,7 @@ export default function WelcomePage() {
       <h1 className="space">Um ano caminhando pela Palavra</h1>
       <p className="space">Acompanhe a leitura da igreja, assista à reflexão do dia e estude com a gente na EBD.</p>
       <div className="actions">
-        <LinkButton href="/entrar" icon="arrow">
-          Entrar com cadastro de membro
-        </LinkButton>
+        <WelcomeActions />
       </div>
     </section>
   );

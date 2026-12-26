@@ -73,7 +73,8 @@ export function memberOnboardingRoute(action: Action) {
     if (!key || !ip || !isIP(ip)) return unavailable();
     const input = (action === "cadastro" ? registration : recovery).safeParse(await readJson(req, 4096));
     if (!input.success) return invalidFields(input.error.issues.map((issue) => issue.path[0]));
-    const limit = await hit(`member-onboarding:${action}:${ip}`, 20, 3_600_000);
+    // No culto, muitas pessoas se cadastram pelo mesmo IP do Wi-Fi da igreja.
+    const limit = await hit(`member-onboarding:${action}:${ip}`, action === "cadastro" ? 120 : 20, 3_600_000);
     if (!limit.allowed) return errorResponse(429, "rate_limited", "Muitas tentativas. Aguarde antes de tentar novamente.", { "Retry-After": String(limit.retryAfterSec) });
     if (action === "cadastro" && !(await registrationOpen())) return errorResponse(403, "registration_closed", "Novos cadastros estão fechados. Fale com a equipe da igreja.");
     return sendMemberRequest(action, input.data, ip, key);
