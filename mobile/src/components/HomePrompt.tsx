@@ -31,7 +31,7 @@ export function HomePrompt() {
 
   return (
     <Sheet open={time !== null} title="Ative as notificações" onClose={close}>
-      <T>Receba o lembrete diário de leitura.</T>
+      <T>Receba o lembrete diário de leitura e os avisos da igreja.</T>
       <DateField label="Horário do lembrete (Brasília)" mode="time" value={time ?? "07:00"} onChange={setTime} />
       <FormError>{error}</FormError>
       <Actions><Btn disabled={busy} onPress={() => void submit()}>Ativar</Btn><Btn kind="secondary" onPress={close}>Agora não</Btn></Actions>

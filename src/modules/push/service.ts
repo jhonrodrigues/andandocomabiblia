@@ -16,10 +16,15 @@ export const preferenceSchema = z.object({
   time: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Horário inválido"),
 });
 
-export const subscribeSchema = z.object({
+const webSubscription = z.object({
   endpoint: z.string().url().max(1000).refine((u) => u.startsWith("https://"), "O endpoint precisa ser https"),
   keys: z.object({ p256dh: z.string().min(10).max(200), auth: z.string().min(6).max(100) }),
 });
+// O app manda só o token do Expo; as chaves são exclusivas do Web Push e ficam vazias.
+const appSubscription = z.object({ endpoint: z.string().max(200).regex(/^ExponentPushToken\[[^\]\s]+\]$/) })
+  .transform(({ endpoint }) => ({ endpoint, keys: { p256dh: "", auth: "" } }));
+
+export const subscribeSchema = z.union([webSubscription, appSubscription]);
 
 export function pushConfigured() {
   const e = env();
@@ -63,7 +68,24 @@ const minutes = (hhmm: string) => Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.sl
 
 export type Sender = (sub: { endpoint: string; keys: { p256dh: string; auth: string } }, payload: string) => Promise<void>;
 
+// shortcut: um pedido por aparelho e sem ler recibos; usar lotes de 100 e recibos se passar de alguns milhares de aparelhos.
+async function sendToApp(to: string, payload: string) {
+  const { title, body, url } = JSON.parse(payload) as { title: string; body: string; url: string };
+  const res = await fetch("https://exp.host/--/api/v2/push/send", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Accept: "application/json" },
+    // O canal "avisos" é criado pelo app antes de registrar o token; sem ele o Android não mostra nada.
+    body: JSON.stringify({ to, title, body, data: { url }, sound: "default", channelId: "avisos", priority: "high", ttl: 6 * 3600 }),
+    signal: AbortSignal.timeout(10_000),
+  });
+  const ticket = (await res.json().catch(() => null))?.data;
+  if (res.ok && ticket?.status === "ok") return;
+  const code = ticket?.details?.error;
+  throw Object.assign(new Error(`Expo Push: ${code ?? res.status}`), { statusCode: code === "DeviceNotRegistered" ? 410 : undefined });
+}
+
 export const realSender: Sender = async (sub, payload) => {
+  if (!sub.endpoint.startsWith("https://")) return sendToApp(sub.endpoint, payload);
   const e = env();
   webpush.setVapidDetails(e.VAPID_SUBJECT!, e.VAPID_PUBLIC_KEY!, e.VAPID_PRIVATE_KEY!);
   await webpush.sendNotification(sub, payload, { TTL: 6 * 3600 });
@@ -115,7 +137,8 @@ export async function sendDueReminders(now = new Date(), sender: Sender = realSe
     result.checked++;
     const target = minutes(pref.time);
     if (!pref.user.isActive || nowMin < target || nowMin - target > WINDOW_MIN) { result.skipped++; continue; }
-    const subs = await db.pushSubscription.findMany({ where: { userId: pref.userId, expiredAt: null } });
+    // Só navegadores: o app agenda o próprio lembrete no aparelho.
+    const subs = await db.pushSubscription.findMany({ where: { userId: pref.userId, expiredAt: null, endpoint: { startsWith: "https://" } } });
     if (!subs.length) { result.skipped++; continue; }
     // Já concluiu a leitura de hoje: não incomoda.
     const done = await db.readingProgress.findMany({ where: { userId: pref.userId, planId: plan!.id, date } });

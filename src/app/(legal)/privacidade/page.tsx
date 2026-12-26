@@ -8,7 +8,7 @@ export const metadata: Metadata = { title: "Política de privacidade" };
 export default function PrivacyPage() {
   return (
     <>
-      <PageHead title="Política de privacidade" detail="Vale para o site e para os apps Andando com a Bíblia, da Lagoinha Alphaville. Atualizada em 19 de dezembro de 2026." />
+      <PageHead title="Política de privacidade" detail="Vale para o site e para os apps Andando com a Bíblia, da Lagoinha Alphaville. Atualizada em 26 de dezembro de 2026." />
       <div className="panel legal">
         <h2>Dados que guardamos</h2>
         <ul>
@@ -17,7 +17,7 @@ export default function PrivacyPage() {
           <li><b>EBD:</b> presenças, anotações, desafios concluídos e avaliações das aulas.</li>
           <li><b>Vídeos:</b> curtidas, vídeos salvos, comentários, denúncias e pessoas bloqueadas.</li>
           <li><b>Acesso:</b> sessões abertas e modelo do navegador ou aparelho. O endereço IP é usado para limitar tentativas de entrada e de cadastro.</li>
-          <li><b>Lembretes:</b> horário escolhido e, no site, o endereço de notificação do navegador.</li>
+          <li><b>Lembretes:</b> horário escolhido e o endereço de notificação do navegador ou do aparelho.</li>
         </ul>
         <p>Por se tratar de um app de igreja, esses dados podem revelar sua convicção religiosa, que a LGPD trata como dado sensível.</p>
 
@@ -36,14 +36,14 @@ export default function PrivacyPage() {
           <li><b>Cadastro da Lagoinha (InPeace):</b> recebe seu e-mail, sua senha e seu endereço IP para conferir a entrada. No cadastro novo, recebe também nome, nascimento, sexo, CPF e celular. O Andando com a Bíblia não guarda sua senha nem seu CPF.</li>
           <li><b>YouTube:</b> alguns vídeos são exibidos pelo YouTube, que recebe dados do seu acesso conforme a política do Google.</li>
           <li><b>API.Bible:</b> fornece o texto da Bíblia. No site, o navegador informa a ela cada capítulo aberto, com identificadores aleatórios do navegador e da sessão e o endereço IP, sem seu nome nem e-mail. O app não envia esses dados.</li>
-          <li><b>Hospedagem e notificações:</b> o provedor do servidor armazena os dados, e o serviço de notificações do seu navegador entrega os lembretes do site.</li>
+          <li><b>Hospedagem e notificações:</b> o provedor do servidor armazena os dados, e o serviço de notificações do seu navegador entrega as notificações do site. No app, os avisos passam pelo Expo e pelo serviço do Google (Android) ou da Apple (iPhone), que recebem o identificador de notificação do aparelho e o texto do aviso.</li>
         </ul>
 
         <h2>Permissões do aparelho</h2>
         <ul>
           <li><b>Câmera:</b> só para ler o QR de presença da EBD. A imagem não é enviada nem guardada.</li>
           <li><b>Fotos:</b> só para salvar a arte do versículo.</li>
-          <li><b>Notificações:</b> só para os lembretes que você ativar.</li>
+          <li><b>Notificações:</b> só para os lembretes e avisos que você ativar.</li>
         </ul>
 
         <h2>Por quanto tempo</h2>

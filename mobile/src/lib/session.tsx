@@ -1,7 +1,7 @@
 import * as SecureStore from "expo-secure-store";
 import { createContext, use, useEffect, useState, type ReactNode } from "react";
 import { api, setOnExpired, setToken } from "./api";
-import { setDeviceReminders } from "./reminders";
+import { setDeviceReminders, unregisterPush } from "./reminders";
 
 const KEY = "acb_session";
 type Status = "loading" | "out" | "in";
@@ -39,11 +39,13 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 
   async function signOut() {
     // Só sai depois de o servidor revogar o token; sem rede, o erro aparece e a pessoa tenta de novo.
+    await unregisterPush(); // antes do logout: depois dele o servidor recusa o pedido
     await api("/api/auth/logout", "POST");
     await forget();
   }
 
   async function deleteAccount() {
+    await unregisterPush();
     await api("/api/me", "DELETE", { confirm: "EXCLUIR" });
     await forget();
   }

@@ -299,6 +299,8 @@ describe("push", () => {
     try {
       await db.pushPreference.upsert({ where: { userId: u.m2.id }, create: { userId: u.m2.id, enabled: true, time: "07:00" }, update: { enabled: true, time: "07:00" } });
       await db.pushSubscription.create({ data: { userId: u.m2.id, endpoint: `https://push.example/${TAG}-ok`, p256dh: "p256dh-fake-key", auth: "auth-fake" } });
+      // O app agenda o próprio lembrete: o servidor não pode mandar outro.
+      const app = await db.pushSubscription.create({ data: { userId: u.m2.id, endpoint: `ExponentPushToken[${TAG}]`, p256dh: "", auth: "" } });
       await db.pushDelivery.deleteMany({ where: { userId: u.m2.id } });
       const sent: string[] = [];
       const sender = async (s: { endpoint: string }, payload: string) => { sent.push(s.endpoint + "|" + payload); };
@@ -308,6 +310,8 @@ describe("push", () => {
       expect((await sendDueReminders(at("12:00"), sender)).sent).toBe(0); // fora da janela de 3h
       const first = await sendDueReminders(at("07:05"), sender);
       expect(first.sent).toBe(1);
+      expect(sent).toHaveLength(1);
+      await db.pushSubscription.delete({ where: { id: app.id } });
       expect(sent[0]).toContain("Gênesis 5–6 e Mateus 2");
       expect(sent[0]).toContain(`/leitura/${today}`);
       expect((await sendDueReminders(at("07:06"), sender)).sent).toBe(0); // sem repetir

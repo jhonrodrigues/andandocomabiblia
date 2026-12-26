@@ -1,7 +1,7 @@
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { db } from "@/lib/db";
 import { broadcastSchema, cancelBroadcast, createBroadcast, sendDueBroadcasts } from "@/modules/push/broadcast";
-import type { Sender } from "@/modules/push/service";
+import { deliver, realSender, removeSubscription, saveSubscription, subscribeSchema, type Sender } from "@/modules/push/service";
 
 const TAG = `itest-push-${Date.now()}`;
 const got: string[] = [];
@@ -60,5 +60,40 @@ describe("avisos do painel", () => {
     expect(got).toEqual([]);
     await expect(createBroadcast(actor, { ...msg, scheduledAt: "2020-01-01T10:00" }, new Date(), sender)).rejects.toThrow();
     expect(broadcastSchema.safeParse({ ...msg, url: "//evil.com" }).success).toBe(false);
+  });
+});
+
+describe("push do app", () => {
+  const endpoint = `ExponentPushToken[${TAG}]`;
+  const row = () => db.pushSubscription.findUnique({ where: { endpoint } });
+  const payload = JSON.stringify({ title: "T", body: "B", url: "/ebd" });
+
+  it("aceita só token do Expo ou inscrição completa do navegador", () => {
+    expect(subscribeSchema.safeParse({ endpoint }).success).toBe(true);
+    expect(subscribeSchema.safeParse({ endpoint: "https://push.test/sem-chaves" }).success).toBe(false);
+    expect(subscribeSchema.safeParse({ endpoint: "http://interno" }).success).toBe(false);
+  });
+
+  it("envia pelo Expo, mantém em falha temporária, expira token morto e remove", async () => {
+    await saveSubscription(actor, subscribeSchema.parse({ endpoint }));
+    const reply = vi.fn();
+    vi.stubGlobal("fetch", reply);
+    try {
+      reply.mockResolvedValueOnce(Response.json({ data: { status: "ok", id: "1" } }));
+      expect(await deliver([(await row())!], payload, realSender)).toEqual({ ok: 1, expired: 0, failed: 0 });
+      expect(JSON.parse(reply.mock.calls[0][1].body)).toMatchObject({ to: endpoint, title: "T", body: "B", data: { url: "/ebd" }, channelId: "avisos" });
+
+      reply.mockResolvedValueOnce(Response.json({ errors: [{ code: "TOO_MANY_REQUESTS" }] }, { status: 429 }));
+      expect(await deliver([(await row())!], payload, realSender)).toEqual({ ok: 0, expired: 0, failed: 1 });
+      expect((await row())!.expiredAt).toBeNull();
+
+      reply.mockResolvedValueOnce(Response.json({ data: { status: "error", details: { error: "DeviceNotRegistered" } } }));
+      expect(await deliver([(await row())!], payload, realSender)).toEqual({ ok: 0, expired: 1, failed: 0 });
+      expect((await row())!.expiredAt).not.toBeNull();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+    await removeSubscription(actor, endpoint);
+    expect(await row()).toBeNull();
   });
 });

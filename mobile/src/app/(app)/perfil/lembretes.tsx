@@ -36,7 +36,7 @@ function ReminderForm({ initial, reload }: { initial: Preference; reload: () => 
 
   return (
     <Panel>
-      <Check label="Receber lembrete de leitura" checked={enabled} onChange={setEnabled} />
+      <Check label="Receber lembrete de leitura e avisos da igreja" checked={enabled} onChange={setEnabled} />
       <DateField label="Horário local (Brasília)" mode="time" value={time} onChange={setTime} />
       {perm === "unsupported" ? <Status>Este ambiente de teste não mostra notificações. A preferência é salva e o aviso funciona no app instalado.</Status> : null}
       {perm === "denied" ? <><Status>As notificações estão bloqueadas neste aparelho. Libere nos ajustes para receber lembretes.</Status><View style={{ marginTop: 10 }}><Btn small kind="secondary" onPress={() => void Linking.openSettings()}>Abrir ajustes</Btn></View></> : null}

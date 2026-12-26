@@ -16,6 +16,7 @@
     },
     "android": {
       "package": "com.lagoinhaalphaville.andandocomabiblia",
+      "googleServicesFile": "./google-services.json",
       "blockedPermissions": [
         "android.permission.SYSTEM_ALERT_WINDOW"
       ],

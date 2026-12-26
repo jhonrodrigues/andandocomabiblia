@@ -12,7 +12,7 @@ export const POST = route(async (req: NextRequest) => {
 
 export const DELETE = route(async (req: NextRequest) => {
   const user = await requireApiUser();
-  const { endpoint } = z.object({ endpoint: z.string().url() }).parse(await readJson(req));
+  const { endpoint } = z.object({ endpoint: z.string().min(1).max(1000) }).parse(await readJson(req));
   await removeSubscription(user.id, endpoint);
   return json({ ok: true });
 });
