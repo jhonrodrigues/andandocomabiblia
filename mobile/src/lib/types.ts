@@ -4,7 +4,7 @@ import type { Ref } from "./reading";
 export interface TextContent { title: string; body: string; edition: string | null; author: string | null; image?: string | null }
 export interface Social { likes: number; liked: boolean; saved: boolean; comments: number }
 export interface VideoContent { title: string; source: { kind: "youtube" | "local"; id: string }; social: Social }
-export interface Daily { date: string; verse: TextContent | null; video: VideoContent | null; devotional: TextContent | null; prayer: TextContent | null }
+export interface Daily { date: string; past: boolean; verse: TextContent | null; video: VideoContent | null; devotional: TextContent | null; prayer: TextContent | null }
 
 export interface Ebd {
   meeting: { id: string; title: string; date: string } | null;

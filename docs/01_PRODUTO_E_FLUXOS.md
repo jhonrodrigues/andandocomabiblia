@@ -33,6 +33,7 @@
 
 ## Conteúdo, catálogo e lembretes
 
+- Em **Devocionais anteriores**, no Início, o membro revê qualquer dia passado já publicado. Rever não registra conclusão nem conta para medalhas: só o devocional do próprio dia conta. Dias futuros nunca aparecem.
 - Conteúdo diário por data com rascunho, prévia, publicação e, na etapa editorial, agendamento. O vídeo do YouTube abre em player incorporado, com link de abertura direta quando indisponível.
 - O versículo do dia exibe referência e edição. A arte usa marca oficial com dois tamanhos: feed 1080 × 1350 e Stories 1080 × 1920. A opção de download disponibiliza o PNG onde o compartilhamento nativo não estiver disponível.
 - O admin da Bíblia cadastra sigla, nome, identificador da fonte, idioma e situação de uso. Define quais edições ficam ativas e a padrão. A versão escolhida pelo membro persiste e há retorno à edição padrão quando necessário.

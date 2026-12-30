@@ -40,6 +40,7 @@ export default async function HomePage() {
           <span className="daily-home-action">Abrir devocional <span aria-hidden="true">→</span></span>
         </Link>
       ) : null}
+      <Link href="/devocional/anteriores" className="daily-past">Devocionais anteriores <span aria-hidden="true">→</span></Link>
       <section className="hero home-reading">
         <span className="label">{resolved && !resolved.isToday ? "Próxima leitura do plano" : "Plano · leitura de hoje"}</span>
         <h2>{resolved ? formatDayTitle(resolved.day.chapters) : "Leitura ainda indisponível"}</h2>

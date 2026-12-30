@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useToast } from "@/components/shell/Toast";
 import { useEffect, useRef, useState, type TouchEvent } from "react";
 import { VideoPlayer, type VideoSocial } from "@/components/ui/VideoPlayer";
@@ -22,8 +23,10 @@ function PreviewVideo({ video, active }: { video: VideoContent; active: boolean 
   );
 }
 
-export function DailyJourney({ verse, video, devotional, prayer, date, dateLabel, onClosePreview }: {
+export function DailyJourney({ verse, video, devotional, prayer, date, dateLabel, past = false, onClosePreview }: {
   verse: TextContent | null; video: VideoContent | null; devotional: TextContent | null; prayer: TextContent | null; date: string; dateLabel: string;
+  /** Dia anterior: só para rever, sem registrar conclusão. */
+  past?: boolean;
   /** Prévia no portal: mesma tela, sem registrar conclusão nem interações. */
   onClosePreview?: () => void;
 }) {
@@ -38,6 +41,9 @@ export function DailyJourney({ verse, video, devotional, prayer, date, dateLabel
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState(false);
   const toast = useToast();
+  const router = useRouter();
+  const home = past ? "/devocional/anteriores" : "/";
+  const heading = past ? `Devocional de ${dateLabel}` : "Devocional de hoje";
   const kind = kinds[index];
   const position = done ? kinds.length : index;
   const last = index === kinds.length - 1;
@@ -48,6 +54,7 @@ export function DailyJourney({ verse, video, devotional, prayer, date, dateLabel
 
   async function finish() {
     if (onClosePreview) return onClosePreview();
+    if (past) return router.push(home);
     if (sending.current) return;
     sending.current = true;
     setBusy(true);
@@ -105,7 +112,7 @@ export function DailyJourney({ verse, video, devotional, prayer, date, dateLabel
   }
 
   return (
-    <section className={`daily-immersive daily-kind-${done ? "done" : kind === "devotional" || kind === "prayer" ? "text" : kind}`} aria-label="Devocional de hoje" onTouchStart={touchStart} onTouchMove={touchMove} onTouchEnd={touchEnd} onTouchCancel={() => { start.current = null; setDragging(false); setDrag(0); }}>
+    <section className={`daily-immersive daily-kind-${done ? "done" : kind === "devotional" || kind === "prayer" ? "text" : kind}`} aria-label={heading} onTouchStart={touchStart} onTouchMove={touchMove} onTouchEnd={touchEnd} onTouchCancel={() => { start.current = null; setDragging(false); setDrag(0); }}>
       <div className="daily-screen">
         {kinds.map((stage, i) => <div key={stage} className="daily-stage" data-active={!done && i === index} data-dragging={dragging} inert={done || i !== index} aria-hidden={done || i !== index} style={{ transform: `translateY(calc(${(i - position) * 100}% + ${drag}px))` }}>
         {stage === "verse" && verse ? (
@@ -114,7 +121,7 @@ export function DailyJourney({ verse, video, devotional, prayer, date, dateLabel
               <h1 className="daily-label">Versículo do dia</h1>
               <blockquote>“{verse.body}”</blockquote>
               <p className="daily-reference">{verse.title}{verse.edition ? ` · ${verse.edition}` : ""}</p>
-              {onClosePreview ? null : <Link className="daily-share" href="/versiculo">Criar imagem para compartilhar</Link>}
+              {onClosePreview || past ? null : <Link className="daily-share" href="/versiculo">Criar imagem para compartilhar</Link>}
             </div>
           </div>
         ) : stage === "video" && video ? (
@@ -126,7 +133,7 @@ export function DailyJourney({ verse, video, devotional, prayer, date, dateLabel
               <h1>{texts[stage].title}</h1>
               {texts[stage].author ? <p className="subtle">Por {texts[stage].author}</p> : null}
               {texts[stage].body.split(/\n{2,}/).map((p, i) => <p key={i}>{p}</p>)}
-              <p className="daily-end">{i === kinds.length - 1 ? "Fim do devocional de hoje" : "Fim da reflexão"}</p>
+              <p className="daily-end">{i === kinds.length - 1 ? past ? "Fim do devocional" : "Fim do devocional de hoje" : "Fim da reflexão"}</p>
             </article>
           </div>
         ) : null}
@@ -142,15 +149,15 @@ export function DailyJourney({ verse, video, devotional, prayer, date, dateLabel
           </div> : null}
         </div>
         <header className="daily-header">
-          {onClosePreview ? <button type="button" className="daily-close" aria-label="Fechar prévia" onClick={onClosePreview}>×</button> : <Link href="/" className="daily-close" aria-label="Fechar devocional e voltar ao início">×</Link>}
-          <span>Devocional de hoje</span>
+          {onClosePreview ? <button type="button" className="daily-close" aria-label="Fechar prévia" onClick={onClosePreview}>×</button> : <Link href={home} className="daily-close" aria-label={past ? "Fechar e voltar aos devocionais anteriores" : "Fechar devocional e voltar ao início"}>×</Link>}
+          <span>{past ? dateLabel : heading}</span>
           {done ? null : <span>{index + 1} de {kinds.length}</span>}
         </header>
         {done ? null : <><span className="sr-only" role="status" aria-live="polite">{names[kind]}: etapa {index + 1} de {kinds.length}</span>
         <nav className="daily-controls" aria-label="Etapas do devocional">
           {index > 0 ? <button type="button" disabled={busy} onClick={() => setIndex(index - 1)} aria-label={`Etapa anterior: ${names[kinds[index - 1]]}`}>↑ <span>Anterior</span></button> : <span />}
           <span className="daily-hint" aria-hidden="true">Deslize</span>
-          {!last ? <button type="button" onClick={() => setIndex(index + 1)} aria-label={`Próxima etapa: ${names[kinds[index + 1]]}`}><span>{names[kinds[index + 1]]}</span> ↓</button> : <button type="button" disabled={busy} onClick={() => void finish()}>{onClosePreview ? "Fechar prévia" : busy ? "Registrando…" : "Concluir"}</button>}
+          {!last ? <button type="button" onClick={() => setIndex(index + 1)} aria-label={`Próxima etapa: ${names[kinds[index + 1]]}`}><span>{names[kinds[index + 1]]}</span> ↓</button> : <button type="button" disabled={busy} onClick={() => void finish()}>{onClosePreview ? "Fechar prévia" : past ? "Fechar" : busy ? "Registrando…" : "Concluir"}</button>}
         </nav></>}
       </div>
     </section>

@@ -121,6 +121,22 @@ export async function getPublished(date: string, kind: ContentKind): Promise<Pub
   return { title: c.publishedTitle, body: c.publishedBody, edition: c.publishedEdition, author: c.publishedAuthor?.name ?? null, ...(kind === "VERSE" ? { image: c.publishedImage } : {}), ...(kind === "VIDEO" ? { videoId: youtubeId(c.publishedBody), ...(localVideoId ? { localVideoId } : {}) } : {}) };
 }
 
+/** Dias anteriores a `today` com algo publicado, do mais recente ao mais antigo. O título é o da reflexão ou, sem ela, o da próxima parte disponível. */
+export async function listPastDays(today: string): Promise<{ date: string; title: string }[]> {
+  await promoteDue();
+  const rows = await db.dailyContent.findMany({
+    where: { date: { lt: fromDateOnly(today) }, publishedTitle: { not: null }, publishedAt: { not: null } },
+    select: { date: true, kind: true, publishedTitle: true },
+  });
+  const order: ContentKind[] = ["DEVOTIONAL", "VIDEO", "PRAYER", "VERSE"];
+  const days = new Map<string, string>();
+  for (const row of rows.sort((a, b) => order.indexOf(a.kind) - order.indexOf(b.kind))) {
+    const date = toDateOnly(row.date);
+    if (!days.has(date)) days.set(date, row.publishedTitle!);
+  }
+  return [...days].map(([date, title]) => ({ date, title })).sort((a, b) => b.date.localeCompare(a.date));
+}
+
 export async function getAdminEntries(date: string) {
   await promoteDue();
   const rows = await db.dailyContent.findMany({ where: { date: fromDateOnly(date) } });

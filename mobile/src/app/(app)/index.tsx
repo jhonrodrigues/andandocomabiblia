@@ -53,6 +53,7 @@ export default function Home() {
       </View>
       {error ? <View style={{ marginBottom: 15 }}><Status error>{error}</Status></View> : null}
       <DailyCard daily={dailyApi.data} />
+      <Pressable accessibilityRole="link" onPress={() => go("/devocional/anteriores")} style={{ alignSelf: "flex-end", justifyContent: "center", minHeight: 44, marginTop: -8, marginBottom: 8 }}><T size={14} weight="700">Devocionais anteriores   →</T></Pressable>
       <ImageBackground source={hero} contentFit="cover" imageStyle={st.image} style={{ minHeight: 203, borderRadius: 23, overflow: "hidden", borderWidth: 1, borderColor: colors.line, backgroundColor: colors.cream }}>
         <LinearGradient colors={["#fffdfb", "#fffdfbef", "#fffdfbba"]} locations={[0.1, 0.6, 1]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={[StyleSheet.absoluteFill]} />
         <View style={{ flex: 1, paddingVertical: 20, paddingHorizontal: 15, gap: 11, justifyContent: "center" }}>

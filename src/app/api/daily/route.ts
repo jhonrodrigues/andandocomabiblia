@@ -20,5 +20,5 @@ export const GET = route(async (req: NextRequest) => {
   ]);
   const source = raw?.localVideoId ? { kind: "local" as const, id: raw.localVideoId } : raw?.videoId ? { kind: "youtube" as const, id: raw.videoId } : null;
   const video = raw && source ? { title: raw.title, source, social: await getSocialState(user.id, date, today) } : null;
-  return json({ date, verse, video, devotional, prayer });
+  return json({ date, past: date < today, verse, video, devotional, prayer });
 });

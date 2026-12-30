@@ -9,6 +9,7 @@ import { db } from "@/lib/db";
 import { createSession } from "@/modules/accounts/session";
 import { GET as community } from "@/app/api/community/route";
 import { GET as daily } from "@/app/api/daily/route";
+import { GET as dailyHistory } from "@/app/api/daily/history/route";
 import { GET as ebd } from "@/app/api/ebd/route";
 import { GET as confirmed } from "@/app/api/ebd/confirmed/route";
 import { GET as lessons } from "@/app/api/ebd/lessons/route";
@@ -48,7 +49,7 @@ afterAll(async () => {
 
 it("exige sessão em todas as leituras do app", async () => {
   request.headers.delete("authorization");
-  for (const handler of [community, daily, ebd, confirmed, lessons, lesson, notebook, medals, read, savedVideos]) {
+  for (const handler of [community, daily, dailyHistory, ebd, confirmed, lessons, lesson, notebook, medals, read, savedVideos]) {
     expect((await call(handler, "?bookId=1&chapter=1", published)).status).toBe(401);
   }
 });

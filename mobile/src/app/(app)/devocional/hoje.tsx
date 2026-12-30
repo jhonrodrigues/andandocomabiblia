@@ -1,6 +1,6 @@
 import { ImageBackground } from "expo-image";
 import { LinearGradient } from "expo-linear-gradient";
-import { router, useIsFocused } from "expo-router";
+import { router, useIsFocused, useLocalSearchParams } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { AccessibilityInfo, Animated, BackHandler, PanResponder, Platform, Pressable, ScrollView, useWindowDimensions, View } from "react-native";
@@ -8,7 +8,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Icon } from "@/components/Icon";
 import { Screen } from "@/components/Screen";
 import { useToast } from "@/components/toast";
-import { Btn, go, Pending, T, Unavailable } from "@/components/ui";
+import { Btn, Empty, go, PageHead, Pending, T, Unavailable } from "@/components/ui";
 import { VideoPlaceholder, VideoStage } from "@/components/VideoStage";
 import { api, useApi } from "@/lib/api";
 import { longDateWithWeekday } from "@/lib/dates";
@@ -41,7 +41,7 @@ function useFluid(min: number, max: number) {
 
 interface Edges { top: boolean; end: boolean; scrollable: boolean }
 
-function TextStage({ kind, content, last, edges, step }: { kind: Kind; content: TextContent; last: boolean; edges: (e: Edges) => void; step: (dir: -1 | 1) => void }) {
+function TextStage({ kind, content, last, past, edges, step }: { kind: Kind; content: TextContent; last: boolean; past: boolean; edges: (e: Edges) => void; step: (dir: -1 | 1) => void }) {
   const insets = useSafeAreaInsets();
   const titleSize = useFluid(32, 46);
   const size = useRef({ view: 0, content: 0, y: 0 });
@@ -58,12 +58,15 @@ function TextStage({ kind, content, last, edges, step }: { kind: Kind; content: 
       <T h size={titleSize} style={{ marginTop: 18, marginBottom: 28 }}>{content.title}</T>
       {content.author ? <T size={18} color={colors.slate} style={{ marginBottom: 18 }}>Por {content.author}</T> : null}
       {content.body.split(/\n{2,}/).map((p, i) => <T key={i} size={18} style={{ lineHeight: 30, marginTop: i ? 18 : 0 }}>{p}</T>)}
-      <View style={{ marginTop: 36, paddingTop: 20, borderTopWidth: 1, borderColor: colors.line }}><T size={14} weight="700" color={colors.slate}>{last ? "Fim do devocional de hoje" : "Fim da reflexão"}</T></View>
+      <View style={{ marginTop: 36, paddingTop: 20, borderTopWidth: 1, borderColor: colors.line }}><T size={14} weight="700" color={colors.slate}>{last ? past ? "Fim do devocional" : "Fim do devocional de hoje" : "Fim da reflexão"}</T></View>
     </ScrollView>
   );
 }
 
 function Journey({ daily }: { daily: Daily }) {
+  // Dia anterior é só para rever: nada é registrado, e fechar volta à lista.
+  const { past } = daily;
+  const close = () => router.dismissTo(past ? "/devocional/anteriores" : "/");
   const kinds = (["verse", "video", "devotional", "prayer"] as const).filter((k) => daily[k]);
   const toast = useToast();
   const verseSize = useFluid(25, 42);
@@ -90,6 +93,7 @@ function Journey({ daily }: { daily: Daily }) {
   useEffect(() => { AccessibilityInfo.announceForAccessibility(done ? "Devocional de hoje concluído!" : `${NAMES[kind]}: etapa ${index + 1} de ${kinds.length}`); }, [done, index, kind, kinds.length]);
 
   async function finish() {
+    if (past) return close();
     if (sending.current) return;
     sending.current = true;
     setBusy(true);
@@ -146,12 +150,12 @@ function Journey({ daily }: { daily: Daily }) {
         <DayLabel color="#ffd5b5">Versículo do dia</DayLabel>
         <T size={verseSize} weight="700" color={colors.cream} style={{ lineHeight: verseSize * 1.18, letterSpacing: verseSize * -0.035, textAlign: "center", marginVertical: 22 }}>“{daily.verse.body}”</T>
         <T size={14} weight="700" color={colors.cream} style={{ textAlign: "center" }}>{daily.verse.title}{daily.verse.edition ? ` · ${daily.verse.edition}` : ""}</T>
-        <T size={13} color={colors.cream} accessibilityRole="link" onPress={() => go("/versiculo")} style={{ marginTop: 20, padding: 8, textDecorationLine: "underline" }}>Criar imagem para compartilhar</T>
+        {past ? null : <T size={13} color={colors.cream} accessibilityRole="link" onPress={() => go("/versiculo")} style={{ marginTop: 20, padding: 8, textDecorationLine: "underline" }}>Criar imagem para compartilhar</T>}
       </Backdrop>
     );
     if (k === "video" && daily.video) return !done && Math.abs(i - index) <= (daily.video.source.kind === "local" ? 1 : 0) ? <VideoStage video={daily.video} date={daily.date} embedded active={i === index} /> : <VideoPlaceholder />;
     const content = daily[k] as TextContent;
-    return <TextStage kind={k} content={content} last={i === kinds.length - 1} step={step} edges={(e) => { edges.current[k] = e; }} />;
+    return <TextStage kind={k} content={content} last={i === kinds.length - 1} past={past} step={step} edges={(e) => { edges.current[k] = e; }} />;
   };
   const control = (children: ReactNode, label: string, onPress: () => void) => (
     <Pressable accessibilityRole="button" accessibilityLabel={label} disabled={busy} onPress={onPress} style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", minHeight: 44, paddingVertical: 8, paddingHorizontal: 14, borderWidth: 1, borderColor: "#ffffff7a", borderRadius: 99, backgroundColor: "#112532d9", opacity: pressed || busy ? 0.7 : 1 })}><T size={13} weight="700" color={colors.cream}>{children}</T></Pressable>
@@ -176,15 +180,15 @@ function Journey({ daily }: { daily: Daily }) {
         </Animated.View>
       ) : null}
       <LinearGradient pointerEvents="box-none" colors={light ? ["#112532a8", "#11253200"] : ["#fffdfb", "#fffdfb", "#fffdfb00"]} style={{ position: "absolute", top: 0, left: 0, right: 0, flexDirection: "row", alignItems: "center", gap: 10, paddingTop: 12 + insets.top, paddingHorizontal: 16, paddingBottom: 20 }}>
-        <Pressable accessibilityRole="button" accessibilityLabel="Fechar devocional e voltar ao início" onPress={() => router.dismissTo("/")} style={{ width: 42, height: 42, borderRadius: 21, alignItems: "center", justifyContent: "center", backgroundColor: "#11253299" }}><Icon name="close" color={colors.cream} /></Pressable>
-        <T size={12} weight="700" color={light ? colors.cream : colors.navy} style={{ flex: 1 }}>Devocional de hoje</T>
+        <Pressable accessibilityRole="button" accessibilityLabel={past ? "Fechar e voltar aos devocionais anteriores" : "Fechar devocional e voltar ao início"} onPress={close} style={{ width: 42, height: 42, borderRadius: 21, alignItems: "center", justifyContent: "center", backgroundColor: "#11253299" }}><Icon name="close" color={colors.cream} /></Pressable>
+        <T size={12} weight="700" color={light ? colors.cream : colors.navy} style={{ flex: 1 }}>{past ? longDateWithWeekday(daily.date) : "Devocional de hoje"}</T>
         {done ? null : <T size={12} weight="700" color={light ? colors.cream : colors.navy}>{index + 1} de {kinds.length}</T>}
       </LinearGradient>
       {done ? null : (
         <LinearGradient pointerEvents="box-none" colors={light ? ["#11253200", "#112532d9"] : ["#fffdfb00", "#fffdfb", "#fffdfb"]} style={{ position: "absolute", left: 0, right: 0, bottom: 0, flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 10, paddingTop: 12, paddingHorizontal: 16, paddingBottom: 14 + insets.bottom }}>
           {index ? control("↑  Anterior", `Etapa anterior: ${NAMES[kinds[index - 1]]}`, () => step(-1)) : <View style={{ width: 80 }} />}
           <T size={11} weight="700" color={light ? colors.cream : colors.slate} accessibilityElementsHidden importantForAccessibility="no">Deslize</T>
-          {last ? control(busy ? "Registrando…" : "Concluir", "Concluir devocional", () => step(1)) : control(`${NAMES[kinds[index + 1]]}  ↓`, `Próxima etapa: ${NAMES[kinds[index + 1]]}`, () => step(1))}
+          {last ? control(past ? "Fechar" : busy ? "Registrando…" : "Concluir", past ? "Fechar e voltar aos devocionais anteriores" : "Concluir devocional", () => step(1)) : control(`${NAMES[kinds[index + 1]]}  ↓`, `Próxima etapa: ${NAMES[kinds[index + 1]]}`, () => step(1))}
         </LinearGradient>
       )}
     </View>
@@ -192,8 +196,11 @@ function Journey({ daily }: { daily: Daily }) {
 }
 
 export default function Today() {
-  const { data, error, reload } = useApi<Daily>("/api/daily");
+  const { data: date } = useLocalSearchParams<{ data?: string }>();
+  const { data, error, reload } = useApi<Daily>(`/api/daily${date ? `?date=${encodeURIComponent(date)}` : ""}`);
   if (!data) return <Screen refresh={reload}><Pending error={error} retry={() => void reload()} /></Screen>;
-  if (!data.verse && !data.video && !data.devotional && !data.prayer) return <Screen refresh={reload}><Unavailable title="Devocional de hoje" detail={longDateWithWeekday(data.date)} what="O conteúdo de hoje ainda não foi publicado" note="Volte mais tarde." /></Screen>;
+  const empty = !data.verse && !data.video && !data.devotional && !data.prayer;
+  if (empty && data.past) return <Screen refresh={reload}><PageHead title="Devocional" detail={longDateWithWeekday(data.date)} back="/devocional/anteriores" /><Empty>Não há devocional publicado neste dia.</Empty></Screen>;
+  if (empty) return <Screen refresh={reload}><Unavailable title="Devocional de hoje" detail={longDateWithWeekday(data.date)} what="O conteúdo de hoje ainda não foi publicado" note="Volte mais tarde." /></Screen>;
   return <Journey key={data.date} daily={data} />;
 }
