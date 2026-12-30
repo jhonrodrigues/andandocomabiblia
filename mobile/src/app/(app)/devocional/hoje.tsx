@@ -13,7 +13,7 @@ import { VideoPlaceholder, VideoStage } from "@/components/VideoStage";
 import { api, useApi } from "@/lib/api";
 import { longDateWithWeekday } from "@/lib/dates";
 import { useReducedMotion } from "@/lib/motion";
-import { stageSwipe } from "@/lib/reading";
+import { edgeFling, stageSwipe } from "@/lib/reading";
 import { colors } from "@/lib/theme";
 import type { Daily, TextContent } from "@/lib/types";
 
@@ -46,13 +46,19 @@ function TextStage({ kind, content, last, past, edges, step }: { kind: Kind; con
   const titleSize = useFluid(32, 46);
   const size = useRef({ view: 0, content: 0, y: 0 });
   const report = () => { const { view, content: full, y } = size.current; edges({ top: y <= 2, end: full - view - y <= 2, scrollable: full - view > 2 }); };
+  const at = (y: number) => ({ top: y <= 2, end: size.current.content - size.current.view - y <= 2 });
   const from = useRef({ top: false, end: false });
   return (
     <ScrollView style={{ flex: 1, backgroundColor: colors.cream }} scrollEventThrottle={32} alwaysBounceVertical={false}
       onLayout={(e) => { size.current.view = e.nativeEvent.layout.height; report(); }} onContentSizeChange={(_, h) => { size.current.content = h; report(); }} onScroll={(e) => { size.current.y = e.nativeEvent.contentOffset.y; report(); }}
       // iOS: em texto longo a rolagem fica com o gesto; puxar além da borda, começando nela, troca de etapa.
-      onScrollBeginDrag={(e) => { const y = e.nativeEvent.contentOffset.y; from.current = { top: y <= 2, end: size.current.content - size.current.view - y <= 2 }; }}
-      onScrollEndDrag={(e) => { const y = e.nativeEvent.contentOffset.y; if (from.current.top && y < -45) step(-1); else if (from.current.end && y > size.current.content - size.current.view + 45) step(1); }}
+      // Android: a rolagem não passa da borda e pode tomar o toque do PanResponder; vale a velocidade do dedo.
+      onScrollBeginDrag={(e) => { from.current = at(e.nativeEvent.contentOffset.y); }}
+      onScrollEndDrag={(e) => {
+        const y = e.nativeEvent.contentOffset.y;
+        if (Platform.OS === "android") { const dir = edgeFling(from.current, at(y), e.nativeEvent.velocity?.y ?? 0); if (dir) step(dir); }
+        else if (from.current.top && y < -45) step(-1); else if (from.current.end && y > size.current.content - size.current.view + 45) step(1);
+      }}
       contentContainerStyle={{ paddingTop: 110 + insets.top, paddingBottom: 110 + insets.bottom, paddingHorizontal: 27 }}>
       <DayLabel color="#94500f">{`${NAMES[kind]} do dia`}</DayLabel>
       <T h size={titleSize} style={{ marginTop: 18, marginBottom: 28 }}>{content.title}</T>

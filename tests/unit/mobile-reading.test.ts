@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { addDays, addMonths, greeting, longDateWithWeekday, monthGrid, monthTitle } from "../../mobile/src/lib/dates";
-import { chapterSwipe, extractCheckinToken, formatVerseRanges, neighbor, nextPlanDay, pickEdition, planDayFor, planStep, readerHref, stageSwipe, upcomingReminders, type Day } from "../../mobile/src/lib/reading";
+import { chapterSwipe, edgeFling, extractCheckinToken, formatVerseRanges, neighbor, nextPlanDay, pickEdition, planDayFor, planStep, readerHref, stageSwipe, upcomingReminders, type Day } from "../../mobile/src/lib/reading";
 
 const editions = [{ code: "A", name: "A", isDefault: false }, { code: "B", name: "B", isDefault: true }];
 const day = (date: string, chapters: [number, number][], complete = false): Day => ({ date, title: date, total: chapters.length, done: complete ? chapters.length : 0, complete, chapters: chapters.map(([bookId, chapter]) => ({ bookId, chapter, reference: "", read: complete })) });
@@ -69,6 +69,16 @@ it("distingue deslize de rolagem", () => {
   expect(stageSwipe({ dx: 0, dy: -40 }, -0.2)).toBeNull();
   expect(stageSwipe({ dx: 0, dy: -40 }, -0.6)).toBe(1);
   expect(stageSwipe({ dx: 5, dy: 90 }, 0.1)).toBe(-1);
+});
+
+it("troca de etapa só ao arrastar além da borda do texto", () => {
+  const top = { top: true, end: false }, middle = { top: false, end: false }, end = { top: false, end: true };
+  expect(edgeFling(end, end, -0.6)).toBe(1);
+  expect(edgeFling(top, top, 0.6)).toBe(-1);
+  expect(edgeFling(middle, end, -2)).toBeNull();
+  expect(edgeFling(end, middle, 0.6)).toBeNull();
+  expect(edgeFling(top, middle, -0.6)).toBeNull();
+  expect(edgeFling(end, end, -0.1)).toBeNull();
 });
 
 it("lê o token do QR de presença e recusa outros códigos", () => {

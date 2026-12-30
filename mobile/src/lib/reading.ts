@@ -91,3 +91,8 @@ export const chapterSwipe = ({ dx, dy }: Point): -1 | 1 | null => (Math.abs(dx) 
 /** Troca de etapa do devocional: gesto vertical longo, ou curto e rápido (velocidade em px/ms). */
 export const stageSwipe = ({ dx, dy }: Point, velocity: number): -1 | 1 | null =>
   Math.abs(dy) < Math.abs(dx) * 1.4 || (Math.abs(dy) < 70 && !(Math.abs(dy) >= 35 && Math.abs(velocity) > 0.45)) ? null : dy < 0 ? 1 : -1;
+
+type Edge = { top: boolean; end: boolean };
+/** Troca de etapa em texto longo no Android: arraste rápido que começa e termina na mesma borda (velocidade do dedo em dp/ms). */
+export const edgeFling = (from: Edge, to: Edge, velocity: number): -1 | 1 | null =>
+  velocity < -0.3 && from.end && to.end ? 1 : velocity > 0.3 && from.top && to.top ? -1 : null;
