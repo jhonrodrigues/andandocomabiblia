@@ -16,6 +16,12 @@
     },
     "android": {
       "package": "com.lagoinhaalphaville.andandocomabiblia",
+      "intentFilters": [{
+        "action": "VIEW",
+        "autoVerify": true,
+        "data": [{ "scheme": "https", "host": "app.andandocomabiblia.com.br", "pathPrefix": "/devocional/compartilhado/" }],
+        "category": ["BROWSABLE", "DEFAULT"]
+      }],
       "googleServicesFile": "./google-services.json",
       "blockedPermissions": [
         "android.permission.SYSTEM_ALERT_WINDOW"

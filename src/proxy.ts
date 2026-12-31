@@ -32,6 +32,7 @@ export function proxy(req: NextRequest) {
   if (surface === "UNKNOWN") return missingHost();
 
   if (surface === "APP") {
+    if (/^\/devocional\/compartilhado\/[^/]+$/.test(pathname) || pathname === "/.well-known/assetlinks.json") return NextResponse.next();
     // Never serve the portal's internal routes or admin API on the member host.
     if (pathname === "/portal-entrar" || pathname.startsWith("/api/admin")) return hidden();
     if (pathname === "/admin" || pathname.startsWith("/admin/")) {

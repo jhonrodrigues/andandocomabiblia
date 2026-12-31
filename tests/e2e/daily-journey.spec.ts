@@ -22,6 +22,18 @@ test("jornada diária exibe somente conteúdos publicados e navega entre eles @m
       const response = await admin.request.put("/api/admin/content", { data: { ...content, date: today, intent: "publish" }, headers: { origin: adminBaseURL } });
       expect(response.ok()).toBeTruthy();
     }
+    const guest = await browser.newPage({ ...info.project.use, baseURL: "http://localhost:3010" });
+    try {
+      const response = await guest.goto(`/devocional/compartilhado/${today}`);
+      expect(response?.status()).toBe(200);
+      await expect(guest.getByRole("heading", { name: "Reflexão para hoje" })).toBeVisible();
+      await expect(guest.getByText("Uma reflexão para hoje.", { exact: true })).toHaveCount(35);
+      await expect(guest.locator('meta[property="og:title"]')).toHaveAttribute("content", "Reflexão para hoje");
+      await guest.screenshot({ path: `/tmp/opencode/devocional-${info.project.name}.png` });
+      expect((await guest.goto("/devocional/compartilhado/2099-01-01"))?.status()).toBe(404);
+    } finally {
+      await guest.close();
+    }
     const editor = await admin.newPage();
     await editor.goto(`/conteudo/${today}?etapa=VERSE`);
     const png = await sharp({ create: { width: 20, height: 30, channels: 3, background: "#42645e" } }).png().toBuffer();
@@ -71,6 +83,7 @@ test("jornada diária exibe somente conteúdos publicados e navega entre eles @m
     if (process.env.JOURNEY_SCREENSHOTS === "1") await page.screenshot({ path: `/tmp/jb-browser-qa/journey-video-${info.project.name}.png` });
     await page.getByRole("button", { name: /Próxima etapa/ }).click();
     await expect(page.getByRole("heading", { name: "Reflexão para hoje" })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Compartilhar no WhatsApp" })).toHaveAttribute("href", new RegExp(`devocional%2Fcompartilhado%2F${today}`));
     await expect(page.getByText("3 de 4", { exact: true })).toBeVisible();
     expect((await new AxeBuilder({ page }).include(".daily-screen").analyze()).violations.filter((v) => v.impact === "serious" || v.impact === "critical")).toEqual([]);
     if (process.env.JOURNEY_SCREENSHOTS === "1") await page.screenshot({ path: `/tmp/jb-browser-qa/journey-text-${info.project.name}.png` });

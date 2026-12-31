@@ -205,6 +205,8 @@ não foi selecionado aparece como enviado, sem ser tratado como publicado.
 
 O projeto Expo fica em `mobile/`, com `package.json` próprio. Ele não é um serviço hospedado: usa a API deste site, em `APP_URL`, e nunca acessa o banco diretamente.
 
+O compartilhamento usa `APP_URL/devocional/compartilhado/AAAA-MM-DD`. A web mostra a reflexão publicada sem login. Para abrir diretamente no Android, configure `ANDROID_APP_LINK_SHA256` no servidor com o SHA-256 do **certificado de assinatura do app** na Play Console (não o certificado de upload). O endpoint `/.well-known/assetlinks.json` deve responder com JSON via HTTPS no domínio público do app. Publique uma versão Android que inclua o filtro em `mobile/app.json` e teste o toque no link pelo WhatsApp em um aparelho com e sem o app instalado. No iPhone o destino permanece web até configurar e distribuir Universal Links.
+
 ```bash
 cd mobile
 npm ci

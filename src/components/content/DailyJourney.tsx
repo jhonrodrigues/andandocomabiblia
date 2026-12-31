@@ -23,12 +23,13 @@ function PreviewVideo({ video, active }: { video: VideoContent; active: boolean 
   );
 }
 
-export function DailyJourney({ verse, video, devotional, prayer, date, dateLabel, past = false, onClosePreview }: {
+export function DailyJourney({ verse, video, devotional, prayer, date, dateLabel, past = false, onClosePreview, shareUrl }: {
   verse: TextContent | null; video: VideoContent | null; devotional: TextContent | null; prayer: TextContent | null; date: string; dateLabel: string;
   /** Dia anterior: só para rever, sem registrar conclusão. */
   past?: boolean;
   /** Prévia no portal: mesma tela, sem registrar conclusão nem interações. */
   onClosePreview?: () => void;
+  shareUrl?: string;
 }) {
   const kinds = dailyJourneyKinds({ verse: !!verse, video: !!video, devotional: !!devotional, prayer: !!prayer });
   const [index, setIndex] = useState(0);
@@ -131,7 +132,8 @@ export function DailyJourney({ verse, video, devotional, prayer, date, dateLabel
             <article className="daily-text">
               <p className="daily-label">{names[stage]} do dia</p>
               <h1>{texts[stage].title}</h1>
-              {texts[stage].author ? <p className="subtle">Por {texts[stage].author}</p> : null}
+               {texts[stage].author ? <p className="subtle">Por {texts[stage].author}</p> : null}
+               {stage === "devotional" && shareUrl && <p><a href={`https://wa.me/?text=${encodeURIComponent(`📖 Separei uma leitura rápida pra hoje:\n${shareUrl}`)}`} target="_blank" rel="noopener noreferrer">Compartilhar no WhatsApp</a></p>}
               {texts[stage].body.split(/\n{2,}/).map((p, i) => <p key={i}>{p}</p>)}
               <p className="daily-end">{i === kinds.length - 1 ? past ? "Fim do devocional" : "Fim do devocional de hoje" : "Fim da reflexão"}</p>
             </article>
@@ -143,7 +145,7 @@ export function DailyJourney({ verse, video, devotional, prayer, date, dateLabel
             <div className="daily-verse-copy">
               <span className="daily-done-mark" aria-hidden="true">✓</span>
               <h1 className="daily-done-title" ref={doneTitle} tabIndex={-1}>Devocional de hoje concluído!</h1>
-              <p className="daily-reference">{dateLabel}</p>
+               <p className="daily-reference">{dateLabel}</p>
               <Link className="btn primary daily-done-home" href="/">Voltar ao início</Link>
             </div>
           </div> : null}

@@ -25,5 +25,6 @@ export default async function DailyJourneyPage({ searchParams }: { searchParams:
     if (past) return <><PageHead title="Devocional" detail={longDateWithWeekday(date)} back="/devocional/anteriores" /><p className="empty">Não há devocional publicado neste dia.</p></>;
     return <Unavailable title="Devocional de hoje" detail={longDateWithWeekday(date)} what="O conteúdo de hoje ainda não foi publicado" note="Volte mais tarde." />;
   }
-  return <DailyJourney key={date} past={past} verse={verse} video={video} devotional={devotional} prayer={prayer} date={date} dateLabel={longDateWithWeekday(date)} />;
+  const shareUrl = devotional ? new URL(`/devocional/compartilhado/${date}`, process.env.APP_URL || "http://localhost:3010").href : undefined;
+  return <DailyJourney key={date} past={past} verse={verse} video={video} devotional={devotional} prayer={prayer} date={date} dateLabel={longDateWithWeekday(date)} shareUrl={shareUrl} />;
 }
