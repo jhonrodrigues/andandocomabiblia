@@ -75,6 +75,11 @@ a.round{display:inline-grid}
 .skeleton{height:18px;border-radius:9px;background:linear-gradient(90deg,#e6dfd7,#f3eee9,#e6dfd7);margin:10px 0}
 dialog.note-dialog{border:1px solid var(--line);border-radius:20px;background:var(--cream);color:var(--navy);padding:20px;width:min(480px,calc(100% - 28px))}
 dialog.note-dialog::backdrop{background:#11253288}
+dialog.compare-dialog{width:min(620px,calc(100% - 28px));max-height:85dvh;overflow:auto}
+.compare-list{display:grid;gap:16px;margin-top:16px}
+.compare-edition{border-top:1px solid var(--line);padding-top:14px}
+.compare-edition h3{font-size:1rem;margin:0 0 10px}
+.compare-edition p{line-height:1.55;margin:8px 0}
 dialog.note-dialog textarea{width:100%;min-height:110px;resize:vertical;font:inherit;color:var(--navy);background:var(--cream);border:1px solid var(--line);border-radius:9px;padding:9px}
 .quote{margin:8px 0;padding:10px 12px;background:var(--peach);border-radius:10px;font-size:15px}
 .saved-group h2{font-size:21px;margin:22px 0 10px}

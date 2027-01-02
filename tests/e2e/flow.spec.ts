@@ -233,6 +233,27 @@ test("navegação por teclado chega ao leitor e aos controles @mobile", async ({
   await expect(page.locator(":focus")).toBeVisible();
 });
 
+test("compara versículos e continua na versão escolhida @mobile", async ({ browser }, info) => {
+  const ctx = await browser.newContext(info.project.use);
+  await loginApi(ctx, "member");
+  const page = await ctx.newPage();
+  await page.goto("/biblia/ler/Gen/1?ed=ARA&modo=livre");
+  await page.waitForSelector(".verse");
+  await page.locator(".verse").nth(0).click();
+  await page.locator(".verse").nth(1).click();
+  await page.getByRole("button", { name: "Comparar" }).click();
+  const dialog = page.getByRole("dialog", { name: "Comparar versões" });
+  await expect(dialog).toContainText("Gênesis 1:1-2");
+  const switchButton = dialog.getByRole("button", { name: /Ler em / }).first();
+  await expect(switchButton).toBeVisible();
+  const code = (await switchButton.textContent())!.replace("Ler em ", "").trim();
+  await switchButton.click();
+  await expect(page).toHaveURL(/#versiculo-1$/);
+  await expect(page.locator(".reader-title small")).toContainText(code);
+  await expect.poll(async () => (await (await ctx.request.get("/api/reader/preferences")).json()).editionCode).toBe(code);
+  await ctx.close();
+});
+
 test("leitor mostra os direitos do texto e registra o uso na API.Bible", async ({ browser }) => {
   const ctx = await browser.newContext();
   await loginApi(ctx, "member");

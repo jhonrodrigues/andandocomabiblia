@@ -2,7 +2,7 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as Clipboard from "expo-clipboard";
 import { router, useLocalSearchParams } from "expo-router";
 import { useEffect, useRef, useState } from "react";
-import { Animated, Linking, PanResponder, Pressable, StyleSheet, useWindowDimensions, View, type ScrollViewInstance, type ViewInstance } from "react-native";
+import { Animated, Linking, PanResponder, Pressable, ScrollView, StyleSheet, useWindowDimensions, View, type ScrollViewInstance, type ViewInstance } from "react-native";
 import { DayCelebration } from "@/components/DayCelebration";
 import { Icon } from "@/components/Icon";
 import { Screen } from "@/components/Screen";
@@ -25,7 +25,7 @@ interface Saved { id: string; verse: number; note: string | null }
 interface Props {
   target: Ref; verse: number | null; edition: Edition; editions: Edition[]; books: Book[];
   plan: Plan | null; date?: string; free: boolean; fontSize: number; changeFont: (delta: number) => void;
-  open: (next: Ref, options?: { edition?: string; date?: string; free?: boolean }) => void;
+  open: (next: Ref, options?: { edition?: string; date?: string; free?: boolean; verse?: number }) => void;
 }
 
 /** Os parâmetros mudam na mesma tela: trocar de capítulo não empilha telas e mantém a fonte escolhida. */
@@ -57,7 +57,7 @@ export default function Reader() {
   const free = params.modo === "livre";
   const open: Props["open"] = (next, o) => {
     if (o?.edition) void api("/api/reader/preferences", "PUT", { editionCode: o.edition }).catch(() => undefined);
-    router.setParams({ book: String(next.bookId), chapter: String(next.chapter), ed: o?.edition ?? edition.code, dia: o?.date ?? (o?.free ? undefined : params.dia), modo: o?.free ? "livre" : params.modo, versiculo: undefined });
+    router.setParams({ book: String(next.bookId), chapter: String(next.chapter), ed: o?.edition ?? edition.code, dia: o?.date ?? (o?.free ? undefined : params.dia), modo: o?.free ? "livre" : params.modo, versiculo: o?.verse ? String(o.verse) : undefined });
   };
   return <ChapterView key={`${edition.code}:${bookId}:${chapter}`} target={{ bookId, chapter }} verse={Number(params.versiculo) || null} edition={edition} editions={editions.data.editions} books={books.data.books} plan={plan.data} date={params.dia} free={free} fontSize={fontSize} changeFont={changeFont} open={open} />;
 }
@@ -85,6 +85,8 @@ function ChapterView({ target, verse, edition, editions, books, plan, date, free
   const [celebrating, setCelebrating] = useState(false);
   const [selected, setSelected] = useState<ReadonlySet<number>>(new Set());
   const [showColors, setShowColors] = useState(false);
+  const [comparing, setComparing] = useState(false);
+  const [comparison, setComparison] = useState<Record<string, { status: "loading" } | { status: "error" } | { status: "ready"; data: ChapterText }>>({});
   const [note, setNote] = useState<string | null>(null);
   const [hint, setHint] = useState(false);
   const { busy, error, setError, run } = useAction();
@@ -97,6 +99,19 @@ function ChapterView({ target, verse, edition, editions, books, plan, date, free
   const numbers = picked.map((v) => v.number);
   const allSaved = picked.length > 0 && picked.every((v) => saved.has(v.number));
   const reference = `${name} ${chapter}:${formatVerseRanges(numbers)} (${edition.code})`;
+
+  const loadComparison = (code: string) => {
+    setComparison((current) => ({ ...current, [code]: { status: "loading" } }));
+    void loadChapter(code, bookId, chapter).then(
+      (data) => setComparison((current) => ({ ...current, [code]: { status: "ready", data } })),
+      () => setComparison((current) => ({ ...current, [code]: { status: "error" } })),
+    );
+  };
+  const openComparison = () => {
+    setComparison({});
+    setComparing(true);
+    for (const other of editions) if (other.code !== edition.code) loadComparison(other.code);
+  };
 
   useEffect(() => {
     let cancelled = false;
@@ -228,6 +243,7 @@ function ChapterView({ target, verse, edition, editions, books, plan, date, free
       <View style={st.barRow}><T size={14} weight="700" color={colors.cream} accessibilityLiveRegion="polite" style={{ flexShrink: 1 }}>{picked.length} {picked.length === 1 ? "versículo selecionado" : "versículos selecionados"}</T><Btn small kind="secondary" onPress={clear}>Limpar</Btn></View>
       <View style={st.barRow}>
         <Btn small kind="secondary" icon="copy" onPress={() => void copy()}>Copiar</Btn>
+        <Btn small kind="secondary" onPress={openComparison}>Comparar</Btn>
         <Btn small icon="save" disabled={busy || !savedApi.data} onPress={() => { setError(""); setNote(picked.length === 1 ? (saved.get(numbers[0])?.note ?? "") : ""); }}>{allSaved ? "Editar nota" : "Salvar"}</Btn>
         <Btn small kind="secondary" selected={showColors} onPress={() => setShowColors(!showColors)}>Destacar</Btn>
         {allSaved ? <Btn small kind="secondary" disabled={busy} onPress={() => void unsave()}>Remover dos salvos</Btn> : null}
@@ -313,6 +329,23 @@ function ChapterView({ target, verse, edition, editions, books, plan, date, free
         <Input label="Nota (opcional)" multiline maxLength={1000} value={note ?? ""} onChangeText={setNote} />
         <FormError>{error}</FormError>
         <Actions><Btn disabled={busy} onPress={() => void save()}>Salvar</Btn><Btn kind="secondary" onPress={() => { setNote(null); setError(""); }}>Cancelar</Btn></Actions>
+      </Sheet>
+      <Sheet open={comparing} title="Comparar versões" onClose={() => setComparing(false)} flush height="80%">
+        <ScrollView contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 24, gap: 16 }}>
+          <T weight="700">{name} {chapter}:{formatVerseRanges(numbers)}</T>
+          {editions.map((other) => {
+            const state = other.code === edition.code && text ? { status: "ready" as const, data: text } : comparison[other.code];
+            return <View key={other.code} style={{ borderTopWidth: 1, borderColor: colors.line, paddingTop: 14, gap: 8 }}>
+              <T weight="700">{other.code} · {other.name}{other.code === edition.code ? " · versão atual" : ""}</T>
+              {!state || state.status === "loading" ? <T>Carregando versão…</T> : state.status === "error" ? <><T>Não foi possível carregar esta versão.</T><Btn small kind="secondary" onPress={() => loadComparison(other.code)}>Tentar novamente</Btn></> : <>
+                {numbers.map((number) => <T key={number} style={{ lineHeight: 24 }}><T weight="700">{number} </T>{state.data.verses.find((v) => v.number === number)?.text ?? "Versículo indisponível nesta versão."}</T>)}
+                {state.data.source.simulated ? <T size={12}>Texto de teste local.</T> : null}
+                {state.data.copyright ? <T size={12}>{state.data.copyright} Texto fornecido por API.Bible.</T> : null}
+                {other.code !== edition.code ? <Btn small kind="secondary" onPress={() => { setComparing(false); open(target, { edition: other.code, verse: numbers[0] }); }}>{`Ler em ${other.code}`}</Btn> : null}
+              </>}
+            </View>;
+          })}
+        </ScrollView>
       </Sheet>
     </Screen>
     {celebrating ? <DayCelebration reduced={reduced} /> : null}

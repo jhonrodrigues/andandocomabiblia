@@ -84,6 +84,8 @@ export function ReaderClient(props: {
   const [busy, setBusy] = useState(false);
   const [noteText, setNoteText] = useState("");
   const [showColors, setShowColors] = useState(false);
+  const [comparison, setComparison] = useState<Record<string, Load>>({});
+  const compareRef = useRef<HTMLDialogElement>(null);
   const [showSwipeHint, setShowSwipeHint] = useState(false);
   const [neighbors, setNeighbors] = useState<{ previous?: ChapterDTO; next?: ChapterDTO }>({});
   const [dragX, setDragX] = useState(0);
@@ -158,24 +160,25 @@ export function ReaderClient(props: {
     return () => cancelAnimationFrame(frame);
   }, [load]);
 
-  const go = (next: { ed?: string; bookId?: number; chapter?: number }) => {
+  const go = (next: { ed?: string; bookId?: number; chapter?: number; verse?: number }) => {
     const target = readerHref({
       bookId: next.bookId ?? bookId,
       chapter: next.chapter ?? chapter,
       edition: next.ed ?? editionCode,
       date: plan?.date,
       mode: plan ? undefined : "livre",
+      verse: next.verse,
     });
     startNav(() => router.push(target));
   };
 
-  const changeEdition = (code: string) => {
+  const changeEdition = (code: string, verse?: number) => {
     void fetch("/api/reader/preferences", {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ editionCode: code }),
     }).catch(() => undefined);
-    go({ ed: code });
+    go({ ed: code, verse });
   };
 
   const changeFont = (delta: number) => {
@@ -198,6 +201,22 @@ export function ReaderClient(props: {
   const anyHighlighted = picked.some((v) => highlights.has(v.number));
   const activeColor = picked.length > 0 && picked.every((v) => highlights.get(v.number) === highlights.get(picked[0].number)) ? highlights.get(picked[0].number) : undefined;
   const reference = `${book.name} ${chapter}:${formatVerseRanges(pickedNumbers)} (${editionCode})`;
+
+  const loadComparison = (code: string) => {
+    setComparison((current) => ({ ...current, [code]: { status: "loading" } }));
+    void loadChapterOnce(props.userId, `${code}:${bookId}:${chapter}`, (signal) => fetchChapter(code, bookId, chapter, signal))
+      .then((data) => {
+        setComparison((current) => ({ ...current, [code]: { status: "ready", data } }));
+        if (data.fumsToken) trackChapterView(data.fumsToken);
+      })
+      .catch((error: Error) => setComparison((current) => ({ ...current, [code]: { status: "error", message: error.message } })));
+  };
+
+  const openComparison = () => {
+    setComparison({});
+    compareRef.current?.showModal();
+    for (const edition of editions) if (edition.code !== editionCode) loadComparison(edition.code);
+  };
 
   const toggle = (n: number) => {
     if (selected.size === 1 && selected.has(n)) setShowColors(false);
@@ -500,6 +519,7 @@ export function ReaderClient(props: {
                     <Icon name="copy" />
                     Copiar
                   </button>
+                  <button type="button" className="btn secondary" onClick={openComparison}>Comparar</button>
                   <button type="button" className="btn primary" onClick={openNote} disabled={busy}>
                     <Icon name="save" />
                     {allSaved ? "Editar nota" : "Salvar"}
@@ -580,6 +600,27 @@ export function ReaderClient(props: {
         {props.nextHref ? <Link href={props.nextHref} className="btn secondary">{props.nextInDay ? "Próximo" : "Próximo dia"} <Icon name="arrow" /></Link> : null}
       </nav>
       {celebrating ? <DayCelebration /> : null}
+
+      <dialog ref={compareRef} className="note-dialog compare-dialog" aria-labelledby="compare-title">
+        {Object.values(comparison).some((state) => state.status === "ready" && state.data.fumsToken) ? <Script src={FUMS_SCRIPT} strategy="lazyOnload" /> : null}
+        <h2 id="compare-title" className="heading">Comparar versões</h2>
+        <p className="quote"><strong>{book.name} {chapter}:{formatVerseRanges(pickedNumbers)}</strong></p>
+        <div className="compare-list">
+          {editions.map((edition) => {
+            const state = edition.code === editionCode && load.status === "ready" ? load : comparison[edition.code];
+            return <section className="compare-edition" key={edition.code}>
+              <h3>{edition.code} · {edition.name}{edition.code === editionCode ? " · versão atual" : ""}</h3>
+              {!state || state.status === "loading" ? <p role="status">Carregando versão…</p> : state.status === "error" ? <><p role="alert">Não foi possível carregar esta versão.</p><button type="button" className="btn secondary" onClick={() => loadComparison(edition.code)}>Tentar novamente</button></> : <>
+                {pickedNumbers.map((number) => <p key={number}><strong>{number}</strong> {state.data.verses.find((v) => v.number === number)?.text ?? "Versículo indisponível nesta versão."}</p>)}
+                {state.data.source.simulated ? <p>Texto de teste local.</p> : null}
+                {state.data.copyright ? <p className="reader-copyright">{state.data.copyright} Texto fornecido por <a href="https://api.bible" target="_blank" rel="noreferrer">API.Bible</a>.</p> : null}
+                {edition.code !== editionCode ? <button type="button" className="btn secondary" onClick={() => { compareRef.current?.close(); changeEdition(edition.code, pickedNumbers[0]); }}>Ler em {edition.code}</button> : null}
+              </>}
+            </section>;
+          })}
+        </div>
+        <div className="actions"><button type="button" className="btn secondary" onClick={() => compareRef.current?.close()}>Fechar</button></div>
+      </dialog>
 
       <dialog
         ref={dialogRef}
