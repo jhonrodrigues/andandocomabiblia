@@ -28,7 +28,8 @@ test("campos de digitação em páginas reais usam fonte mínima de 16px no mobi
     await page.setViewportSize({ width: 390, height: 844 });
 
     await page.locator(".verse").first().click();
-    await page.getByRole("button", { name: "Salvar", exact: true }).click();
+    await page.getByRole("button", { name: "Mais ações" }).click();
+    await page.getByRole("button", { name: "Salvar nota", exact: true }).click();
     const textarea = page.getByLabel("Nota (opcional)");
     expect(await textarea.evaluate((el) => getComputedStyle(el).fontSize)).toBe("16px");
 

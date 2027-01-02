@@ -86,6 +86,7 @@ function ChapterView({ target, verse, edition, editions, books, plan, date, free
   const [celebrating, setCelebrating] = useState(false);
   const [selected, setSelected] = useState<ReadonlySet<number>>(new Set());
   const [showColors, setShowColors] = useState(false);
+  const [showMore, setShowMore] = useState(false);
   const [comparing, setComparing] = useState(false);
   const [sharing, setSharing] = useState(false);
   const [comparison, setComparison] = useState<Record<string, { status: "loading" } | { status: "error" } | { status: "ready"; data: ChapterText }>>({});
@@ -184,8 +185,9 @@ function ChapterView({ target, verse, edition, editions, books, plan, date, free
     requestAnimationFrame(() => anchor.current?.measureInWindow((_, y) => scroll.current?.scrollTo({ y: Math.max(0, scrollY.current + y - windowHeight / 3), animated: false })));
   };
 
-  const clear = () => { setSelected(new Set()); setShowColors(false); };
+  const clear = () => { setSelected(new Set()); setShowColors(false); setShowMore(false); };
   const toggle = (n: number) => {
+    setShowMore(false);
     const copy = new Set(selected);
     if (!copy.delete(n)) copy.add(n);
     if (!copy.size) setShowColors(false);
@@ -242,15 +244,19 @@ function ChapterView({ target, verse, edition, editions, books, plan, date, free
 
   const bar = picked.length ? (
     <View style={st.bar}>
-      <View style={st.barRow}><T size={14} weight="700" color={colors.cream} accessibilityLiveRegion="polite" style={{ flexShrink: 1 }}>{picked.length} {picked.length === 1 ? "versículo selecionado" : "versículos selecionados"}</T><Btn small kind="secondary" onPress={clear}>Limpar</Btn></View>
+      <View style={[st.barRow, { justifyContent: "space-between", flexWrap: "nowrap" }]}><T size={14} weight="700" color={colors.cream} accessibilityLiveRegion="polite" style={{ flexShrink: 1 }}>{name} {chapter}:{formatVerseRanges(numbers)} · {edition.code}</T><Pressable accessibilityRole="button" accessibilityLabel="Limpar seleção" onPress={clear} style={{ width: 44, height: 44, alignItems: "center", justifyContent: "center" }}><Icon name="close" color={colors.cream} /></Pressable></View>
       <View style={st.barRow}>
-        <Btn small kind="secondary" icon="copy" onPress={() => void copy()}>Copiar</Btn>
-        <Btn small kind="secondary" onPress={openComparison}>Comparar</Btn>
-        <Btn small kind="secondary" icon="share" onPress={() => setSharing(true)}>Compartilhar</Btn>
-        <Btn small icon="save" disabled={busy || !savedApi.data} onPress={() => { setError(""); setNote(picked.length === 1 ? (saved.get(numbers[0])?.note ?? "") : ""); }}>{allSaved ? "Editar nota" : "Salvar"}</Btn>
-        <Btn small kind="secondary" selected={showColors} onPress={() => setShowColors(!showColors)}>Destacar</Btn>
-        {allSaved ? <Btn small kind="secondary" disabled={busy} onPress={() => void unsave()}>Remover dos salvos</Btn> : null}
+        <Btn small selected={showColors} onPress={() => { setShowColors(!showColors); setShowMore(false); }}>Destacar</Btn>
+        <Btn small kind="secondary" onPress={() => void copy()}>Copiar</Btn>
+        <Btn small kind="secondary" selected={showMore} label={`Mais ações: compartilhar, comparar versões e ${allSaved ? "editar nota" : "salvar nota"}`} onPress={() => { setShowMore(!showMore); setShowColors(false); }}>Mais ações</Btn>
       </View>
+      <T size={13} color={colors.cream}>Compartilhar, comparar versões e {allSaved ? "editar nota" : "salvar nota"}</T>
+      {showMore ? <View style={{ gap: 6 }}>
+        <Btn small kind="secondary" icon="book" onPress={openComparison}>Comparar versões</Btn>
+        <Btn small kind="secondary" icon="share" onPress={() => setSharing(true)}>Compartilhar</Btn>
+        <Btn small kind="secondary" icon="save" disabled={busy || !savedApi.data} onPress={() => { setError(""); setNote(picked.length === 1 ? (saved.get(numbers[0])?.note ?? "") : ""); }}>{allSaved ? "Editar nota" : "Salvar nota"}</Btn>
+        {allSaved ? <Btn small kind="secondary" disabled={busy} onPress={() => void unsave()}>Remover dos salvos</Btn> : null}
+      </View> : null}
       {showColors ? (
         <View style={st.barRow}>
           {(Object.keys(COLORS) as Color[]).map((c) => {

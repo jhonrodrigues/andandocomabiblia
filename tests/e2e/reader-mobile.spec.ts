@@ -41,7 +41,8 @@ test("leitor compacto da Bíblia e ícone do atalho @mobile", async ({ browser }
     await page.getByRole("button", { name: "Destacar em Azul" }).click();
     await expect(page.getByRole("region", { name: "Ações para os versículos selecionados" })).toHaveCount(0);
     await page.locator(".verse").nth(2).click();
-    await page.getByRole("button", { name: "Salvar", exact: true }).click();
+    await page.getByRole("button", { name: "Mais ações" }).click();
+    await page.getByRole("button", { name: "Salvar nota", exact: true }).click();
     await page.getByLabel("Nota (opcional)").fill("Nota de teste");
     await page.getByRole("dialog").getByRole("button", { name: "Salvar", exact: true }).click();
     await expect(page.getByRole("region", { name: "Ações para os versículos selecionados" })).toHaveCount(0);

@@ -63,6 +63,13 @@ a.round{display:inline-grid}
 .sel-bar{position:sticky;bottom:16px;z-index:4;margin-top:16px;background:var(--navy);color:var(--cream);border-radius:17px;padding:12px 14px;display:grid;gap:10px;box-shadow:0 8px 28px #11253233}
 .sel-bar .sel-count{font-weight:700;font-size:14px}
 .sel-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.sel-heading{justify-content:space-between;flex-wrap:nowrap}
+.sel-bar .sel-main .btn{padding-inline:8px}
+.sel-main .btn{flex:1 0 auto}
+.sel-clear{flex:none;min-width:44px;min-height:44px;border:0;border-radius:10px;background:transparent;color:inherit;font:inherit;font-size:24px;cursor:pointer}
+.sel-hint{margin:0;font-size:13px;line-height:1.4;color:var(--cream)}
+.sel-more:not([hidden]){display:grid;gap:6px;border-top:1px solid #fffdfb40;padding-top:8px}
+.sel-more .btn{justify-content:flex-start}
 .sel-bar .btn{min-height:40px;padding:6px 14px;font-size:14px}
 .sel-bar .btn.secondary{background:#fffdfb;color:var(--navy)}
 .swatches{display:flex;gap:8px;align-items:center}

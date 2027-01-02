@@ -85,6 +85,7 @@ export function ReaderClient(props: {
   const [busy, setBusy] = useState(false);
   const [noteText, setNoteText] = useState("");
   const [showColors, setShowColors] = useState(false);
+  const [showMore, setShowMore] = useState(false);
   const [comparison, setComparison] = useState<Record<string, Load>>({});
   const compareRef = useRef<HTMLDialogElement>(null);
   const shareRef = useRef<HTMLDialogElement>(null);
@@ -222,6 +223,7 @@ export function ReaderClient(props: {
   };
 
   const toggle = (n: number) => {
+    setShowMore(false);
     if (selected.size === 1 && selected.has(n)) setShowColors(false);
     setSelected((prev) => {
       const next = new Set(prev);
@@ -509,26 +511,29 @@ export function ReaderClient(props: {
 
             {picked.length > 0 ? (
               <div className="sel-bar" role="region" aria-label="Ações para os versículos selecionados">
-                <div className="sel-row">
+                <div className="sel-row sel-heading">
                   <span className="sel-count" aria-live="polite">
-                    {picked.length} {picked.length === 1 ? "versículo selecionado" : "versículos selecionados"}
+                    {book.name} {chapter}:{formatVerseRanges(pickedNumbers)} · {editionCode}
                   </span>
-                  <button type="button" className="btn secondary" onClick={() => { setSelected(new Set()); setShowColors(false); }}>
-                    Limpar
+                  <button type="button" className="sel-clear" aria-label="Limpar seleção" onClick={() => { document.querySelector<HTMLButtonElement>(`#versiculo-${pickedNumbers[0]} button`)?.focus(); setSelected(new Set()); setShowColors(false); setShowMore(false); }}>
+                    ×
                   </button>
                 </div>
-                <div className="sel-row">
+                <div className="sel-row sel-main">
+                  <button type="button" className="btn primary" aria-expanded={showColors} onClick={() => { setShowColors(!showColors); setShowMore(false); }}>Destacar</button>
                   <button type="button" className="btn secondary" onClick={copy}>
-                    <Icon name="copy" />
                     Copiar
                   </button>
-                  <button type="button" className="btn secondary" onClick={openComparison}>Comparar</button>
+                  <button type="button" className="btn secondary" aria-expanded={showMore} aria-controls="selection-more" aria-describedby="selection-hint" onClick={() => { setShowMore(!showMore); setShowColors(false); }}>Mais ações <span aria-hidden="true">▾</span></button>
+                </div>
+                <p id="selection-hint" className="sel-hint">Compartilhar, comparar versões e {allSaved ? "editar nota" : "salvar nota"}</p>
+                <div id="selection-more" className="sel-more" hidden={!showMore}>
+                  <button type="button" className="btn secondary" onClick={openComparison}><Icon name="book" /> Comparar versões</button>
                   <button type="button" className="btn secondary" onClick={() => { setSharing(true); shareRef.current?.showModal(); }}><Icon name="share" /> Compartilhar</button>
-                  <button type="button" className="btn primary" onClick={openNote} disabled={busy}>
+                  <button type="button" className="btn secondary" onClick={openNote} disabled={busy}>
                     <Icon name="save" />
-                    {allSaved ? "Editar nota" : "Salvar"}
+                    {allSaved ? "Editar nota" : "Salvar nota"}
                   </button>
-                  <button type="button" className="btn secondary" aria-expanded={showColors} onClick={() => setShowColors(!showColors)}>Destacar</button>
                   {allSaved ? (
                     <button type="button" className="btn secondary" onClick={removeSaved} disabled={busy}>
                       Remover dos salvos

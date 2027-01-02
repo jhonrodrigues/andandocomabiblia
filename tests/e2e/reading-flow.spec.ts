@@ -68,7 +68,8 @@ test("fluxo do plano, exploração livre e retorno ao versículo salvo @mobile",
     await expect(page.getByRole("link", { name: /^Próximo/ })).toHaveAttribute("href", /\/Gen\/6\?.*modo=livre/);
     await expect(page.getByRole("button", { name: "Marcar como lido" })).toHaveCount(0);
     await page.locator(".verse").nth(1).click();
-    await page.getByRole("region", { name: "Ações para os versículos selecionados" }).getByRole("button", { name: "Salvar", exact: true }).click();
+    await page.getByRole("button", { name: "Mais ações" }).click();
+    await page.getByRole("region", { name: "Ações para os versículos selecionados" }).getByRole("button", { name: "Salvar nota", exact: true }).click();
     await page.getByRole("dialog").getByRole("button", { name: "Salvar", exact: true }).click();
     await expect(page.getByRole("region", { name: "Ações para os versículos selecionados" })).toHaveCount(0);
     await page.goto("/biblia/salvos");

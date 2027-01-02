@@ -58,7 +58,8 @@ test("fluxo completo: admin publica, membro lê, destaca, salva, conclui e recar
   await expect(member.locator(".verse").nth(0)).toHaveAttribute("data-color", "rose");
   await expect(member.getByRole("region", { name: "Ações para os versículos selecionados" })).toHaveCount(0);
   await member.locator(".verse").nth(1).click();
-  await member.getByRole("button", { name: "Salvar", exact: true }).click();
+  await member.getByRole("button", { name: "Mais ações" }).click();
+  await member.getByRole("button", { name: "Salvar nota", exact: true }).click();
   await member.getByLabel("Nota (opcional)").fill("Nota do teste e2e");
   await member.getByRole("dialog").getByRole("button", { name: "Salvar", exact: true }).click();
   await expect(member.locator(".verse-note")).toHaveText("Nota do teste e2e");
@@ -241,7 +242,8 @@ test("compara versículos e continua na versão escolhida @mobile", async ({ bro
   await page.waitForSelector(".verse");
   await page.locator(".verse").nth(0).click();
   await page.locator(".verse").nth(1).click();
-  await page.getByRole("button", { name: "Comparar" }).click();
+  await page.getByRole("button", { name: "Mais ações" }).click();
+  await page.getByRole("button", { name: "Comparar versões" }).click();
   const dialog = page.getByRole("dialog", { name: "Comparar versões" });
   await expect(dialog).toContainText("Gênesis 1:1-2");
   const switchButton = dialog.getByRole("button", { name: /Ler em / }).first();
@@ -260,6 +262,9 @@ test("exporta a seleção bíblica em PNG e mantém a seleção @mobile", async 
   await page.locator(".verse").nth(0).click();
   await page.locator(".verse").nth(1).click();
   const selected = await page.locator('.verse[aria-pressed="true"]').allTextContents();
+  await expect(page.getByRole("button", { name: "Compartilhar" })).toBeHidden();
+  await expect(page.getByText("Compartilhar, comparar versões e salvar nota")).toBeVisible();
+  await page.getByRole("button", { name: "Mais ações" }).click();
   await page.getByRole("button", { name: "Compartilhar" }).click({ timeout: 5000 });
   const dialog = page.getByRole("dialog", { name: "Compartilhar versículos" });
   await expect(dialog.locator("cite")).toHaveText("Gênesis 1:1-2 (ARA)");
