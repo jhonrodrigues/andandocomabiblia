@@ -12,10 +12,9 @@ import { go, openTab, Pending, Round, Status, T } from "./ui";
 const LINKS: { href: string; label: string; icon: IconName; also: string[] }[] = [
   { href: "/", label: "Início", icon: "home", also: ["video", "devocional", "versiculo", "comunidade"] },
   { href: "/biblia", label: "Bíblia", icon: "book", also: [] },
-  { href: "/momento", label: "Meu Momento", icon: "save", also: [] },
   { href: "/plano", label: "Planos", icon: "cal", also: ["leitura"] },
   { href: "/ebd", label: "EBD", icon: "ebd", also: [] },
-  { href: "/perfil", label: "Perfil", icon: "user", also: ["jornada", "conquistas"] },
+  { href: "/momento", label: "Meu Momento", icon: "save", also: [] },
 ];
 
 // No Android o desfoque é caro e instável: usa o fundo quase opaco, como o fallback do site.
@@ -54,7 +53,7 @@ function BottomNav() {
         const on = l.href === `/${first}` || l.also.includes(first);
         return (
           <Pressable key={l.href} accessibilityRole="tab" accessibilityState={{ selected: on }} onPress={() => { if (path !== l.href) openTab(l.href); }} style={[st.tab, on && { backgroundColor: colors.peach }]}>
-            <Icon name={l.icon} size={21} /><T size={11} weight="600">{l.label}</T>
+            <Icon name={l.icon} size={21} /><T size={11} weight="600" style={{ textAlign: "center" }}>{l.label}</T>
           </Pressable>
         );
       })}

@@ -8,9 +8,9 @@ import { Icon, type IconName } from "@/components/ui/Icon";
 const LINKS: { href: string; label: string; icon: IconName; key: string }[] = [
   { href: "/", label: "Início", icon: "home", key: "inicio" },
   { href: "/biblia", label: "Bíblia", icon: "book", key: "biblia" },
-  { href: "/momento", label: "Meu Momento", icon: "save", key: "momento" },
   { href: "/plano", label: "Planos", icon: "cal", key: "plano" },
   { href: "/ebd", label: "EBD", icon: "ebd", key: "ebd" },
+  { href: "/momento", label: "Meu Momento", icon: "save", key: "momento" },
   { href: "/perfil", label: "Perfil", icon: "user", key: "perfil" },
 ];
 
@@ -38,12 +38,12 @@ function activeKey(path: string, planReading: boolean): string {
   }
 }
 
-export function NavLinks({ id }: { id?: string }) {
+export function NavLinks({ id, compact = false }: { id?: string; compact?: boolean }) {
   const params = useSearchParams();
   const active = activeKey(usePathname(), params.has("dia") && params.get("modo") !== "livre");
   return (
     <nav className="nav" aria-label="Navegação principal" id={id}>
-      {LINKS.map((l) => (
+      {LINKS.filter((l) => !compact || l.key !== "perfil").map((l) => (
         <Link key={l.key} href={l.href} aria-current={active === l.key ? "page" : undefined}>
           <Icon name={l.icon} />
           <span>{l.label}</span>

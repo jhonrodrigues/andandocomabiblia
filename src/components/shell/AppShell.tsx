@@ -53,7 +53,7 @@ export function AppShell({ user, children }: { user: { name: string } | null; ch
       </div>
       {user ? (
         <div className="bottom" id="bottom-nav">
-          <Suspense><NavLinks /></Suspense>
+          <Suspense><NavLinks compact /></Suspense>
         </div>
       ) : null}
     </div>
