@@ -8,15 +8,18 @@ import { useToast } from "@/components/shell/Toast";
 type Tone = "navy" | "orange";
 type Format = "feed" | "story";
 
-export function VerseArt({ reference, text, edition }: { reference: string; text: string; edition: string | null }) {
+export function VerseArt({ reference, text, edition, filename = "versiculo-do-dia.png" }: { reference: string; text: string; edition: string | null; filename?: string }) {
   const toast = useToast();
   const [tone, setTone] = useState<Tone>("navy");
   const [format, setFormat] = useState<Format>("feed");
   const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
   const label = edition ? `${reference} (${edition})` : reference;
+  const size = text.length > 320 ? 46 : text.length > 160 ? 62 : 86;
 
   async function exportImage(share: boolean) {
     setBusy(true);
+    setError("");
     try {
       await document.fonts.ready;
       const canvas = document.createElement("canvas");
@@ -42,24 +45,38 @@ export function VerseArt({ reference, text, edition }: { reference: string; text
       ctx.fill();
       ctx.drawImage(brand, 105, 120, 309, 98);
       ctx.fillStyle = orange ? "#112532" : "#fffdfb";
-      ctx.font = "720 86px Funnel, Arial";
       const words = `“${text}”`.split(/\s+/);
-      const lines: string[] = [];
-      let line = "";
-      for (const w of words) {
-        const next = line ? `${line} ${w}` : w;
-        if (ctx.measureText(next).width > 900) {
-          lines.push(line);
-          line = w;
-        } else line = next;
+      const top = 320;
+      const bottom = canvas.height - 220;
+      let fits = false;
+      for (const fontSize of [86, 62, 46].filter((candidate) => candidate <= size)) {
+        ctx.font = `720 ${fontSize}px Funnel, Arial`;
+        const lines: string[] = [];
+        let line = "";
+        for (const word of words) {
+          const next = line ? `${line} ${word}` : word;
+          if (line && ctx.measureText(next).width > 900) {
+            lines.push(line);
+            line = word;
+          } else line = next;
+        }
+        lines.push(line);
+        const lineHeight = fontSize * 1.22;
+        if (lines.length * lineHeight > bottom - top || lines.some((l) => ctx.measureText(l).width > 900)) continue;
+        const baseline = top + (bottom - top - lines.length * lineHeight) / 2 + fontSize;
+        lines.forEach((l, i) => ctx.fillText(l, 85, baseline + i * lineHeight));
+        fits = true;
+        break;
       }
-      lines.push(line);
-      lines.forEach((l, i) => ctx.fillText(l, 85, canvas.height * 0.45 + i * 105));
+      if (!fits) {
+        setError(format === "story" ? "O trecho é longo para este formato. Selecione menos versículos." : "O trecho é longo para este formato. Selecione menos versículos ou escolha Stories.");
+        return;
+      }
       ctx.font = "700 43px Funnel, Arial";
       ctx.fillText(label, 85, canvas.height - 150, 910);
       const blob = await new Promise<Blob | null>((r) => canvas.toBlob(r, "image/png"));
       if (!blob) throw new Error("blob");
-      const file = new File([blob], "versiculo-do-dia.png", { type: "image/png" });
+      const file = new File([blob], filename, { type: "image/png" });
       if (share && navigator.canShare?.({ files: [file] })) {
         try {
           await navigator.share({ files: [file], title: label });
@@ -75,7 +92,7 @@ export function VerseArt({ reference, text, edition }: { reference: string; text
       setTimeout(() => URL.revokeObjectURL(a.href), 1000);
       toast(share ? "Imagem baixada para compartilhar." : "Imagem baixada.");
     } catch {
-      toast("Não foi possível gerar a imagem.");
+      setError("Não foi possível gerar a imagem.");
     } finally {
       setBusy(false);
     }
@@ -85,7 +102,7 @@ export function VerseArt({ reference, text, edition }: { reference: string; text
     <div className="verse-layout">
       <figure className={`verse-art ${tone === "orange" ? "orange" : ""} ${format === "story" ? "story" : ""}`}>
         <Image className="plate" src="/assets/Marca_Cabecalho.png" alt="Andando com a Bíblia" width={115} height={37} unoptimized />
-        <blockquote>“{text}”</blockquote>
+        <blockquote style={{ fontSize: `${size / 10.8}cqw` }}>“{text}”</blockquote>
         <cite>{label}</cite>
       </figure>
       <div className="controls">
@@ -103,12 +120,13 @@ export function VerseArt({ reference, text, edition }: { reference: string; text
           <legend>Formato</legend>
           <div className="chips">
             {(["feed", "story"] as const).map((f) => (
-              <button key={f} type="button" className={`chip${format === f ? " on" : ""}`} aria-pressed={format === f} onClick={() => setFormat(f)}>
+              <button key={f} type="button" className={`chip${format === f ? " on" : ""}`} aria-pressed={format === f} onClick={() => { setFormat(f); setError(""); }}>
                 {f === "feed" ? "Feed 1080 × 1350" : "Stories 1080 × 1920"}
               </button>
             ))}
           </div>
         </fieldset>
+        {error ? <p role="alert">{error}</p> : null}
         <div className="actions">
           <button type="button" className="btn primary" disabled={busy} onClick={() => exportImage(true)}>
             <Icon name="share" />

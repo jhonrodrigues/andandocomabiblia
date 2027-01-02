@@ -76,6 +76,12 @@ a.round{display:inline-grid}
 dialog.note-dialog{border:1px solid var(--line);border-radius:20px;background:var(--cream);color:var(--navy);padding:20px;width:min(480px,calc(100% - 28px))}
 dialog.note-dialog::backdrop{background:#11253288}
 dialog.compare-dialog{width:min(620px,calc(100% - 28px));max-height:85dvh;overflow:auto}
+.reader-share-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:16px}
+.reader-share .verse-layout{grid-template-columns:minmax(0,1fr)}
+.verse-art{container-type:inline-size}
+.reader-share .verse-art{width:min(100%,330px);margin:auto;padding:clamp(14px,5vw,26px);overflow:auto}
+.reader-share .verse-art.story{width:min(100%,265px)}
+.reader-share .verse-art blockquote{overflow-wrap:anywhere}
 .compare-list{display:grid;gap:16px;margin-top:16px}
 .compare-edition{border-top:1px solid var(--line);padding-top:14px}
 .compare-edition h3{font-size:1rem;margin:0 0 10px}

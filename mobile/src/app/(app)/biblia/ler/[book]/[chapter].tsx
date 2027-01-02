@@ -9,6 +9,7 @@ import { Screen } from "@/components/Screen";
 import { useToast } from "@/components/toast";
 import { Actions, Btn, Empty, FormError, Input, PageHead, Pending, Round, Select, Sheet, Status, T } from "@/components/ui";
 import { VerseNote } from "@/components/VerseNote";
+import { VerseArt } from "@/components/VerseArt";
 import { api, useAction, useApi } from "@/lib/api";
 import { cachedChapter, loadChapter, type ChapterText } from "@/lib/chapters";
 import { addDays, longDate } from "@/lib/dates";
@@ -86,6 +87,7 @@ function ChapterView({ target, verse, edition, editions, books, plan, date, free
   const [selected, setSelected] = useState<ReadonlySet<number>>(new Set());
   const [showColors, setShowColors] = useState(false);
   const [comparing, setComparing] = useState(false);
+  const [sharing, setSharing] = useState(false);
   const [comparison, setComparison] = useState<Record<string, { status: "loading" } | { status: "error" } | { status: "ready"; data: ChapterText }>>({});
   const [note, setNote] = useState<string | null>(null);
   const [hint, setHint] = useState(false);
@@ -244,6 +246,7 @@ function ChapterView({ target, verse, edition, editions, books, plan, date, free
       <View style={st.barRow}>
         <Btn small kind="secondary" icon="copy" onPress={() => void copy()}>Copiar</Btn>
         <Btn small kind="secondary" onPress={openComparison}>Comparar</Btn>
+        <Btn small kind="secondary" icon="share" onPress={() => setSharing(true)}>Compartilhar</Btn>
         <Btn small icon="save" disabled={busy || !savedApi.data} onPress={() => { setError(""); setNote(picked.length === 1 ? (saved.get(numbers[0])?.note ?? "") : ""); }}>{allSaved ? "Editar nota" : "Salvar"}</Btn>
         <Btn small kind="secondary" selected={showColors} onPress={() => setShowColors(!showColors)}>Destacar</Btn>
         {allSaved ? <Btn small kind="secondary" disabled={busy} onPress={() => void unsave()}>Remover dos salvos</Btn> : null}
@@ -344,6 +347,11 @@ function ChapterView({ target, verse, edition, editions, books, plan, date, free
               </>}
             </View>;
           })}
+        </ScrollView>
+      </Sheet>
+      <Sheet open={sharing} title="Compartilhar versículos" onClose={() => setSharing(false)} flush height="80%">
+        <ScrollView contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 24 }}>
+          {sharing ? <VerseArt verse={{ title: `${name} ${chapter}:${formatVerseRanges(numbers)}`, edition: edition.code, body: picked.map((v) => v.text).join(" ") }} /> : null}
         </ScrollView>
       </Sheet>
     </Screen>

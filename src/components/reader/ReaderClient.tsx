@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import Script from "next/script";
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { Icon } from "@/components/ui/Icon";
+import { VerseArt } from "@/components/ui/VerseArt";
 import { useToast } from "@/components/shell/Toast";
 import { DayCelebration } from "@/components/plan/DayCelebration";
 import type { ChapterDTO } from "@/modules/bible/service";
@@ -86,6 +87,8 @@ export function ReaderClient(props: {
   const [showColors, setShowColors] = useState(false);
   const [comparison, setComparison] = useState<Record<string, Load>>({});
   const compareRef = useRef<HTMLDialogElement>(null);
+  const shareRef = useRef<HTMLDialogElement>(null);
+  const [sharing, setSharing] = useState(false);
   const [showSwipeHint, setShowSwipeHint] = useState(false);
   const [neighbors, setNeighbors] = useState<{ previous?: ChapterDTO; next?: ChapterDTO }>({});
   const [dragX, setDragX] = useState(0);
@@ -520,6 +523,7 @@ export function ReaderClient(props: {
                     Copiar
                   </button>
                   <button type="button" className="btn secondary" onClick={openComparison}>Comparar</button>
+                  <button type="button" className="btn secondary" onClick={() => { setSharing(true); shareRef.current?.showModal(); }}><Icon name="share" /> Compartilhar</button>
                   <button type="button" className="btn primary" onClick={openNote} disabled={busy}>
                     <Icon name="save" />
                     {allSaved ? "Editar nota" : "Salvar"}
@@ -600,6 +604,11 @@ export function ReaderClient(props: {
         {props.nextHref ? <Link href={props.nextHref} className="btn secondary">{props.nextInDay ? "Próximo" : "Próximo dia"} <Icon name="arrow" /></Link> : null}
       </nav>
       {celebrating ? <DayCelebration /> : null}
+
+      <dialog ref={shareRef} className="note-dialog compare-dialog reader-share" aria-labelledby="share-title" onClose={() => setSharing(false)}>
+        <div className="reader-share-head"><h2 id="share-title" className="heading">Compartilhar versículos</h2><button type="button" className="btn secondary" onClick={() => shareRef.current?.close()}>Fechar</button></div>
+        {sharing ? <VerseArt reference={`${book.name} ${chapter}:${formatVerseRanges(pickedNumbers)}`} edition={editionCode} text={picked.map((v) => v.text).join(" ")} filename="versiculo.png" /> : null}
+      </dialog>
 
       <dialog ref={compareRef} className="note-dialog compare-dialog" aria-labelledby="compare-title">
         {Object.values(comparison).some((state) => state.status === "ready" && state.data.fumsToken) ? <Script src={FUMS_SCRIPT} strategy="lazyOnload" /> : null}

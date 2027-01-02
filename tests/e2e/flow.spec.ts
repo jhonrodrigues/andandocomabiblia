@@ -254,6 +254,24 @@ test("compara versículos e continua na versão escolhida @mobile", async ({ bro
   await ctx.close();
 });
 
+test("exporta a seleção bíblica em PNG e mantém a seleção @mobile", async ({ page }) => {
+  await loginApi(page.context(), "member");
+  await page.goto("/biblia/ler/Gen/1?ed=ARA&modo=livre");
+  await page.locator(".verse").nth(0).click();
+  await page.locator(".verse").nth(1).click();
+  const selected = await page.locator('.verse[aria-pressed="true"]').allTextContents();
+  await page.getByRole("button", { name: "Compartilhar" }).click({ timeout: 5000 });
+  const dialog = page.getByRole("dialog", { name: "Compartilhar versículos" });
+  await expect(dialog.locator("cite")).toHaveText("Gênesis 1:1-2 (ARA)");
+  for (const text of selected) await expect(dialog.locator("blockquote")).toContainText(text.replace(/^\d+/, "").trim());
+  await dialog.getByRole("button", { name: /Stories/ }).click();
+  const download = page.waitForEvent("download");
+  await dialog.getByRole("button", { name: "Baixar PNG" }).click();
+  expect((await download).suggestedFilename()).toBe("versiculo.png");
+  await dialog.getByRole("button", { name: "Fechar" }).click();
+  await expect(page.locator('.verse[aria-pressed="true"]')).toHaveCount(2);
+});
+
 test("leitor mostra os direitos do texto e registra o uso na API.Bible", async ({ browser }) => {
   const ctx = await browser.newContext();
   await loginApi(ctx, "member");
