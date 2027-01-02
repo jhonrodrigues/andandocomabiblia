@@ -25,7 +25,7 @@ export async function saveMoment(userId: string, input: z.infer<typeof momentSav
   const today = todayInCampaignTz();
   if (!isDateOnly(input.date) || input.date > today) throw notFound("Momento");
   const date = fromDateOnly(input.date);
-  const text = { body: input.body, reflection1: input.reflection1, reflection2: input.reflection2, reflection3: input.reflection3 };
+  const text = { ...(input.title !== undefined ? { title: input.title } : {}), body: input.body, reflection1: input.reflection1, reflection2: input.reflection2, reflection3: input.reflection3 };
   if (input.date < today) {
     if (!await findMoment(userId, input.date)) throw notFound("Momento");
     return dto(await db.moment.update({ where: { userId_date: { userId, date } }, data: text, include }));

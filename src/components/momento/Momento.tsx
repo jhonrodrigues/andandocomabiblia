@@ -6,11 +6,12 @@ import { useSearchParams } from "next/navigation";
 import { longDate } from "@/lib/dates";
 
 type Verse = { id: string; reference: string; verseText: string };
-type Entry = { date: string; body: string; reflection1: string; reflection2: string; reflection3: string; verses: Verse[] };
+type Entry = { date: string; title?: string; body: string; reflection1: string; reflection2: string; reflection3: string; verses: Verse[] };
 type Book = { id: number; name: string; chapters: number };
 type Edition = { code: string; name: string };
 type Chapter = { verses: { number: number; text: string }[] };
-const blank = { body: "", reflection1: "", reflection2: "", reflection3: "" };
+const blank = { title: "", body: "", reflection1: "", reflection2: "", reflection3: "" };
+const textFields = (entry?: Entry) => entry ? { title: entry.title ?? "", body: entry.body, reflection1: entry.reflection1, reflection2: entry.reflection2, reflection3: entry.reflection3 } : blank;
 const prompts = ["O que Deus falou comigo?", "Como posso colocar em prática?", "Minha oração"] as const;
 
 async function request<T>(path: string, method = "GET", body?: unknown): Promise<T> {
@@ -45,7 +46,7 @@ export function Momento() {
       const result = await request<{ entries: Entry[]; today: string }>("/api/momento");
       setEntries(result.entries); setToday(result.today); setSelected(direct ? result.today : ""); setEditing(false);
       const entry = result.entries.find((item) => item.date === result.today);
-      setForm(entry ? { body: entry.body, reflection1: entry.reflection1, reflection2: entry.reflection2, reflection3: entry.reflection3 } : blank);
+      setForm(textFields(entry));
       setVerses(entry?.verses ?? []); setError("");
     } catch (e) { setError((e as Error).message); }
   }, [direct]);
@@ -54,7 +55,7 @@ export function Momento() {
     if (dirty.current && !window.confirm("Descartar as alterações não salvas?")) return;
     dirty.current = false;
     const entry = entries?.find((item) => item.date === date);
-    setSelected(date); setEditing(edit); setForm(entry ? { body: entry.body, reflection1: entry.reflection1, reflection2: entry.reflection2, reflection3: entry.reflection3 } : blank); setVerses(entry?.verses ?? []); setError(""); setMessage("");
+    setSelected(date); setEditing(edit); setForm(textFields(entry)); setVerses(entry?.verses ?? []); setError(""); setMessage("");
   }
   async function act(action: () => Promise<void>) {
     setBusy(true); setError(""); setMessage("");
@@ -74,10 +75,11 @@ export function Momento() {
         {message ? <p role="status">{message}</p> : null}
         {verses.map((item) => <blockquote className="space" key={item.id}><p>{item.verseText}</p><cite>{item.reference}</cite></blockquote>)}
         {editing ? <>
+          <label className="field">Título (opcional)<input value={form.title} readOnly={busy} maxLength={120} onChange={(e) => { dirty.current = true; setForm({ ...form, title: e.target.value }); }} /></label>
           <label className="field">Meu registro<textarea value={form.body} readOnly={busy} maxLength={10000} onChange={(e) => { dirty.current = true; setForm({ ...form, body: e.target.value }); }} /></label>
           {prompts.map((prompt, index) => { const key = `reflection${index + 1}` as "reflection1" | "reflection2" | "reflection3"; return <label className="field" key={key}>{prompt} (opcional)<textarea value={form[key]} readOnly={busy} maxLength={10000} onChange={(e) => { dirty.current = true; setForm({ ...form, [key]: e.target.value }); }} /></label>; })}
           <div className="actions"><button className="btn primary" disabled={busy} onClick={() => void act(async () => { const result = await request<{ entry: Entry }>("/api/momento", "PUT", { ...form, date: selected }); dirty.current = false; setVerses(result.entry.verses); setEntries((old) => [...(Object.values(form).some((value) => value.trim()) || result.entry.verses.length ? [result.entry] : []), ...(old ?? []).filter((item) => item.date !== result.entry.date)].sort((a, b) => b.date.localeCompare(a.date))); setEditing(false); setMessage("Registro salvo."); })}>Salvar registro</button><button className="btn secondary" disabled={busy} onClick={() => open(selected)}>Cancelar</button></div>
-        </> : <article className="space">{Object.values(form).filter((text) => text.trim()).map((text, i) => <p className="space" key={i} style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere", maxWidth: "68ch", lineHeight: 1.75 }}>{text}</p>)}</article>}
+        </> : <article className="space">{form.title.trim() ? <h3 className="heading" style={{ overflowWrap: "anywhere" }}>{form.title.trim()}</h3> : null}{[form.body, form.reflection1, form.reflection2, form.reflection3].filter((text) => text.trim()).map((text, i) => <p className="space" key={i} style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere", maxWidth: "68ch", lineHeight: 1.75 }}>{text}</p>)}</article>}
         {editing && selected === today ? <div className="space">
           {!books.length ? <button className="btn secondary" disabled={busy} onClick={() => void act(picker)}>Adicionar versículo</button> : <>
             <label className="field">Edição<select value={edition} onChange={(e) => { setEdition(e.target.value); setChapterText(null); }}>{editions.map((e) => <option key={e.code} value={e.code}>{e.code} · {e.name}</option>)}</select></label>
@@ -87,7 +89,7 @@ export function Momento() {
             {chapterText ? <><label className="field">Versículo<select value={verse} onChange={(e) => setVerse(Number(e.target.value))}>{chapterText.verses.map((v) => <option key={v.number} value={v.number}>{v.number} · {v.text}</option>)}</select></label><div className="actions"><button className="btn secondary" disabled={busy || !verse} onClick={() => void act(async () => { const v = chapterText.verses.find((item) => item.number === verse); if (!v) return; const result = await request<{ entry: Entry }>("/api/momento/verses", "POST", { bookId: book, chapter, verse, editionCode: edition, verseText: v.text }); setVerses(result.entry.verses); setEntries((old) => [result.entry, ...(old ?? []).filter((item) => item.date !== result.entry.date)]); setMessage("Versículo adicionado."); })}>Adicionar</button></div></> : null}
           </>}
         </div> : null}
-      </section> : <section className="space"><h2 className="heading">Histórico</h2>{!entries.some((entry) => entry.date === today) ? <button className="btn secondary" onClick={() => open(today, true)}>Escrever hoje</button> : null}{entries.length ? <div className="stack space">{entries.map((entry) => <button className="btn secondary" key={entry.date} onClick={() => open(entry.date)}>{longDate(entry.date)}</button>)}</div> : <p className="empty">Seus registros aparecerão aqui.</p>}</section>}
+      </section> : <section className="space"><h2 className="heading">Histórico</h2>{!entries.some((entry) => entry.date === today) ? <button className="btn secondary" onClick={() => open(today, true)}>Escrever hoje</button> : null}{entries.length ? <div className="stack space">{entries.map((entry) => <button className="btn secondary" key={entry.date} onClick={() => open(entry.date)}><span style={{ whiteSpace: "normal", overflowWrap: "anywhere", minWidth: 0 }}>{longDate(entry.date)}{entry.title ? ` - ${entry.title}` : ""}</span></button>)}</div> : <p className="empty">Seus registros aparecerão aqui.</p>}</section>}
     </>}
   </>;
 }

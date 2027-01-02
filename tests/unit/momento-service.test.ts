@@ -10,6 +10,10 @@ const row = { id: "m1", userId: "a", date: new Date(`${date}T00:00:00Z`), body: 
 beforeEach(() => { vi.resetAllMocks(); vi.useFakeTimers(); vi.setSystemTime(new Date("2027-01-02T15:00:00Z")); });
 
 describe("isolamento e preservação de Meu Momento", () => {
+  it("inclui no histórico um registro com apenas título", async () => {
+    db.moment.findMany.mockResolvedValue([{ ...row, body: "", title: "Gratidão" }]);
+    expect(await listMoments("a")).toMatchObject([{ date, title: "Gratidão" }]);
+  });
   it("restringe leitura e histórico à conta e exclui entradas vazias", async () => {
     db.moment.findMany.mockResolvedValue([row, { ...row, body: "  " }]);
     db.moment.findUnique.mockResolvedValue(null);

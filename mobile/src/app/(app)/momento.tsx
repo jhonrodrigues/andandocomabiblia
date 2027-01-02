@@ -8,10 +8,11 @@ import { longDate } from "@/lib/dates";
 import type { Book, Edition } from "@/lib/reading";
 
 type Verse = { id: string; reference: string; verseText: string };
-type Entry = { date: string; body: string; reflection1: string; reflection2: string; reflection3: string; verses: Verse[] };
-type TextFields = Pick<Entry, "body" | "reflection1" | "reflection2" | "reflection3">;
+type Entry = { date: string; title?: string; body: string; reflection1: string; reflection2: string; reflection3: string; verses: Verse[] };
+type TextFields = Pick<Entry, "body" | "reflection1" | "reflection2" | "reflection3"> & { title: string };
 type Chapter = { verses: { number: number; text: string }[] };
-const blank: TextFields = { body: "", reflection1: "", reflection2: "", reflection3: "" };
+const blank: TextFields = { title: "", body: "", reflection1: "", reflection2: "", reflection3: "" };
+const textFields = (entry?: Entry): TextFields => entry ? { title: entry.title ?? "", body: entry.body, reflection1: entry.reflection1, reflection2: entry.reflection2, reflection3: entry.reflection3 } : blank;
 const fields = [["body", "Meu registro"], ["reflection1", "O que Deus falou comigo? (opcional)"], ["reflection2", "Como posso colocar em prática? (opcional)"], ["reflection3", "Minha oração (opcional)"]] as const;
 
 export default function Momento() {
@@ -40,7 +41,7 @@ export default function Momento() {
     setSelected(date);
     setEditing(false);
     const entry = data.data.entries.find((item) => item.date === date);
-    setForm(entry ? { body: entry.body, reflection1: entry.reflection1, reflection2: entry.reflection2, reflection3: entry.reflection3 } : blank);
+    setForm(textFields(entry));
     setVerses(entry?.verses ?? []);
   }, [data.data, hoje]);
   if (!data.data) return <Screen><Pending error={data.error} retry={() => void data.reload()} /></Screen>;
@@ -51,7 +52,7 @@ export default function Momento() {
       return;
     }
     const entry = entries.find((item) => item.date === date);
-    setSelected(date); setEditing(edit); setForm(entry ? { body: entry.body, reflection1: entry.reflection1, reflection2: entry.reflection2, reflection3: entry.reflection3 } : blank); setVerses(entry?.verses ?? []); setError(""); setNotice("");
+    setSelected(date); setEditing(edit); setForm(textFields(entry)); setVerses(entry?.verses ?? []); setError(""); setNotice("");
   }
   function update(entry: Entry) { setEntries((old) => [entry, ...old.filter((item) => item.date !== entry.date)]); }
   return <Screen>
@@ -61,9 +62,10 @@ export default function Momento() {
       <FormError>{error}</FormError>{notice ? <Status>{notice}</Status> : null}
       {verses.map((item) => <View key={item.id} style={{ marginTop: 16 }}><T size={18}>{item.verseText}</T><T weight="700">{item.reference}</T></View>)}
       {editing ? <>
+        <Input label="Título (opcional)" maxLength={120} editable={!busy} value={form.title} onChangeText={(title) => { dirty.current = true; setForm((old) => ({ ...old, title })); }} />
         {fields.map(([key, label]) => <Input key={key} label={label} multiline maxLength={10000} editable={!busy} value={form[key]} onChangeText={(value) => { dirty.current = true; setForm((old) => ({ ...old, [key]: value })); }} />)}
         <Actions><Btn disabled={busy} onPress={() => void run(async () => { const result = await api<{ entry: Entry }>("/api/momento", "PUT", { ...form, date: selected }); dirty.current = false; setVerses(result.entry.verses); setEntries((old) => [...(Object.values(form).some((value) => value.trim()) || result.entry.verses.length ? [result.entry] : []), ...old.filter((item) => item.date !== result.entry.date)].sort((a, b) => b.date.localeCompare(a.date))); setEditing(false); setNotice("Registro salvo."); })}>Salvar registro</Btn><Btn kind="secondary" disabled={busy} onPress={() => open(selected)}>Cancelar</Btn></Actions>
-      </> : Object.values(form).filter((text) => text.trim()).map((text, index) => <T key={index} size={16} style={{ marginTop: 16, lineHeight: 26 }}>{text}</T>)}
+      </> : <>{form.title.trim() ? <T h size={22} style={{ marginTop: 16 }}>{form.title.trim()}</T> : null}{[form.body, form.reflection1, form.reflection2, form.reflection3].filter((text) => text.trim()).map((text, index) => <T key={index} size={16} style={{ marginTop: 16, lineHeight: 26 }}>{text}</T>)}</>}
       {editing && selected === today ? <View style={{ marginTop: 12 }}>
         {!books.length ? <Btn kind="secondary" disabled={busy} onPress={() => void run(async () => {
           const [b, e] = await Promise.all([api<{ books: Book[] }>("/api/bible/books"), api<{ editions: Edition[] }>("/api/bible/editions")]);
@@ -80,7 +82,7 @@ export default function Momento() {
     </Panel> : <>
     <T h size={24} style={{ marginTop: 20, marginBottom: 10 }}>Histórico</T>
     {!entries.some((entry) => entry.date === today) ? <Actions><Btn kind="secondary" onPress={() => open(today, true)}>Escrever hoje</Btn></Actions> : null}
-    {entries.length ? <Stack>{entries.map((entry) => <Btn key={entry.date} kind="secondary" onPress={() => open(entry.date)}>{longDate(entry.date)}</Btn>)}</Stack> : <Empty>Seus registros aparecerão aqui.</Empty>}
+    {entries.length ? <Stack>{entries.map((entry) => <Btn key={entry.date} kind="secondary" onPress={() => open(entry.date)}>{`${longDate(entry.date)}${entry.title ? ` - ${entry.title}` : ""}`}</Btn>)}</Stack> : <Empty>Seus registros aparecerão aqui.</Empty>}
     </>}
   </Screen>;
 }

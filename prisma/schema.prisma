@@ -207,6 +207,7 @@ model Moment {
   id          String   @id @default(uuid())
   userId      String
   date        DateTime @db.Date
+  title       String   @default("")
   body        String   @default("")
   reflection1 String   @default("")
   reflection2 String   @default("")
