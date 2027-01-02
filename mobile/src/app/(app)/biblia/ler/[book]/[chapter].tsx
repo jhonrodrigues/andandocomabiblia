@@ -254,7 +254,7 @@ function ChapterView({ target, verse, edition, editions, books, plan, date, free
       {showMore ? <View style={{ gap: 6 }}>
         <Btn small kind="secondary" disabled={busy} onPress={() => void run(async () => {
           await Promise.all(picked.map((v) => api("/api/momento/verses", "POST", { bookId, chapter, verse: v.number, editionCode: edition.code, verseText: v.text })));
-          clear(); toast("Versículos adicionados ao Meu Momento de hoje.");
+          clear(); router.push({ pathname: "/momento", params: { hoje: "1" } });
         })}>Adicionar ao Meu Momento</Btn>
         <Btn small kind="secondary" icon="book" onPress={openComparison}>Comparar versões</Btn>
         <Btn small kind="secondary" icon="share" onPress={() => setSharing(true)}>Compartilhar</Btn>

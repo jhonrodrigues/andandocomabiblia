@@ -22,9 +22,14 @@ export async function getMoment(userId: string, date: string) {
 }
 
 export async function saveMoment(userId: string, input: z.infer<typeof momentSaveSchema>) {
-  if (input.date !== todayInCampaignTz()) throw badRequest("O dia mudou. Abra o momento de hoje antes de salvar.", "not_today");
+  const today = todayInCampaignTz();
+  if (!isDateOnly(input.date) || input.date > today) throw notFound("Momento");
   const date = fromDateOnly(input.date);
   const text = { body: input.body, reflection1: input.reflection1, reflection2: input.reflection2, reflection3: input.reflection3 };
+  if (input.date < today) {
+    if (!await findMoment(userId, input.date)) throw notFound("Momento");
+    return dto(await db.moment.update({ where: { userId_date: { userId, date } }, data: text, include }));
+  }
   const entry = await db.moment.upsert({ where: { userId_date: { userId, date } }, create: { userId, date, ...text }, update: text, include });
   return dto(entry);
 }

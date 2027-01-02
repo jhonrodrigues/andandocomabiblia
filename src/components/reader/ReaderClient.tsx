@@ -530,7 +530,7 @@ export function ReaderClient(props: {
                  <div id="selection-more" className="sel-more" hidden={!showMore}>
                   <button type="button" className="btn secondary" disabled={busy} onClick={() => void run(async () => {
                     await Promise.all(picked.map((v) => api("/api/momento/verses", "POST", { bookId, chapter, verse: v.number, editionCode, verseText: v.text })));
-                    setSelected(new Set()); setShowMore(false); toast("Versículos adicionados ao Meu Momento de hoje.");
+                    setSelected(new Set()); setShowMore(false); router.push("/momento?hoje=1");
                   })}>Adicionar ao Meu Momento</button>
                   <button type="button" className="btn secondary" onClick={openComparison}><Icon name="book" /> Comparar versões</button>
                   <button type="button" className="btn secondary" onClick={() => { setSharing(true); shareRef.current?.showModal(); }}><Icon name="share" /> Compartilhar</button>

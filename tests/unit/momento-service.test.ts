@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { db } = vi.hoisted(() => ({ db: { moment: { findMany: vi.fn(), findUnique: vi.fn(), upsert: vi.fn() }, momentVerse: { upsert: vi.fn() }, bibleEdition: { findFirst: vi.fn() } } }));
+const { db } = vi.hoisted(() => ({ db: { moment: { findMany: vi.fn(), findUnique: vi.fn(), upsert: vi.fn(), update: vi.fn() }, momentVerse: { upsert: vi.fn() }, bibleEdition: { findFirst: vi.fn() } } }));
 vi.mock("@/lib/db", () => ({ db }));
 import { addMomentVerse, getMoment, listMoments, saveMoment } from "@/modules/momento/service";
 
@@ -18,9 +18,17 @@ describe("isolamento e preservação de Meu Momento", () => {
     expect(await getMoment("b", date)).toBeNull();
     expect(db.moment.findUnique).toHaveBeenCalledWith(expect.objectContaining({ where: { userId_date: { userId: "b", date: row.date } } }));
   });
-  it("não aceita salvar em dia anterior e não substitui versículos ao salvar texto", async () => {
+  it("edita dia anterior existente sem criar registros retroativos", async () => {
+    vi.setSystemTime(new Date("2027-01-03T15:00:00Z"));
+    db.moment.findUnique.mockResolvedValueOnce(row).mockResolvedValueOnce(null);
+    db.moment.update.mockResolvedValue({ ...row, body: "revisto" });
+    const input = { date, body: "revisto", reflection1: "", reflection2: "", reflection3: "" };
+    expect(await saveMoment("a", input)).toMatchObject({ date, body: "revisto" });
+    await expect(saveMoment("b", input)).rejects.toMatchObject({ status: 404 });
+    expect(db.moment.upsert).not.toHaveBeenCalled();
+  });
+  it("não substitui versículos ao salvar texto", async () => {
     const input = { date, body: "texto", reflection1: "", reflection2: "", reflection3: "" };
-    await expect(saveMoment("a", { ...input, date: "2027-01-01" })).rejects.toMatchObject({ code: "not_today" });
     db.moment.upsert.mockResolvedValue(row);
     await saveMoment("a", input);
     expect(db.moment.upsert).toHaveBeenCalledWith(expect.objectContaining({ where: { userId_date: { userId: "a", date: row.date } }, update: { body: "texto", reflection1: "", reflection2: "", reflection3: "" } }));
