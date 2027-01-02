@@ -12,6 +12,7 @@ import { go, openTab, Pending, Round, Status, T } from "./ui";
 const LINKS: { href: string; label: string; icon: IconName; also: string[] }[] = [
   { href: "/", label: "Início", icon: "home", also: ["video", "devocional", "versiculo", "comunidade"] },
   { href: "/biblia", label: "Bíblia", icon: "book", also: [] },
+  { href: "/momento", label: "Meu Momento", icon: "save", also: [] },
   { href: "/plano", label: "Planos", icon: "cal", also: ["leitura"] },
   { href: "/ebd", label: "EBD", icon: "ebd", also: [] },
   { href: "/perfil", label: "Perfil", icon: "user", also: ["jornada", "conquistas"] },

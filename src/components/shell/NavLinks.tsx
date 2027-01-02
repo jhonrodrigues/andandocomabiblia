@@ -8,6 +8,7 @@ import { Icon, type IconName } from "@/components/ui/Icon";
 const LINKS: { href: string; label: string; icon: IconName; key: string }[] = [
   { href: "/", label: "Início", icon: "home", key: "inicio" },
   { href: "/biblia", label: "Bíblia", icon: "book", key: "biblia" },
+  { href: "/momento", label: "Meu Momento", icon: "save", key: "momento" },
   { href: "/plano", label: "Planos", icon: "cal", key: "plano" },
   { href: "/ebd", label: "EBD", icon: "ebd", key: "ebd" },
   { href: "/perfil", label: "Perfil", icon: "user", key: "perfil" },
@@ -18,6 +19,8 @@ function activeKey(path: string, planReading: boolean): string {
   if (path === "/") return "inicio";
   const first = path.split("/")[1];
   switch (first) {
+    case "momento":
+      return "momento";
     case "biblia":
       return planReading ? "plano" : "biblia";
     case "leitura":

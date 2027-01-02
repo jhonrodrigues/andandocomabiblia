@@ -46,6 +46,7 @@ model User {
   position           ReadingPosition?
   highlights         VerseHighlight[]
   savedVerses        SavedVerse[]
+  moments            Moment[]
   progress           ReadingProgress[]
   freeChapterReads   FreeChapterRead[]
   auditLogs          AuditLog[]        @relation("AuditActor")
@@ -200,6 +201,39 @@ model SavedVerse {
   @@unique([userId, bookId, chapter, verse])
   @@index([userId, bookId, chapter])
   @@map("saved_verses")
+}
+
+model Moment {
+  id          String   @id @default(uuid())
+  userId      String
+  date        DateTime @db.Date
+  body        String   @default("")
+  reflection1 String   @default("")
+  reflection2 String   @default("")
+  reflection3 String   @default("")
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  verses      MomentVerse[]
+
+  @@unique([userId, date])
+  @@map("moments")
+}
+
+model MomentVerse {
+  id          String @id @default(uuid())
+  momentId    String
+  bookId      Int
+  chapter     Int
+  verse       Int
+  editionCode String
+  reference   String
+  verseText   String
+  createdAt   DateTime @default(now())
+  moment      Moment @relation(fields: [momentId], references: [id], onDelete: Cascade)
+
+  @@unique([momentId, bookId, chapter, verse])
+  @@map("moment_verses")
 }
 
 // ───────────────────────── Plano editorial ─────────────────────────

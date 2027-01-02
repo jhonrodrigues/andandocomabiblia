@@ -25,6 +25,7 @@ export default function BibleHome() {
       <Stack style={{ marginTop: 19 }}>
         <Row icon="book" chevron href="/biblia/explorar" title="Explorar a Bíblia" detail="Escolha edição, livro e capítulo" />
         <Row icon="save" chevron href="/biblia/salvos" title="Versículos salvos" detail="Reveja seus versículos e notas" />
+        <Row icon="book" chevron href="/momento" title="Meu Momento" detail="Seu espaço pessoal de reflexão" />
       </Stack>
     </Screen>
   );

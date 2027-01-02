@@ -252,6 +252,10 @@ function ChapterView({ target, verse, edition, editions, books, plan, date, free
       </View>
       <T size={13} color={colors.cream}>Compartilhar, comparar versões e {allSaved ? "editar nota" : "salvar nota"}</T>
       {showMore ? <View style={{ gap: 6 }}>
+        <Btn small kind="secondary" disabled={busy} onPress={() => void run(async () => {
+          await Promise.all(picked.map((v) => api("/api/momento/verses", "POST", { bookId, chapter, verse: v.number, editionCode: edition.code, verseText: v.text })));
+          clear(); toast("Versículos adicionados ao Meu Momento de hoje.");
+        })}>Adicionar ao Meu Momento</Btn>
         <Btn small kind="secondary" icon="book" onPress={openComparison}>Comparar versões</Btn>
         <Btn small kind="secondary" icon="share" onPress={() => setSharing(true)}>Compartilhar</Btn>
         <Btn small kind="secondary" icon="save" disabled={busy || !savedApi.data} onPress={() => { setError(""); setNote(picked.length === 1 ? (saved.get(numbers[0])?.note ?? "") : ""); }}>{allSaved ? "Editar nota" : "Salvar nota"}</Btn>

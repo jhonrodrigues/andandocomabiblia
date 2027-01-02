@@ -24,6 +24,7 @@ export default async function BiblePage() {
       <div className="stack space">
         <Tile href="/biblia/explorar" title="Explorar a Bíblia" detail="Escolha edição, livro e capítulo" icon="book" variant="row" />
         <Tile href="/biblia/salvos" title="Versículos salvos" detail="Reveja seus versículos e notas" icon="save" variant="row" />
+        <Tile href="/momento" title="Meu Momento" detail="Seu espaço pessoal de reflexão" icon="book" variant="row" />
       </div>
     </div>
   );
