@@ -613,7 +613,6 @@ export function ReaderClient(props: {
               {!state || state.status === "loading" ? <p role="status">Carregando versão…</p> : state.status === "error" ? <><p role="alert">Não foi possível carregar esta versão.</p><button type="button" className="btn secondary" onClick={() => loadComparison(edition.code)}>Tentar novamente</button></> : <>
                 {pickedNumbers.map((number) => <p key={number}><strong>{number}</strong> {state.data.verses.find((v) => v.number === number)?.text ?? "Versículo indisponível nesta versão."}</p>)}
                 {state.data.source.simulated ? <p>Texto de teste local.</p> : null}
-                {state.data.copyright ? <p className="reader-copyright">{state.data.copyright} Texto fornecido por <a href="https://api.bible" target="_blank" rel="noreferrer">API.Bible</a>.</p> : null}
                 {edition.code !== editionCode ? <button type="button" className="btn secondary" onClick={() => { compareRef.current?.close(); changeEdition(edition.code, pickedNumbers[0]); }}>Ler em {edition.code}</button> : null}
               </>}
             </section>;

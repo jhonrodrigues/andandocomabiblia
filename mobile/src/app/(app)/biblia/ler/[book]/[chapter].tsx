@@ -340,7 +340,6 @@ function ChapterView({ target, verse, edition, editions, books, plan, date, free
               {!state || state.status === "loading" ? <T>Carregando versão…</T> : state.status === "error" ? <><T>Não foi possível carregar esta versão.</T><Btn small kind="secondary" onPress={() => loadComparison(other.code)}>Tentar novamente</Btn></> : <>
                 {numbers.map((number) => <T key={number} style={{ lineHeight: 24 }}><T weight="700">{number} </T>{state.data.verses.find((v) => v.number === number)?.text ?? "Versículo indisponível nesta versão."}</T>)}
                 {state.data.source.simulated ? <T size={12}>Texto de teste local.</T> : null}
-                {state.data.copyright ? <T size={12}>{state.data.copyright} Texto fornecido por API.Bible.</T> : null}
                 {other.code !== edition.code ? <Btn small kind="secondary" onPress={() => { setComparing(false); open(target, { edition: other.code, verse: numbers[0] }); }}>{`Ler em ${other.code}`}</Btn> : null}
               </>}
             </View>;
